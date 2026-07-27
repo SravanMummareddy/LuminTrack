@@ -740,6 +740,23 @@ async function main() {
       }),
     );
   }
+  // Team members are also pickable as a candidate "Source by" — most
+  // candidates come in through a recruiter's own network, not an outside
+  // referrer.
+  for (const u of allUsers) {
+    referrers.push(
+      await prisma.referrer.create({
+        data: {
+          name: u.fullName,
+          email: u.email,
+          createdById: admin.id,
+          createdAt: adminCreatedAt,
+          updatedAt: adminCreatedAt,
+        },
+        select: { id: true },
+      }),
+    );
+  }
   const clients = [];
   for (const name of CLIENT_NAMES) {
     clients.push(

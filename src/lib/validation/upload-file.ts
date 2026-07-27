@@ -1,8 +1,8 @@
 /**
  * Shared validation for uploaded files (résumés and candidate documents) —
- * PDF or Word only, with a size cap. Meaningful compression of these already-
- * compressed formats isn't feasible server-side, so oversize files are rejected
- * rather than shrunk.
+ * PDF, Word, or an image (for ID documents like a driver's license), with a
+ * size cap. Meaningful compression of these already-compressed formats isn't
+ * feasible server-side, so oversize files are rejected rather than shrunk.
  */
 
 /** ~8 MB cap. */
@@ -14,8 +14,10 @@ export const UPLOAD_ALLOWED_TYPES = [
   "application/pdf",
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "image/jpeg",
+  "image/png",
 ];
-const UPLOAD_ALLOWED_EXTS = [".pdf", ".doc", ".docx"];
+const UPLOAD_ALLOWED_EXTS = [".pdf", ".doc", ".docx", ".jpg", ".jpeg", ".png"];
 
 /** The `accept` attribute for a file input. */
 export const UPLOAD_ACCEPT = [...UPLOAD_ALLOWED_EXTS, ...UPLOAD_ALLOWED_TYPES].join(",");
@@ -35,6 +37,6 @@ export function uploadFileError(file: {
   const okType = UPLOAD_ALLOWED_TYPES.includes(file.type);
   const okExt = UPLOAD_ALLOWED_EXTS.some((ext) => name.endsWith(ext));
   if (!okType && !okExt)
-    return "Upload a PDF or Word document (.pdf, .doc, .docx).";
+    return "Upload a PDF, Word document, or image (.pdf, .doc, .docx, .jpg, .jpeg, .png).";
   return null;
 }

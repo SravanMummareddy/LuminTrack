@@ -346,7 +346,7 @@ export default async function CandidateDetailPage({
           <DescItem label="Last updated">
             {formatDate(candidate.updatedAt)}
           </DescItem>
-          <DescItem label="Reference">
+          <DescItem label="Source by">
             {candidate.referrerId && candidate.referrer ? (
               <OrgEntityLink
                 kind="referrer"

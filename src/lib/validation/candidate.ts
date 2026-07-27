@@ -86,7 +86,7 @@ export const candidateSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["referrerId"],
-        message: "Pick a reference, or add one.",
+        message: "Pick a source by, or add one.",
       });
     // Company + engagement type are required only while the candidate is working
     // (owner: "required, if not working → on-bench tag").

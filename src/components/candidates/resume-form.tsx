@@ -93,7 +93,7 @@ export function ResumeForm({
           label="Resume file"
           htmlFor="file"
           required
-          hint={`PDF or Word document (.pdf, .doc, .docx), up to ${MAX_MB} MB.`}
+          hint={`PDF, Word, or image (.pdf, .doc, .docx, .jpg, .png), up to ${MAX_MB} MB.`}
           error={errors.file}
         >
           <input

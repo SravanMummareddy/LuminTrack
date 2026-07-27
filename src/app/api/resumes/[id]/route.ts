@@ -8,6 +8,8 @@ const EXT_BY_TYPE: Record<string, string> = {
   "application/pdf": "pdf",
   "application/msword": "doc",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "image/jpeg": "jpg",
+  "image/png": "png",
 };
 
 function downloadName(label: string, contentType: string, pathname: string): string {
