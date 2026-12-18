@@ -12,6 +12,17 @@ import { STATUS_CHANGE_REASONS } from "@/lib/labels";
  *  while the value stays blank (stored null). Mirrors validation/requirement.ts. */
 const naFlag = z.preprocess((v) => v === "1", z.boolean().default(false));
 
+/** Submission engagement prefilled from a requirement. A blank one means the
+ *  requirement marked it N/A. A "Both" requirement (PF-3) accepts either, so the
+ *  field starts empty but NOT N/A — the recruiter must pick the candidate's real one. */
+export function engagementFromRequirement(e: string): {
+  engagement: string;
+  engagementNa: boolean;
+} {
+  if (e === "BOTH") return { engagement: "", engagementNa: false };
+  return { engagement: e, engagementNa: e === "" };
+}
+
 export const SUBMISSION_STATUS_VALUES = [
   "SUBMITTED",
   "RESUME_PICKED",

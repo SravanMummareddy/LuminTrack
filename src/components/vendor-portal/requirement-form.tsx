@@ -13,7 +13,7 @@ import {
   GuardedCancel,
 } from "@/components/ui/unsaved-changes";
 import { EMPTY_FORM_STATE, type FormState } from "@/lib/form-state";
-import { BENCH_ENGAGEMENTS, BENCH_ENGAGEMENT_LABEL } from "@/lib/labels";
+import { REQUIREMENT_ENGAGEMENTS, BENCH_ENGAGEMENT_LABEL } from "@/lib/labels";
 import { quickAddUser } from "@/server/actions/users";
 
 type Recruiter = { id: string; fullName: string; isActive: boolean };
@@ -329,7 +329,7 @@ export function RequirementForm({
               htmlFor="engagement"
               required
               error={errors.engagement}
-              hint="C2C or W2."
+              hint="C2C, W2, or Both — the recruiter picks the candidate's actual one when submitting."
             >
               <Select
                 key={`engagement-${selectSyncKey}`}
@@ -339,7 +339,7 @@ export function RequirementForm({
                 onChange={set("engagement")}
               >
                 <option value="">— Select —</option>
-                {BENCH_ENGAGEMENTS.map((e) => (
+                {REQUIREMENT_ENGAGEMENTS.map((e) => (
                   <option key={e} value={e}>
                     {BENCH_ENGAGEMENT_LABEL[e]}
                   </option>

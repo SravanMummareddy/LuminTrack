@@ -16,6 +16,7 @@ import {
 import { uploadCandidateResume } from "@/server/actions/resumes";
 import { fetchSubmissionPrefill } from "@/server/actions/submission-prefill";
 import { RESUME_ACCEPT, resumeFileError } from "@/lib/validation/resume";
+import { engagementFromRequirement } from "@/lib/validation/submission";
 import { EMPTY_FORM_STATE, type FormState } from "@/lib/form-state";
 import {
   BENCH_ENGAGEMENTS,
@@ -182,7 +183,7 @@ export function SubmissionForm({
     // (Placed after ...prefill so the convert page can't clobber them.)
     ...(requirementId != null
       ? {
-          engagementNa: !prefill?.engagement,
+          ...engagementFromRequirement(prefill?.engagement ?? ""),
           vendorRecruiterNameNa: !prefill?.vendorRecruiterName,
           payRateNa: !prefill?.payRate,
           billRateNa: !prefill?.billRate,
@@ -370,8 +371,7 @@ export function SubmissionForm({
         billRateNa: p.billRate === "",
         clientRate: p.clientRate,
         clientRateNa: p.clientRate === "",
-        engagement: p.engagement,
-        engagementNa: p.engagement === "",
+        ...engagementFromRequirement(p.engagement),
         vendorRecruiterName: p.vendorRecruiterName,
         vendorRecruiterNameNa: p.vendorRecruiterName === "",
         teamLead: p.teamLead,
@@ -435,11 +435,16 @@ export function SubmissionForm({
   // in the other modes they render inline. The inputs are always mounted (even
   // inside a collapsed <details>), so they always post.
   const money = (v: string) => (v && v.trim() !== "" ? `$${v}` : "—");
+  // PF-3: a "Both" requirement leaves the choice to the recruiter — say so, and
+  // open "Edit terms" so the W2/C2C picker (and its error) is visible.
+  const vprAcceptsBoth = prefill?.engagement === "BOTH";
   const engagementLabel = fields.engagement
     ? BENCH_ENGAGEMENT_LABEL[
         fields.engagement as keyof typeof BENCH_ENGAGEMENT_LABEL
       ]
-    : "—";
+    : vprAcceptsBoth
+      ? "Both — pick W2 or C2C"
+      : "—";
   // Team-lead picker options. Keep the currently-saved value even if it isn't a
   // current lead (e.g. a legacy free-text name) so the selection never drops.
   const teamLeadNames = teamLeads.map((t) => t.fullName);
@@ -865,7 +870,10 @@ export function SubmissionForm({
               </div>
             </dl>
           </div>
-          <details className="rounded-md border border-slate-200 px-3 py-2">
+          <details
+            open={vprAcceptsBoth || Boolean(errors.engagement)}
+            className="rounded-md border border-slate-200 px-3 py-2"
+          >
             <summary className="cursor-pointer text-sm font-medium text-indigo-600">
               Edit terms
             </summary>

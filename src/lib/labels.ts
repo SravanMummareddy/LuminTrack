@@ -461,10 +461,14 @@ export const BENCH_MARKETING_STATUS_TONE: Record<BenchMarketingStatus, BadgeTone
   INACTIVE: "slate",
 };
 
+/** A submission's actual engagement — always one of these (never BOTH). */
 export const BENCH_ENGAGEMENTS: BenchEngagement[] = ["C2C", "W2"];
+/** A requirement can also accept either (PF-3). */
+export const REQUIREMENT_ENGAGEMENTS: BenchEngagement[] = ["C2C", "W2", "BOTH"];
 export const BENCH_ENGAGEMENT_LABEL: Record<BenchEngagement, string> = {
   C2C: "C2C",
   W2: "W2",
+  BOTH: "Both (W2 + C2C)",
 };
 
 // ─── Vendor Portal Requirements ──────────────────────────────────────────────
