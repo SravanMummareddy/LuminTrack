@@ -47,7 +47,7 @@ import {
 } from "@/lib/format";
 import { payRatesFor } from "@/lib/validation/requirement";
 import { getCurrentUser, getScopedPrisma } from "@/lib/session";
-import { canManageRequirements } from "@/lib/permissions";
+import { canManageRequirements, hasFullAccess } from "@/lib/permissions";
 
 function SummaryItem({
   label,
@@ -133,6 +133,8 @@ export default async function RequirementDetailPage({
   if (!job) notFound();
 
   const canManage = canManageRequirements(user ?? undefined);
+  // Trash / restore / erase are manager + team-lead only (server enforces it too).
+  const canTrash = hasFullAccess(user ?? undefined);
   const isErased = Boolean(job.erasedAt);
   const isTrashed = Boolean(job.deletedAt) && !isErased;
   const isLive = !isTrashed && !isErased;
@@ -238,7 +240,7 @@ export default async function RequirementDetailPage({
           jobTitle={job.title}
           deletedAt={job.deletedAt.toISOString()}
           retentionDays={JOB_TRASH_RETENTION_DAYS}
-          canManage={canManage}
+          canManage={canTrash}
         />
       )}
 
@@ -547,7 +549,7 @@ export default async function RequirementDetailPage({
 
       <ActivityTimeline entries={timeline} />
 
-      {isLive && canManage && (
+      {isLive && canTrash && (
         <JobDangerZone
           jobId={job.id}
           jobTitle={job.title}

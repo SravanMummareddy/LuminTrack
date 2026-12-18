@@ -20,7 +20,7 @@ export type SearchResult = {
 
 export const SEARCH_TYPE_LABEL: Record<SearchResultType, string> = {
   candidate: "Candidate",
-  job: "Job",
+  job: "Requirement",
   requirement: "Requirement",
   submission: "Submission",
   placement: "Placement",
