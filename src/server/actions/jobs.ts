@@ -4,96 +4,24 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { del } from "@vercel/blob";
 import { getScopedPrisma, requireUser } from "@/lib/session";
-import {
-  canEditJobRatesAndAssignment,
-  hasFullAccess,
-} from "@/lib/permissions";
+import { hasFullAccess } from "@/lib/permissions";
 import { logActivity } from "@/server/activity";
-import { rememberLookup } from "@/server/lookups";
 import { isTerminalJobStatus } from "@/lib/job-flow";
 import {
   hardEraseJob,
   JOB_TRASH_RETENTION_DAYS,
   JOB_ARCHIVE_PREFIX,
 } from "@/server/job-erase";
-import { jobSchema, JOB_STATUS_VALUES } from "@/lib/validation/job";
-import type { JobInput } from "@/lib/validation/job";
+import { JOB_STATUS_VALUES } from "@/lib/validation/job";
 import { toFieldErrors } from "@/lib/validation/common";
+import {
+  readJob,
+  startGate,
+  createJobTx,
+  updateJobTx,
+} from "@/server/job-write";
 import { JOB_STATUS_LABEL } from "@/lib/labels";
 import type { FormState } from "@/lib/form-state";
-
-/** Resolve the source columns for a job's `sourceType`: keep only the relevant
- *  one set and null the rest, so the row's origin is unambiguous. `postingUrl`
- *  is handled separately (it doubles as the job-board link). */
-function resolveSource(d: JobInput) {
-  const t = d.sourceType ?? ("NOT_SET" as const);
-  return {
-    sourceType: t,
-    jobBoard: t === "JOB_BOARD" ? (d.jobBoard ?? null) : null,
-    referrerId: t === "REFERRAL" ? (d.referrerId ?? null) : null,
-    sisterCompanySourceId:
-      t === "SISTER_COMPANY" ? (d.sisterCompanySourceId ?? null) : null,
-    sourceOther: t === "OTHER" ? (d.sourceOther ?? null) : null,
-  };
-}
-
-/** Estimated-start close-gate: a non-estimated real start date is required
- *  before a job can be Filled/Closed. Returns an error message or null. */
-function startGate(
-  next: string,
-  startDate: Date | null,
-  estimated: boolean,
-): string | null {
-  const closing = next === "FILLED" || next === "CLOSED";
-  if (closing && (!startDate || estimated))
-    return "Set a confirmed (non-estimated) start date before marking this job Filled or Closed.";
-  return null;
-}
-
-function parseSkillsCsv(raw: unknown): string[] {
-  if (typeof raw !== "string") return [];
-  return [
-    ...new Set(
-      raw
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean),
-    ),
-  ];
-}
-
-function readJob(formData: FormData) {
-  return jobSchema.safeParse({
-    title: formData.get("title") ?? "",
-    clientId: formData.get("clientId") ?? "",
-    vendorId: formData.get("vendorId") ?? "",
-    sourceType: formData.get("sourceType") ?? "",
-    jobBoard: formData.get("jobBoard") ?? "",
-    referrerId: formData.get("referrerId") ?? "",
-    sisterCompanySourceId: formData.get("sisterCompanySourceId") ?? "",
-    sourceOther: formData.get("sourceOther") ?? "",
-    status: formData.get("status") ?? "OPEN",
-    location: formData.get("location") ?? "",
-    clientRate: formData.get("clientRate") ?? "",
-    vendorRate: formData.get("vendorRate") ?? "",
-    description: formData.get("description") ?? "",
-    notes: formData.get("notes") ?? "",
-    positions: formData.get("positions") ?? "",
-    startDate: formData.get("startDate") ?? "",
-    startDateEstimated: formData.get("startDateEstimated") ?? "",
-    endDate: formData.get("endDate") ?? "",
-    receivedAt: formData.get("receivedAt") ?? "",
-    workMode: formData.get("workMode") ?? "",
-    priority: formData.get("priority") ?? "",
-    discipline: formData.get("discipline") ?? "",
-    targetCloseDate: formData.get("targetCloseDate") ?? "",
-    targetCloseDateNa: formData.get("targetCloseDate__na") ?? "",
-    workAuthRequirement: formData.get("workAuthRequirement") ?? "",
-    workAuthRequirementNa: formData.get("workAuthRequirement__na") ?? "",
-    postingUrl: formData.get("postingUrl") ?? "",
-    skills: formData.get("skills") ?? "",
-  });
-}
 
 export async function createJob(
   _prev: FormState,
@@ -108,57 +36,11 @@ export async function createJob(
       fieldErrors: toFieldErrors(parsed.error),
     };
   const d = parsed.data;
-  // Rates are manager-only (the form hides them for recruiters) — force null for
-  // anyone who can't edit them so a crafted POST can't set them.
-  const canRates = canEditJobRatesAndAssignment(user);
   const estimated = d.startDate ? d.startDateEstimated : false;
   const gate = startGate(d.status, d.startDate ?? null, estimated);
   if (gate) return { error: gate, fieldErrors: { startDate: gate } };
-  const src = resolveSource(d);
 
-  const job = await db.$transaction(async (tx) => {
-    const created = await tx.job.create({
-      data: {
-        title: d.title,
-        clientId: d.clientId,
-        vendorId: d.vendorId,
-        ...src,
-        status: d.status,
-        location: d.location ?? null,
-        clientRate: canRates ? (d.clientRate ?? null) : null,
-        vendorRate: canRates ? (d.vendorRate ?? null) : null,
-        description: d.description ?? null,
-        notes: d.notes ?? null,
-        positions: d.positions ?? null,
-        startDate: d.startDate ?? null,
-        startDateEstimated: estimated,
-        endDate: d.endDate ?? null,
-        receivedAt: d.receivedAt,
-        workMode: d.workMode ?? null,
-        priority: d.priority ?? null,
-        discipline: d.discipline ?? null,
-        targetCloseDate: d.targetCloseDate ?? null,
-        postingUrl: d.postingUrl ?? null,
-        workAuthRequirement: d.workAuthRequirement ?? null,
-        skills: parseSkillsCsv(d.skills),
-        createdById: user.id,
-      },
-    });
-    await logActivity(tx, {
-      entityType: "JOB",
-      action: "JOB_CREATED",
-      description: `Job "${created.title}" created`,
-      performedById: user.id,
-      jobId: created.id,
-    });
-
-    // Remember a newly-typed job board so it reappears in the picker next time
-    // (no-op for a blank or a curated default). src.jobBoard is null unless the
-    // source is JOB_BOARD.
-    await rememberLookup(tx, user.organizationId, "JOB_BOARD", src.jobBoard);
-
-    return created;
-  });
+  const job = await db.$transaction((tx) => createJobTx(tx, user, d));
 
   revalidatePath("/jobs");
   redirect(`/jobs/${job.id}`);
@@ -180,132 +62,11 @@ export async function updateJob(
       fieldErrors: toFieldErrors(parsed.error),
     };
   const d = parsed.data;
-  const src = resolveSource(d);
-
-  const existing = await db.job.findUnique({ where: { id: jobId } });
-  if (!existing) return { error: "This job no longer exists." };
-
   const estimated = d.startDate ? d.startDateEstimated : false;
   const gate = startGate(d.status, d.startDate ?? null, estimated);
   if (gate) return { error: gate, fieldErrors: { startDate: gate } };
-
-  // Recruiters may edit basic job details + status, but NOT the commercial
-  // rates — those are manager/team-lead only. For a recruiter, force the rate
-  // inputs back to their stored values so a hand-crafted POST can't change them
-  // (the form also hides these controls). Recruiter ownership is a VPR concern.
-  const canRates = canEditJobRatesAndAssignment(user);
-  const effClientRate = canRates
-    ? (d.clientRate ?? null)
-    : existing.clientRate != null
-      ? Number(existing.clientRate)
-      : null;
-  const effVendorRate = canRates
-    ? (d.vendorRate ?? null)
-    : existing.vendorRate != null
-      ? Number(existing.vendorRate)
-      : null;
-
-  // Record which scalar fields actually changed, for a meaningful audit entry.
-  const changed: string[] = [];
-  const compare = (label: string, before: unknown, after: unknown) => {
-    if (String(before ?? "") !== String(after ?? "")) changed.push(label);
-  };
-  compare("title", existing.title, d.title);
-  compare("client", existing.clientId, d.clientId);
-  compare("vendor", existing.vendorId, d.vendorId);
-  compare("source type", existing.sourceType, src.sourceType);
-  compare(
-    "source",
-    existing.jobBoard ??
-      existing.referrerId ??
-      existing.sisterCompanySourceId ??
-      existing.sourceOther,
-    src.jobBoard ?? src.referrerId ?? src.sisterCompanySourceId ?? src.sourceOther,
-  );
-  compare("status", existing.status, d.status);
-  compare("location", existing.location, d.location);
-  // Compare as numbers — existing.*Rate is a Prisma Decimal whose toString()
-  // ("100.00") never string-equals the numeric form (100), so the old compare
-  // flagged rates as changed on every edit.
-  compare(
-    "client rate",
-    existing.clientRate != null ? Number(existing.clientRate) : null,
-    effClientRate,
-  );
-  compare(
-    "vendor rate",
-    existing.vendorRate != null ? Number(existing.vendorRate) : null,
-    effVendorRate,
-  );
-  compare("description", existing.description, d.description);
-  compare("notes", existing.notes, d.notes);
-  compare("positions", existing.positions, d.positions);
-  compare(
-    "projected start",
-    existing.startDate?.toISOString(),
-    d.startDate?.toISOString(),
-  );
-  compare("start estimate", existing.startDateEstimated, estimated);
-  compare(
-    "projected end",
-    existing.endDate?.toISOString(),
-    d.endDate?.toISOString(),
-  );
-  compare("work mode", existing.workMode, d.workMode);
-  compare("priority", existing.priority, d.priority);
-  compare("discipline", existing.discipline, d.discipline);
-  compare(
-    "target close date",
-    existing.targetCloseDate?.toISOString(),
-    d.targetCloseDate?.toISOString(),
-  );
-  compare("posting URL", existing.postingUrl, d.postingUrl);
-  compare("work auth", existing.workAuthRequirement, d.workAuthRequirement);
-  const nextSkills = parseSkillsCsv(d.skills);
-  compare("skills", existing.skills.join(", "), nextSkills.join(", "));
-
-  await db.$transaction(async (tx) => {
-    await tx.job.update({
-      where: { id: jobId },
-      data: {
-        title: d.title,
-        clientId: d.clientId,
-        vendorId: d.vendorId,
-        ...src,
-        status: d.status,
-        location: d.location ?? null,
-        clientRate: effClientRate,
-        vendorRate: effVendorRate,
-        description: d.description ?? null,
-        notes: d.notes ?? null,
-        positions: d.positions ?? null,
-        startDate: d.startDate ?? null,
-        startDateEstimated: estimated,
-        endDate: d.endDate ?? null,
-        receivedAt: d.receivedAt,
-        workMode: d.workMode ?? null,
-        priority: d.priority ?? null,
-        discipline: d.discipline ?? null,
-        targetCloseDate: d.targetCloseDate ?? null,
-        postingUrl: d.postingUrl ?? null,
-        workAuthRequirement: d.workAuthRequirement ?? null,
-        skills: nextSkills,
-      },
-    });
-
-    if (changed.length)
-      await logActivity(tx, {
-        entityType: "JOB",
-        action: "JOB_UPDATED",
-        description: `Job details updated (${changed.join(", ")})`,
-        newValue: changed.join(", "),
-        performedById: user.id,
-        jobId,
-      });
-
-    // Learn a newly-typed job board (no-op for blank / default / non-JOB_BOARD).
-    await rememberLookup(tx, user.organizationId, "JOB_BOARD", src.jobBoard);
-  });
+  const res = await db.$transaction((tx) => updateJobTx(tx, user, jobId, d));
+  if (res) return { error: res };
 
   revalidatePath("/jobs");
   revalidatePath(`/jobs/${jobId}`);
@@ -416,7 +177,12 @@ export async function bulkChangeJobStatus(
 
   const jobs = await db.job.findMany({
     where: { id: { in: ids }, status: { not: next }, deletedAt: null },
-    select: { id: true, status: true, startDate: true, startDateEstimated: true },
+    select: {
+      id: true,
+      status: true,
+      startDate: true,
+      startDateEstimated: true,
+    },
   });
   let changed = 0;
   await db.$transaction(async (tx) => {
@@ -493,9 +259,7 @@ export async function trashJob(
     };
 
   const willClose = !isTerminalJobStatus(job.status);
-  const purgeOn = new Date(
-    Date.now() + JOB_TRASH_RETENTION_DAYS * 86_400_000,
-  );
+  const purgeOn = new Date(Date.now() + JOB_TRASH_RETENTION_DAYS * 86_400_000);
   await db.$transaction(async (tx) => {
     await tx.job.update({
       where: { id: jobId },
