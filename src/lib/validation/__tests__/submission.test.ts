@@ -3,6 +3,7 @@ import {
   submissionSchema,
   submissionEditSchema,
   statusChangeSchema,
+  engagementFromRequirement,
 } from "@/lib/validation/submission";
 
 // Every commercial term is now required-or-N/A on create; a minimal valid
@@ -123,6 +124,16 @@ describe("submissionSchema — commercial terms are required-or-N/A", () => {
     expect(
       submissionSchema.safeParse({ ...baseCreate, engagement: "1099" }).success,
     ).toBe(false);
+    // PF-3: "Both" is VPR-only — a submission is the candidate's actual one.
+    expect(
+      submissionSchema.safeParse({ ...baseCreate, engagement: "BOTH" }).success,
+    ).toBe(false);
+  });
+
+  it("prefill from a requirement: Both → blank but not N/A (PF-3)", () => {
+    expect(engagementFromRequirement("BOTH")).toEqual({ engagement: "", engagementNa: false });
+    expect(engagementFromRequirement("W2")).toEqual({ engagement: "W2", engagementNa: false });
+    expect(engagementFromRequirement("")).toEqual({ engagement: "", engagementNa: true });
   });
 
   it("rejects negative pay/bill rates and coerces numeric strings", () => {

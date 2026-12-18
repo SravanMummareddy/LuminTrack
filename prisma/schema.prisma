@@ -239,9 +239,12 @@ enum BenchMarketingStatus {
 
 // Bench-Sales — engagement model captured on a submission (the sheet's
 // "Bench/W2" and "C2C/W2" columns).
+// BOTH (PF-3) = a requirement that accepts either; VPR-only — a submission is
+// always the candidate's actual C2C or W2 (submission validation rejects BOTH).
 enum BenchEngagement {
   C2C
   W2
+  BOTH
 }
 
 // ─── Models ──────────────────────────────────────────────────────────────────

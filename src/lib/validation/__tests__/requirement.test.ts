@@ -43,6 +43,10 @@ describe("requirementSchema — required fields", () => {
     expect(
       requirementSchema.safeParse({ ...full, engagement: "FTE" }).success,
     ).toBe(false);
+    // PF-3: a requirement can accept either.
+    expect(
+      requirementSchema.safeParse({ ...full, engagement: "BOTH" }).success,
+    ).toBe(true);
   });
 });
 

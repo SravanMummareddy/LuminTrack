@@ -12,6 +12,7 @@ import {
   formatSubmissionDisplayId,
   formatVendorRequirementDisplayId,
 } from "@/lib/format";
+import { BENCH_ENGAGEMENT_LABEL } from "@/lib/labels";
 
 /** Notify the submitting recruiter's team lead that a new submission landed on a
  *  requirement they lead. No-op when there's no lead, no email, the lead opted
@@ -96,7 +97,7 @@ export async function notifyRecruiterAssigned(
     vendorName: vpr.job?.vendor?.name ?? null,
     vprDisplayId: formatVendorRequirementDisplayId(vpr),
     billRate: vpr.billRate ? `$${vpr.billRate}/hr` : null,
-    engagement: vpr.engagement ?? null,
+    engagement: vpr.engagement ? BENCH_ENGAGEMENT_LABEL[vpr.engagement] : null,
     note: opts.note?.trim() || null,
     url: `${appUrl()}/vendor-portal/${requirementId}`,
   });

@@ -38,7 +38,7 @@ const requirementBase = {
   billRateNa: naFlag,
   clientRate: optionalNonNegativeNumber,
   clientRateNa: naFlag,
-  engagement: enumRequired(["C2C", "W2"] as const, "Select C2C or W2."),
+  engagement: enumRequired(["C2C", "W2", "BOTH"] as const, "Select C2C, W2, or Both."),
   vendorRecruiterName: z.string().trim().min(1, "Select who recruited this vendor."),
   jobDuties: optionalText,
   teamLead: z.string().trim().min(1, "Select a team lead."),
