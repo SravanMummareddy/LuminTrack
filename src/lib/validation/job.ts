@@ -27,6 +27,9 @@ export const JOB_SOURCE_TYPE_VALUES = [
   "REFERRAL",
   "SISTER_COMPANY",
   "OTHER",
+  // Not offered as choices, but an edit posts the stored value back.
+  "DIRECT",
+  "NOT_SET",
 ] as const;
 
 // Phase 1 (requirement merge, 2026-12-17): only title, client and vendor are

@@ -32,4 +32,9 @@ describe("jobSchema — minimal required fields", () => {
     const r = jobSchema.safeParse({ ...minimal, sourceType: "REFERRAL", referrerId: "" });
     expect(r.success).toBe(false);
   });
+
+  it("an edit can post back a stored NOT_SET / DIRECT source", () => {
+    expect(jobSchema.safeParse({ ...minimal, sourceType: "NOT_SET" }).success).toBe(true);
+    expect(jobSchema.safeParse({ ...minimal, sourceType: "DIRECT" }).success).toBe(true);
+  });
 });
