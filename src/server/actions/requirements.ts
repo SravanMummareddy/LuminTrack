@@ -23,6 +23,11 @@ import {
   payRatesFor,
 } from "@/lib/validation/requirement";
 import { submissionSchema } from "@/lib/validation/submission";
+import {
+  quickSubmitSchema,
+  quickSubmitTerms,
+  submittedAtFrom,
+} from "@/lib/validation/quick-submit";
 import { toFieldErrors } from "@/lib/validation/common";
 import {
   readJob,
@@ -686,4 +691,192 @@ export async function convertRequirementToSubmission(
   revalidatePath(`/jobs/${d.jobId}`);
   revalidatePath(`/candidates/${d.candidateId}`);
   redirect(`/submissions/${createdId}`);
+}
+
+/**
+ * PF-5 bench quick submit: one save creates the job, its requirement (assigned
+ * to the submitter) and the candidate's submission. Soft warnings (candidate
+ * status, expired work auth, off bench, incomplete profile, placed, bill < pay)
+ * come back together and share one "submit anyway" reason; nothing is written
+ * until they're confirmed.
+ */
+export async function quickSubmit(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const db = await getScopedPrisma();
+  const user = await requireUser();
+  if (!canManageRequirements(user))
+    return { error: "You don't have permission to create requirements." };
+
+  const jobParsed = readJob(formData);
+  const parsed = quickSubmitSchema.safeParse({
+    candidateId: formData.get("candidateId") ?? "",
+    submittedOn: formData.get("submittedOn") ?? "",
+    engagement: formData.get("engagement") ?? "",
+    submitAs: formData.get("submitAs") ?? "",
+    billRate: formData.get("billRate") ?? "",
+    payRate: formData.get("payRate") ?? "",
+    payRateC2c: formData.get("payRateC2c") ?? "",
+    candidateResumeId: formData.get("candidateResumeId") ?? "",
+    overrideReason: formData.get("overrideReason") ?? "",
+  });
+  if (!jobParsed.success || !parsed.success)
+    return {
+      error: "Please fix the highlighted fields.",
+      fieldErrors: {
+        ...(jobParsed.success ? {} : toFieldErrors(jobParsed.error)),
+        ...(parsed.success ? {} : toFieldErrors(parsed.error)),
+      },
+    };
+  const j = jobParsed.data;
+  const d = parsed.data;
+  const t = quickSubmitTerms(d);
+
+  const candidate = await db.candidate.findUnique({
+    where: { id: d.candidateId },
+    select: {
+      id: true,
+      fullName: true,
+      status: true,
+      isActive: true,
+      technology: true,
+      totalExperienceYears: true,
+      workAuthorization: true,
+      currentLocation: true,
+      benchConsultant: { select: { marketingStatus: true } },
+      documents: {
+        where: { category: "WORK_AUTH" },
+        select: { expiresAt: true },
+      },
+      placements: {
+        where: { status: { in: ["ACTIVE", "EXTENDED"] } },
+        select: { id: true },
+        take: 1,
+      },
+    },
+  });
+  if (!candidate) return { error: "That candidate no longer exists." };
+  if (!candidate.isActive)
+    return {
+      error: `${candidate.fullName} has been archived — restore the candidate first.`,
+    };
+
+  let pickedResume: { id: string; blobUrl: string | null } | null = null;
+  if (d.candidateResumeId) {
+    const r = await db.candidateResume.findUnique({
+      where: { id: d.candidateResumeId },
+      select: { id: true, blobUrl: true, candidateId: true },
+    });
+    if (!r || r.candidateId !== d.candidateId)
+      return {
+        error: "Please fix the highlighted fields.",
+        fieldErrors: {
+          candidateResumeId: "Pick one of this candidate's résumés.",
+        },
+      };
+    pickedResume = { id: r.id, blobUrl: r.blobUrl };
+  }
+
+  // Same soft checks as submitting from a requirement; one reason covers all.
+  const warnings: string[] = [];
+  if (
+    candidate.status === "NOT_INTERESTED" ||
+    candidate.status === "DO_NOT_CONTACT"
+  )
+    warnings.push(
+      `${candidate.fullName} is marked "${CANDIDATE_STATUS_LABEL[candidate.status]}".`,
+    );
+  const expired = workAuthExpiredOn(candidate.documents, new Date());
+  if (expired)
+    warnings.push(`Work authorization expired on ${formatDate(expired)}.`);
+  const bench = candidate.benchConsultant;
+  if (!bench || bench.marketingStatus === "INACTIVE")
+    warnings.push(`${candidate.fullName} is off the bench.`);
+  const missing = missingCandidateDetails({
+    hasResume: true,
+    totalExperienceYears: candidate.totalExperienceYears,
+    technology: candidate.technology,
+    workAuthorization: candidate.workAuthorization,
+    currentLocation: candidate.currentLocation,
+  });
+  if (missing.length)
+    warnings.push(`Profile is missing: ${missing.join(", ")}.`);
+  if (candidate.status === "PLACED" && candidate.placements.length > 0)
+    warnings.push(`${candidate.fullName} is on an active placement.`);
+  if (t.subPayRate != null && d.billRate != null && d.billRate < t.subPayRate)
+    warnings.push("Bill rate is below pay rate (negative margin).");
+  if (warnings.length && !d.overrideReason)
+    return {
+      error: "Review the warnings below, give a reason, then submit.",
+      fieldErrors: { overrideReason: warnings.join("\n") },
+    };
+
+  // The job was received no later than it was submitted (keeps time-to-first-submission sane).
+  const submittedAt = submittedAtFrom(d.submittedOn);
+  if (j.receivedAt > submittedAt) j.receivedAt = submittedAt;
+  const teamLead = await deriveTeamLead(user.id);
+
+  const submissionId = await db.$transaction(async (tx) => {
+    const job = await createJobTx(tx, user, j);
+    const vpr = await tx.vendorRequirement.create({
+      data: {
+        jobId: job.id,
+        recruiterId: user.id,
+        location: j.location ?? null,
+        engagement: d.engagement ?? null,
+        payRate: t.vprPayRate,
+        payRateC2c: t.vprPayRateC2c,
+        billRate: d.billRate ?? null,
+        teamLead: teamLead ?? null,
+        createdById: user.id,
+      },
+    });
+    await logActivity(tx, {
+      entityType: "REQUIREMENT",
+      action: "REQUIREMENT_CREATED",
+      description: `Requirement created for "${job.title}" (quick submit)`,
+      performedById: user.id,
+      requirementId: vpr.id,
+    });
+    await assignRecruiterTx(tx, job.id, user.id, user.id);
+    const res = await createSubmissionRecord(tx, {
+      candidateId: candidate.id,
+      jobId: job.id,
+      submittedById: user.id,
+      submittedAt,
+      submissionNotes: null,
+      engagement: t.subEngagement,
+      vendorRecruiterName: null,
+      jobDuties: null,
+      payRate: t.subPayRate,
+      billRate: d.billRate ?? null,
+      clientRate: null,
+      teamLead: teamLead ?? null,
+      pickedResume,
+      duplicateReason: "",
+      convertOverrideReason: warnings.length ? d.overrideReason : undefined,
+      job,
+      candidateFullName: candidate.fullName,
+      actor: {
+        id: user.id,
+        fullName: user.fullName,
+        isAdmin: hasFullAccess(user),
+      },
+    });
+    // A brand-new job can't already have this candidate — anything else is a bug.
+    if (res.kind !== "created")
+      throw new Error("Unexpected duplicate on a new job.");
+    await tx.submission.update({
+      where: { id: res.submissionId },
+      data: { vendorRequirementId: vpr.id },
+    });
+    return res.submissionId;
+  });
+
+  revalidatePath("/vendor-portal");
+  revalidatePath("/submissions");
+  revalidatePath("/bench");
+  revalidatePath(`/candidates/${candidate.id}`);
+  redirect(`/submissions/${submissionId}`);
 }

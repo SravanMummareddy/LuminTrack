@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Send } from "lucide-react";
+import { ArrowLeft, Send, Zap } from "lucide-react";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -25,7 +25,10 @@ import {
   formatRate,
 } from "@/lib/format";
 import { requireUser } from "@/lib/session";
-import { canViewBenchCredentials } from "@/lib/permissions";
+import {
+  canViewBenchCredentials,
+  canManageRequirements,
+} from "@/lib/permissions";
 
 function years(n: { toString(): string } | null): string {
   return n === null ? "—" : `${n.toString()} yrs`;
@@ -82,7 +85,10 @@ export default async function BenchConsultantDetailPage({
         <ArrowLeft className="h-4 w-4" />
         Back to bench
       </Link>
-      <PageHeader title={c.fullName} description={formatBenchConsultantDisplayId(c)}>
+      <PageHeader
+        title={c.fullName}
+        description={formatBenchConsultantDisplayId(c)}
+      >
         {c.candidate && (
           <Link
             href={`/vendor-portal?submitCandidateId=${c.candidate.id}`}
@@ -90,6 +96,15 @@ export default async function BenchConsultantDetailPage({
           >
             <Send className="h-4 w-4" />
             Submit to a requirement
+          </Link>
+        )}
+        {c.candidate && canManageRequirements(user) && (
+          <Link
+            href={`/bench/${c.id}/quick-submit`}
+            className={buttonClass("secondary")}
+          >
+            <Zap className="h-4 w-4" />
+            Quick submit
           </Link>
         )}
         <Link href={`/bench/${c.id}/edit`} className={buttonClass("secondary")}>
@@ -144,15 +159,21 @@ export default async function BenchConsultantDetailPage({
         <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
           {details.map((d) => (
             <div key={d.label}>
-              <dt className="text-xs uppercase tracking-wide text-slate-500">{d.label}</dt>
+              <dt className="text-xs uppercase tracking-wide text-slate-500">
+                {d.label}
+              </dt>
               <dd className="mt-0.5 text-sm text-slate-800">{d.value}</dd>
             </div>
           ))}
         </dl>
         {c.notes && (
           <div className="mt-5 border-t border-slate-100 pt-4">
-            <dt className="text-xs uppercase tracking-wide text-slate-500">Notes</dt>
-            <dd className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{c.notes}</dd>
+            <dt className="text-xs uppercase tracking-wide text-slate-500">
+              Notes
+            </dt>
+            <dd className="mt-1 whitespace-pre-wrap text-sm text-slate-700">
+              {c.notes}
+            </dd>
           </div>
         )}
       </div>

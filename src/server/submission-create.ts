@@ -36,6 +36,8 @@ export type SubmissionRecordInput = {
   billRate: number | null;
   clientRate: number | null;
   teamLead: string | null;
+  /** When it was sent to the vendor (PF-5 quick submit can back-date). Default now. */
+  submittedAt?: Date;
   /** A pre-resolved library résumé to reuse — its uploaded blob URL is snapshot
    *  onto the submission. */
   pickedResume: { id: string; blobUrl: string | null } | null;
@@ -165,6 +167,7 @@ export async function createSubmissionRecord(
       billRate: input.billRate ?? null,
       clientRate: input.clientRate ?? null,
       teamLead: input.teamLead ?? null,
+      ...(input.submittedAt ? { submittedAt: input.submittedAt } : {}),
     },
   });
 
