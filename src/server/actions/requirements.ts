@@ -19,12 +19,18 @@ import {
 import { missingCandidateDetails } from "@/lib/bench-readiness";
 import { formatDate } from "@/lib/format";
 import {
-  requirementSchema,
   requirementEditSchema,
   payRatesFor,
 } from "@/lib/validation/requirement";
 import { submissionSchema } from "@/lib/validation/submission";
 import { toFieldErrors } from "@/lib/validation/common";
+import {
+  readJob,
+  startGate,
+  createJobTx,
+  updateJobTx,
+} from "@/server/job-write";
+import type { Tx } from "@/server/db";
 import { JOB_STATUS_LABEL, CANDIDATE_STATUS_LABEL } from "@/lib/labels";
 import type { FormState } from "@/lib/form-state";
 
@@ -63,142 +69,157 @@ function readRequirement(formData: FormData) {
   };
 }
 
-export async function createVendorRequirement(
-  _prev: FormState,
-  formData: FormData,
-): Promise<FormState> {
-  const db = await getScopedPrisma();
-  const user = await requireUser();
-  if (!canManageRequirements(user))
-    return { error: "You don't have permission to create requirements." };
-
-  const parsed = requirementSchema.safeParse({
-    jobId: formData.get("jobId") ?? "",
-    ...readRequirement(formData),
+/** Assign the marketing recruiter to the job (JobAssignment) so dashboards,
+ *  "unassigned" todos and recruiter pages see them. No-op if already assigned. */
+async function assignRecruiterTx(
+  tx: Tx,
+  jobId: string,
+  recruiterId: string | undefined,
+  actorId: string,
+) {
+  if (!recruiterId) return;
+  const had = await tx.jobAssignment.findFirst({
+    where: { jobId, recruiterId },
+    select: { id: true },
   });
-  if (!parsed.success)
-    return {
-      error: "Please fix the highlighted fields.",
-      fieldErrors: toFieldErrors(parsed.error),
-    };
-  const d = parsed.data;
-
-  const job = await db.job.findUnique({
-    where: { id: d.jobId },
-    select: { id: true, title: true, location: true, clientRate: true },
+  if (had) return;
+  await tx.jobAssignment.create({
+    data: { jobId, recruiterId, assignedById: actorId },
   });
-  if (!job)
-    return {
-      error: "That job no longer exists.",
-      fieldErrors: { jobId: "Select a job." },
-    };
-
-  // teamLead = explicit value, else derived from the recruiter's team lead.
-  const teamLead = d.teamLead ?? (await deriveTeamLead(d.recruiterId ?? null));
-
-  const created = await db.$transaction(async (tx) => {
-    const r = await tx.vendorRequirement.create({
-      data: {
-        jobId: d.jobId,
-        candidateId: d.candidateId ?? null,
-        recruiterId: d.recruiterId ?? null,
-        location: d.location ?? job.location ?? null,
-        ...vprPayRates(d),
-        billRate: d.billRate ?? null,
-        // Not asked on the VPR form any more (PF-4) — carry the job's, so the
-        // move-to-submission prefill still gets it.
-        clientRate: job.clientRate,
-        engagement: d.engagement ?? null,
-        vendorRecruiterName: d.vendorRecruiterName ?? null,
-        jobDuties: d.jobDuties ?? null,
-        teamLead: teamLead ?? null,
-        submissionNotes: d.submissionNotes ?? null,
-        createdById: user.id,
-      },
-    });
-    await logActivity(tx, {
-      entityType: "REQUIREMENT",
-      action: "REQUIREMENT_CREATED",
-      description: `Vendor requirement created for "${job.title}"`,
-      performedById: user.id,
-      requirementId: r.id,
-    });
-    return r;
+  await logActivity(tx, {
+    entityType: "JOB",
+    action: "RECRUITER_ASSIGNED",
+    description: "Marketing recruiter assigned from the requirement",
+    performedById: actorId,
+    jobId,
   });
-
-  // Wave 7.1 — optional "notify recruiter by email" on assign (note-less path).
-  if (formData.get("notifyRecruiter") === "on" && d.recruiterId)
-    await notifyRecruiterAssigned(db, created.id, { actorName: user.fullName });
-
-  revalidatePath("/vendor-portal");
-  revalidatePath(`/jobs/${d.jobId}`);
-  redirect(`/vendor-portal/${created.id}`);
 }
 
-export async function updateVendorRequirement(
+/**
+ * Phase 2 (requirement merge): ONE form saves the Job and its requirement
+ * together. Create when no `requirementId` is posted, else edit both rows. The
+ * job's location + description double as the requirement's location + duties.
+ * `after` (from the clicked button): "submit" → submit-a-candidate,
+ * "another" → a fresh form keeping client + vendor, else the requirement page.
+ */
+export async function saveRequirement(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
   const db = await getScopedPrisma();
   const user = await requireUser();
   if (!canManageRequirements(user))
-    return { error: "You don't have permission to edit requirements." };
+    return { error: "You don't have permission to manage requirements." };
 
-  const id = String(formData.get("id") ?? "").trim();
-  if (!id) return { error: "Missing requirement reference." };
-
-  const existing = await db.vendorRequirement.findUnique({
-    where: { id },
-    select: { id: true, status: true },
-  });
-  if (!existing) return { error: "This requirement no longer exists." };
-  if (existing.status !== "OPEN")
-    return {
-      error:
-        "This requirement has been converted or cancelled and can no longer be edited.",
-    };
-
-  const parsed = requirementEditSchema.safeParse(readRequirement(formData));
-  if (!parsed.success)
+  const requirementId = String(formData.get("requirementId") ?? "").trim();
+  // Creating a requirement for an EXISTING job (old Job page button): the form
+  // edits that job (hidden "id") and adds its requirement.
+  const existingJobId = requirementId
+    ? ""
+    : String(formData.get("id") ?? "").trim();
+  const jobParsed = readJob(formData);
+  const reqParsed = requirementEditSchema.safeParse(readRequirement(formData));
+  if (!jobParsed.success || !reqParsed.success)
     return {
       error: "Please fix the highlighted fields.",
-      fieldErrors: toFieldErrors(parsed.error),
+      fieldErrors: {
+        ...(jobParsed.success ? {} : toFieldErrors(jobParsed.error)),
+        ...(reqParsed.success ? {} : toFieldErrors(reqParsed.error)),
+      },
     };
-  const d = parsed.data;
+  const j = jobParsed.data;
+  const d = reqParsed.data;
+  const estimated = j.startDate ? j.startDateEstimated : false;
+  const gate = startGate(j.status, j.startDate ?? null, estimated);
+  if (gate) return { error: gate, fieldErrors: { startDate: gate } };
 
   const teamLead = d.teamLead ?? (await deriveTeamLead(d.recruiterId ?? null));
+  const terms = {
+    recruiterId: d.recruiterId ?? null,
+    location: j.location ?? null,
+    ...vprPayRates(d),
+    billRate: d.billRate ?? null,
+    engagement: d.engagement ?? null,
+    vendorRecruiterName: d.vendorRecruiterName ?? null,
+    jobDuties: j.description ?? null,
+    teamLead: teamLead ?? null,
+    submissionNotes: d.submissionNotes ?? null,
+  };
 
-  await db.$transaction(async (tx) => {
-    await tx.vendorRequirement.update({
-      where: { id },
-      data: {
-        candidateId: d.candidateId ?? null,
-        recruiterId: d.recruiterId ?? null,
-        location: d.location ?? null,
-        ...vprPayRates(d),
-        billRate: d.billRate ?? null,
-        engagement: d.engagement ?? null,
-        vendorRecruiterName: d.vendorRecruiterName ?? null,
-        jobDuties: d.jobDuties ?? null,
-        teamLead: teamLead ?? null,
-        submissionNotes: d.submissionNotes ?? null,
-      },
-    });
-    await logActivity(tx, {
-      entityType: "REQUIREMENT",
-      action: "REQUIREMENT_UPDATED",
-      description: "Vendor requirement updated",
-      performedById: user.id,
-      requirementId: id,
-    });
-  });
+  if (
+    existingJobId &&
+    !(await db.job.findUnique({
+      where: { id: existingJobId },
+      select: { id: true },
+    }))
+  )
+    return { error: "That job no longer exists." };
 
-  // Wave 7.1 — optional "notify recruiter by email" on reassign (note-less path).
+  let id = requirementId;
+  let jobId = "";
+  if (!requirementId) {
+    const r = await db.$transaction(async (tx) => {
+      let job: { id: string; title: string };
+      if (existingJobId) {
+        const e = await updateJobTx(tx, user, existingJobId, j);
+        if (e) throw new Error(e);
+        job = { id: existingJobId, title: j.title };
+      } else job = await createJobTx(tx, user, j);
+      const vpr = await tx.vendorRequirement.create({
+        data: { jobId: job.id, ...terms, createdById: user.id },
+      });
+      await logActivity(tx, {
+        entityType: "REQUIREMENT",
+        action: "REQUIREMENT_CREATED",
+        description: `Requirement created for "${job.title}"`,
+        performedById: user.id,
+        requirementId: vpr.id,
+      });
+      await assignRecruiterTx(tx, job.id, d.recruiterId, user.id);
+      return vpr;
+    });
+    id = r.id;
+    jobId = r.jobId;
+  } else {
+    const existing = await db.vendorRequirement.findUnique({
+      where: { id: requirementId },
+      select: { jobId: true },
+    });
+    if (!existing) return { error: "This requirement no longer exists." };
+    jobId = existing.jobId;
+    const err = await db.$transaction(async (tx) => {
+      const e = await updateJobTx(tx, user, jobId, j);
+      if (e) return e;
+      await tx.vendorRequirement.update({
+        where: { id: requirementId },
+        data: terms,
+      });
+      await logActivity(tx, {
+        entityType: "REQUIREMENT",
+        action: "REQUIREMENT_UPDATED",
+        description: "Requirement updated",
+        performedById: user.id,
+        requirementId,
+      });
+      await assignRecruiterTx(tx, jobId, d.recruiterId, user.id);
+      return null;
+    });
+    if (err) return { error: err };
+  }
+
   if (formData.get("notifyRecruiter") === "on" && d.recruiterId)
     await notifyRecruiterAssigned(db, id, { actorName: user.fullName });
 
   revalidatePath("/vendor-portal");
   revalidatePath(`/vendor-portal/${id}`);
+  revalidatePath("/jobs");
+  revalidatePath(`/jobs/${jobId}`);
+  const after = formData.get("after");
+  if (after === "submit") redirect(`/vendor-portal/${id}/convert`);
+  if (after === "another")
+    redirect(
+      `/vendor-portal/new?clientId=${encodeURIComponent(j.clientId)}&vendorId=${encodeURIComponent(j.vendorId)}`,
+    );
   redirect(`/vendor-portal/${id}`);
 }
 
@@ -251,7 +272,9 @@ export async function emailAssignedRecruiter(
 
 /** Cancels an OPEN requirement (soft — sets CANCELLED). Converted requirements
  *  are read-only and cannot be cancelled (their submission lives on). */
-export async function cancelVendorRequirement(formData: FormData): Promise<void> {
+export async function cancelVendorRequirement(
+  formData: FormData,
+): Promise<void> {
   const db = await getScopedPrisma();
   const user = await requireUser();
   if (!canManageRequirements(user)) return;
@@ -286,7 +309,9 @@ export async function cancelVendorRequirement(formData: FormData): Promise<void>
 
 /** Closes an OPEN requirement once it's been fulfilled — the submissions made
  *  against it live on. Uses the (repurposed) CONVERTED status = "Closed". */
-export async function closeVendorRequirement(formData: FormData): Promise<void> {
+export async function closeVendorRequirement(
+  formData: FormData,
+): Promise<void> {
   const db = await getScopedPrisma();
   const user = await requireUser();
   if (!canManageRequirements(user)) return;
@@ -304,7 +329,11 @@ export async function closeVendorRequirement(formData: FormData): Promise<void> 
   await db.$transaction(async (tx) => {
     await tx.vendorRequirement.update({
       where: { id },
-      data: { status: "CONVERTED", convertedAt: new Date(), convertedById: user.id },
+      data: {
+        status: "CONVERTED",
+        convertedAt: new Date(),
+        convertedById: user.id,
+      },
     });
     await logActivity(tx, {
       entityType: "REQUIREMENT",
@@ -332,7 +361,9 @@ export async function closeVendorRequirement(formData: FormData): Promise<void> 
  * (Activity.requirementId is onDelete:Cascade), so we log REQUIREMENT_DELETED on
  * the parent JOB — that trail survives.
  */
-export async function deleteVendorRequirement(formData: FormData): Promise<void> {
+export async function deleteVendorRequirement(
+  formData: FormData,
+): Promise<void> {
   const db = await getScopedPrisma();
   const user = await requireUser();
   if (!canManageRequirements(user)) return;
@@ -341,7 +372,12 @@ export async function deleteVendorRequirement(formData: FormData): Promise<void>
 
   const existing = await db.vendorRequirement.findUnique({
     where: { id },
-    select: { id: true, seq: true, jobId: true, _count: { select: { submissions: true } } },
+    select: {
+      id: true,
+      seq: true,
+      jobId: true,
+      _count: { select: { submissions: true } },
+    },
   });
   // Guard: no VPR, or it has submissions → not deletable (Cancel instead).
   if (!existing || existing._count.submissions > 0) {
@@ -434,7 +470,10 @@ export async function convertRequirementToSubmission(
   });
   if (!requirement) return { error: "This requirement no longer exists." };
   if (requirement.status !== "OPEN")
-    return { error: "This requirement is closed or cancelled and no longer accepts submissions." };
+    return {
+      error:
+        "This requirement is closed or cancelled and no longer accepts submissions.",
+    };
 
   const [job, candidate] = await Promise.all([
     db.job.findUnique({
@@ -607,7 +646,11 @@ export async function convertRequirementToSubmission(
         convertOverrideReason,
         job,
         candidateFullName: candidate.fullName,
-        actor: { id: user.id, fullName: user.fullName, isAdmin: hasFullAccess(user) },
+        actor: {
+          id: user.id,
+          fullName: user.fullName,
+          isAdmin: hasFullAccess(user),
+        },
       });
       // A shared gate fired — abort so nothing partial is written.
       if (res.kind !== "created") throw new SubmitGate(res);

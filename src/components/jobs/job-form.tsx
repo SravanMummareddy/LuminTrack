@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  RequirementTermsFields,
+  type RequirementTermsProps,
+} from "@/components/vendor-portal/requirement-form";
+
 import { useActionState, useState, useTransition } from "react";
 import { Field, Input, Textarea, Select } from "@/components/ui/field";
 import { DateField } from "@/components/ui/date-field";
@@ -93,6 +98,10 @@ export function JobForm({
   submitLabel,
   canQuickAdd = true,
   canManageRatesAndAssignment = true,
+  requirement,
+  cancelHref: cancelHrefProp,
+  initialClientId,
+  initialVendorId,
 }: {
   action: JobAction;
   clients: Option[];
@@ -109,11 +118,18 @@ export function JobForm({
   canQuickAdd?: boolean;
   /** Show the commercial rate fields (managers/team leads only). */
   canManageRatesAndAssignment?: boolean;
+  /** Phase 2: render the requirement terms + rates too (merged Requirement form). */
+  requirement?: RequirementTermsProps;
+  cancelHref?: string;
+  /** "Save & add another" keeps the client + vendor. */
+  initialClientId?: string;
+  initialVendorId?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, EMPTY_FORM_STATE);
   const errors = state.fieldErrors ?? {};
   const editing = !!values;
-  const cancelHref = values ? `/jobs/${values.id}` : "/jobs";
+  const cancelHref =
+    cancelHrefProp ?? (values ? `/jobs/${values.id}` : "/jobs");
 
   const [dirty, setDirty] = useState(false);
   const markDirty = () => setDirty((d) => (d ? d : true));
@@ -123,8 +139,8 @@ export function JobForm({
   const [clientList, setClientList] = useState(clients);
   const [vendorList, setVendorList] = useState(vendors);
   const [referrerList, setReferrerList] = useState(referrers);
-  const [clientValue, setClientValue] = useState(values?.clientId ?? "");
-  const [vendorValue, setVendorValue] = useState(values?.vendorId ?? "");
+  const [clientValue, setClientValue] = useState(values?.clientId ?? initialClientId ?? "");
+  const [vendorValue, setVendorValue] = useState(values?.vendorId ?? initialVendorId ?? "");
   const [referrerValue, setReferrerValue] = useState(values?.referrerId ?? "");
 
   const [sourceType, setSourceType] = useState(values?.sourceType || "");
@@ -240,6 +256,9 @@ export function JobForm({
               ))}
             </Select>
           </Field>
+          {requirement && editing ? (
+            <input type="hidden" name="status" value={values!.status} />
+          ) : (
           <Field label="Status" htmlFor="status" error={errors.status}>
             <Select id="status" name="status" defaultValue={values?.status ?? "OPEN"}>
               {/* A brand-new requisition can only start Open or On hold — Closed/
@@ -253,6 +272,7 @@ export function JobForm({
               ))}
             </Select>
           </Field>
+          )}
           <Field label="Location" htmlFor="location" error={errors.location}>
             <LocationInput
               id="location"
@@ -422,9 +442,15 @@ export function JobForm({
         </Field>
         {canManageRatesAndAssignment && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Vendor rate" htmlFor="vendorRate" error={errors.vendorRate} hint="$/hr the vendor releases to us.">
-              <Input id="vendorRate" name="vendorRate" type="number" min="0" step="0.01" value={fields.vendorRate} onChange={setField("vendorRate")} />
-            </Field>
+            {requirement ? (
+              // Merged form: the requirement's Bill rate is the one users see; keep
+              // the job's manager-only vendor rate as-is (decision D6).
+              <input type="hidden" name="vendorRate" value={fields.vendorRate} />
+            ) : (
+              <Field label="Vendor rate" htmlFor="vendorRate" error={errors.vendorRate} hint="$/hr the vendor releases to us.">
+                <Input id="vendorRate" name="vendorRate" type="number" min="0" step="0.01" value={fields.vendorRate} onChange={setField("vendorRate")} />
+              </Field>
+            )}
             <Field label="Client rate" htmlFor="clientRate" error={errors.clientRate} hint="$/hr the end client releases.">
               <Input id="clientRate" name="clientRate" type="number" min="0" step="0.01" value={fields.clientRate} onChange={setField("clientRate")} />
             </Field>
@@ -444,7 +470,17 @@ export function JobForm({
         {/* ── 4. Description ──────────────────────────────────────── */}
         </FormSection>
 
-        <FormSection n={4} title="Description">
+        {requirement && (
+          <RequirementTermsFields
+            {...requirement}
+            errors={errors}
+            resetKey={state}
+            markDirty={markDirty}
+            sectionStart={4}
+          />
+        )}
+
+        <FormSection n={requirement ? 6 : 4} title="Description">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <label htmlFor="description" className="block text-sm font-medium text-slate-700">
@@ -469,6 +505,16 @@ export function JobForm({
         )}
         <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
           <GuardedCancel href={cancelHref} dirty={dirty} />
+          {requirement && !editing && (
+            <>
+              <Button type="submit" name="after" value="another" variant="secondary" disabled={pending}>
+                Save &amp; add another
+              </Button>
+              <Button type="submit" name="after" value="submit" variant="secondary" disabled={pending}>
+                Save &amp; submit a candidate
+              </Button>
+            </>
+          )}
           <Button type="submit" disabled={pending}>
             {pending ? "Saving…" : submitLabel}
           </Button>
