@@ -103,6 +103,7 @@ export function JobForm({
   cancelHref: cancelHrefProp,
   initialClientId,
   initialVendorId,
+  openRequirements = [],
 }: {
   action: JobAction;
   clients: Option[];
@@ -125,6 +126,8 @@ export function JobForm({
   /** "Save & add another" keeps the client + vendor. */
   initialClientId?: string;
   initialVendorId?: string;
+  /** Open requirements, for the "similar requirement exists" hint (never blocks). */
+  openRequirements?: { id: string; label: string; title: string; clientId: string; vendorId: string }[];
 }) {
   const [state, formAction, pending] = useActionState(action, EMPTY_FORM_STATE);
   const errors = state.fieldErrors ?? {};
@@ -211,6 +214,22 @@ export function JobForm({
     markDirty();
   }
 
+  // Duplicate hint: an open requirement with the same client + vendor and a
+  // title that contains (or is contained in) what's typed.
+  const typed = fields.title.trim().toLowerCase();
+  const similar =
+    typed.length >= 3 && clientValue && vendorValue
+      ? openRequirements.filter((o) => {
+          const t = o.title.toLowerCase();
+          return (
+            o.clientId === clientValue &&
+            o.vendorId === vendorValue &&
+            o.id !== values?.id &&
+            (t.includes(typed) || typed.includes(t))
+          );
+        })
+      : [];
+
   const anchorOpts = (list: Option[]) =>
     list.map((o) => ({ value: o.id, label: optionLabel(o.name, o.isActive) }));
   const addOpt = (label: string) =>
@@ -292,6 +311,20 @@ export function JobForm({
             </Select>
           </Field>
         </div>
+        {similar.length > 0 && (
+          <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            Similar open requirement{similar.length > 1 ? "s" : ""}:{" "}
+            {similar.slice(0, 3).map((o, k) => (
+              <span key={o.id}>
+                {k > 0 && " · "}
+                <a href={`/vendor-portal/${o.id}`} target="_blank" rel="noreferrer" className="font-medium underline">
+                  {o.label}
+                </a>
+              </span>
+            ))}
+            . You can still save.
+          </div>
+        )}
 
         {/* ── 2. Where we found it ────────────────────────────────── */}
         </FormSection>

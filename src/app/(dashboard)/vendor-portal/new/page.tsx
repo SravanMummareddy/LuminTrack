@@ -7,6 +7,8 @@ import { saveRequirement } from "@/server/actions/requirements";
 import { canManageRequirements } from "@/lib/permissions";
 import { getJobForEdit, toJobFormValues } from "@/server/queries/jobs";
 import { loadRequirementFormData } from "../form-data";
+import { getScopedPrisma } from "@/lib/session";
+import { formatVendorRequirementDisplayId } from "@/lib/format";
 
 /** Phase 2: one form creates the job + its requirement together. */
 export default async function NewRequirementPage({
@@ -24,6 +26,22 @@ export default async function NewRequirementPage({
   // From the old Job page: add the requirement to that existing job.
   const jobRow = jobId ? await getJobForEdit(jobId) : null;
   const values = jobRow ? toJobFormValues(jobRow) : undefined;
+  const db = await getScopedPrisma();
+  const open = await db.vendorRequirement.findMany({
+    where: { status: "OPEN", job: { deletedAt: null } },
+    select: {
+      id: true,
+      seq: true,
+      job: { select: { title: true, clientId: true, vendorId: true } },
+    },
+  });
+  const openRequirements = open.map((o) => ({
+    id: o.id,
+    label: `${formatVendorRequirementDisplayId(o)} "${o.job.title}"`,
+    title: o.job.title,
+    clientId: o.job.clientId,
+    vendorId: o.job.vendorId,
+  }));
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -42,6 +60,7 @@ export default async function NewRequirementPage({
         action={saveRequirement}
         {...job}
         values={values}
+        openRequirements={openRequirements}
         submitLabel="Save"
         cancelHref="/vendor-portal"
         initialClientId={clientId}
