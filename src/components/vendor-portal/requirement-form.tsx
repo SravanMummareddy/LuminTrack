@@ -4,7 +4,6 @@ import { useActionState, useEffect, useState, useTransition } from "react";
 import { Field, Input, Textarea, Select } from "@/components/ui/field";
 import { SearchSelect } from "@/components/ui/search-select";
 import { LocationInput } from "@/components/ui/location-input";
-import { NullableField } from "@/components/ui/nullable-field";
 import { RateChainWarning } from "@/components/ui/rate-chain-warning";
 import { FormSection } from "@/components/ui/form-section";
 import { Button } from "@/components/ui/button";
@@ -27,7 +26,6 @@ type RequirementAction = (
 /** Sentinel value the people-pickers use to trigger the "add user" dialog. */
 const ADD_USER = "__add_user__";
 /** Rates + the marketing recruiter carry a "value or explicit N/A" rule. */
-type NaKey = "recruiterId" | "billRate" | "payRate" | "payRateC2c";
 /** Which people-picker opened the add-user dialog (drives what gets selected). */
 type AddTarget = "vendorRecruiterName" | "teamLead" | "recruiterId";
 
@@ -118,17 +116,6 @@ export function RequirementForm({
     ...EMPTY_FIELDS,
     ...defaults,
   });
-  // Editing a legacy VPR whose value predates the required rule: default N/A on
-  // for the empty ones so an unrelated edit isn't forced to fill them. On create
-  // everything starts un-N/A (rates prefill from the job; the rest are picked).
-  const emptyOnEdit = (k: keyof Fields) => mode === "edit" && !defaults?.[k];
-  const [na, setNa] = useState<Record<NaKey, boolean>>({
-    recruiterId: emptyOnEdit("recruiterId"),
-    billRate: emptyOnEdit("billRate"),
-    payRate: emptyOnEdit("payRate"),
-    payRateC2c: emptyOnEdit("payRateC2c"),
-  });
-
   // The people-picker option lists live in state so a quick-added user appears.
   const [userList, setUserList] = useState<Recruiter[]>(recruiters);
   const [leadNames, setLeadNames] = useState<string[]>(
@@ -182,13 +169,6 @@ export function RequirementForm({
   const markDirty = () => setDirty((d) => (d ? d : true));
   useUnsavedChanges(dirty);
 
-  const toggleNa = (key: NaKey) => (v: boolean) => {
-    markDirty();
-    setNa((s) => ({ ...s, [key]: v }));
-    if (v)
-      setFields((f) => ({ ...f, [key]: "" })); // clearing keeps N/A === blank
-  };
-
   // "Value or an option that isn't in the list yet" — keep a saved name pickable.
   const withSaved = (names: string[], saved: string) =>
     saved && !names.includes(saved) ? [saved, ...names] : names;
@@ -221,7 +201,6 @@ export function RequirementForm({
       setTeamLeadAuto(false); // explicitly-added lead is a manual pick
       setFields((f) => ({ ...f, teamLead: row.fullName }));
     } else if (addUserFor === "recruiterId") {
-      setNa((s) => ({ ...s, recruiterId: false }));
       setFields((f) => ({ ...f, recruiterId: row.id }));
     }
     setAddUserFor(null);
@@ -233,16 +212,12 @@ export function RequirementForm({
   const rateField = (
     key: "billRate" | "payRate" | "payRateC2c",
     label: string,
-    naLabel: string,
+    _naLabel: string,
     hint: string,
   ) => (
-    <NullableField
+    <Field
       label={label}
       htmlFor={key}
-      name={key}
-      naLabel={naLabel}
-      na={na[key]}
-      onToggleNa={toggleNa(key)}
       error={errors[key]}
       hint={hint}
     >
@@ -253,11 +228,11 @@ export function RequirementForm({
         min="0"
         step="0.01"
         inputMode="decimal"
-        value={na[key] ? "" : fields[key]}
+        value={fields[key]}
         onChange={set(key)}
-        disabled={na[key]}
+        placeholder="Pending"
       />
-    </NullableField>
+    </Field>
   );
 
   return (
@@ -315,7 +290,6 @@ export function RequirementForm({
             <Field
               label="Location"
               htmlFor="location"
-              required
               error={errors.location}
               hint="Prefilled from the job — edit if this requirement differs."
             >
@@ -330,7 +304,6 @@ export function RequirementForm({
             <Field
               label="Engagement"
               htmlFor="engagement"
-              required
               error={errors.engagement}
               hint="C2C, W2, or Both — the recruiter picks the candidate's actual one when submitting."
             >
@@ -355,7 +328,6 @@ export function RequirementForm({
             <Field
               label="Vendor recruiter"
               htmlFor="vendorRecruiterName"
-              required
               error={errors.vendorRecruiterName}
               hint="Who recruited this vendor — pick a user, or add one."
             >
@@ -376,7 +348,6 @@ export function RequirementForm({
             <Field
               label="Team lead"
               htmlFor="teamLead"
-              required
               error={errors.teamLead}
               hint="Owns this requirement."
             >
@@ -392,21 +363,12 @@ export function RequirementForm({
             </Field>
           </div>
 
-          <NullableField
+          <Field
             label="Marketing recruiter"
             htmlFor="recruiterId"
-            name="recruiterId"
-            naLabel="Unassigned"
-            na={na.recruiterId}
-            onToggleNa={toggleNa("recruiterId")}
             error={errors.recruiterId}
-            hint="Who will market / submit this requirement."
+            hint="Who will market / submit this requirement. Leave blank if unassigned."
           >
-            {na.recruiterId ? (
-              <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-400">
-                Unassigned
-              </div>
-            ) : (
               <SearchSelect
                 id="recruiterId"
                 name="recruiterId"
@@ -416,10 +378,9 @@ export function RequirementForm({
                 options={recruiterOpts}
                 actionOption={addOpt}
               />
-            )}
-          </NullableField>
+          </Field>
 
-          {!na.recruiterId && fields.recruiterId && (
+          {fields.recruiterId && (
             <label className="flex items-start gap-2.5">
               <input
                 type="checkbox"
@@ -467,8 +428,8 @@ export function RequirementForm({
           {needsW2 && (
             <RateChainWarning
               rates={{
-                billRate: na.billRate ? null : fields.billRate,
-                payRate: na.payRate ? null : fields.payRate,
+                billRate: fields.billRate || null,
+                payRate: fields.payRate || null,
                 payLabel: "Pay rate (W2)",
               }}
             />
@@ -476,8 +437,8 @@ export function RequirementForm({
           {needsC2c && (
             <RateChainWarning
               rates={{
-                billRate: na.billRate ? null : fields.billRate,
-                payRate: na.payRateC2c ? null : fields.payRateC2c,
+                billRate: fields.billRate || null,
+                payRate: fields.payRateC2c || null,
                 payLabel: "Pay rate (C2C)",
               }}
             />
