@@ -204,6 +204,7 @@ export const JOB_SOURCE_TYPE_LABEL: Record<string, string> = {
   SISTER_COMPANY: "Sister company",
   DIRECT: "Direct",
   OTHER: "Other",
+  NOT_SET: "Not set",
 };
 
 /**
@@ -229,6 +230,8 @@ export function jobSourceLabel(job: {
       return job.sourceOther ?? "Other";
     case "DIRECT":
       return "Direct";
+    case "NOT_SET":
+      return "Not set";
     default:
       return job.sisterCompanySource?.name ?? job.sourceOther ?? "—";
   }
