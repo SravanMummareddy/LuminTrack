@@ -306,3 +306,17 @@ export async function getVendorRequirement(id: string) {
   });
   return row ? flatten(row) : null;
 }
+
+/** Phase 4: a job's page is its requirement's page. The open requirement wins,
+ *  else the newest. Null for a (legacy) job with no requirement. */
+export async function requirementIdForJob(
+  jobId: string,
+): Promise<string | null> {
+  const db = await getScopedPrisma();
+  const r = await db.vendorRequirement.findFirst({
+    where: { jobId },
+    orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+    select: { id: true },
+  });
+  return r?.id ?? null;
+}

@@ -11,7 +11,7 @@
 import type { ScopedPrisma } from "@/server/db";
 import {
   formatSubmissionDisplayId,
-  formatJobDisplayId,
+  formatJobRef,
   formatCandidateDisplayId,
   formatVendorRequirementDisplayId,
   formatPlacementDisplayId,
@@ -53,7 +53,12 @@ const TAKE = 25;
 const DAY = 86_400_000;
 const STALE_DAYS = 7;
 /** Active-moving statuses (a recruiter should be pushing the next step). */
-const MOVING = ["SUBMITTED", "RESUME_PICKED", "VENDOR_SCREENING_CALL", "CLIENT_INTERVIEW"] as const;
+const MOVING = [
+  "SUBMITTED",
+  "RESUME_PICKED",
+  "VENDOR_SCREENING_CALL",
+  "CLIENT_INTERVIEW",
+] as const;
 /** Terminal — never a todo. */
 const TERMINAL = ["REJECTED", "JOINED", "BACKED_OUT"] as const;
 
@@ -62,11 +67,21 @@ export function docUrgency(expiresAt: Date | null, now: number): TodoUrgency {
   return expiresAt && expiresAt.getTime() < now ? "overdue" : "soon";
 }
 
-const TIER_RANK: Record<TodoUrgency, number> = { overdue: 0, soon: 1, backlog: 2 };
+const TIER_RANK: Record<TodoUrgency, number> = {
+  overdue: 0,
+  soon: 1,
+  backlog: 2,
+};
 
 /** Group items into the three urgency tiers, each ordered most-urgent-first. */
-export function groupByUrgency(items: TodoItem[]): Record<TodoUrgency, TodoItem[]> {
-  const out: Record<TodoUrgency, TodoItem[]> = { overdue: [], soon: [], backlog: [] };
+export function groupByUrgency(
+  items: TodoItem[],
+): Record<TodoUrgency, TodoItem[]> {
+  const out: Record<TodoUrgency, TodoItem[]> = {
+    overdue: [],
+    soon: [],
+    backlog: [],
+  };
   for (const it of items) out[it.urgency].push(it);
   for (const tier of Object.keys(out) as TodoUrgency[])
     out[tier].sort((a, b) => a.at - b.at);
@@ -97,142 +112,159 @@ export async function getPendingTodos(
   const staleBefore = new Date(now - STALE_DAYS * DAY);
   const inSet = { in: userIds };
 
-  const [rounds, pipeline, missingResume, docs, assigned, vprs] = await Promise.all([
-    // Interview rounds — still WAITING or needing another round.
-    db.interviewRound.findMany({
-      where: {
-        result: { in: ["WAITING", "NEED_ANOTHER_ROUND"] },
-        // Exclude rounds whose submission already went terminal — the status
-        // change never resolves a lingering round result, so without this a
-        // directly-rejected/joined submission with an unlogged round emits a
-        // permanent "log the outcome" todo.
-        submission: { submittedById: inSet, status: { notIn: [...TERMINAL] } },
-      },
-      orderBy: { scheduledAt: "asc" },
-      take: TAKE,
-      select: {
-        scheduledAt: true,
-        result: true,
-        roundOrder: true,
-        submission: {
-          select: {
-            id: true,
-            seq: true,
-            submittedById: true,
-            submittedBy: { select: { fullName: true } },
-            candidate: { select: { fullName: true } },
-            job: { select: { title: true } },
+  const [rounds, pipeline, missingResume, docs, assigned, vprs] =
+    await Promise.all([
+      // Interview rounds — still WAITING or needing another round.
+      db.interviewRound.findMany({
+        where: {
+          result: { in: ["WAITING", "NEED_ANOTHER_ROUND"] },
+          // Exclude rounds whose submission already went terminal — the status
+          // change never resolves a lingering round result, so without this a
+          // directly-rejected/joined submission with an unlogged round emits a
+          // permanent "log the outcome" todo.
+          submission: {
+            submittedById: inSet,
+            status: { notIn: [...TERMINAL] },
           },
         },
-      },
-    }),
-    // Offer/join pipeline — accepted-but-not-joined past the date, released
-    // offers to chase, and active-moving submissions gone stale.
-    db.submission.findMany({
-      where: {
-        submittedById: inSet,
-        status: { in: ["OFFER_ACCEPTED", "OFFER_RELEASED", ...MOVING] },
-      },
-      // Oldest-updated first so truncation past the cap is deterministic and
-      // drops the freshest (least likely to be stalled) rows.
-      orderBy: { updatedAt: "asc" },
-      take: TAKE * 2,
-      select: {
-        id: true,
-        seq: true,
-        status: true,
-        expectedJoinDate: true,
-        updatedAt: true,
-        submittedById: true,
-        submittedBy: { select: { fullName: true } },
-        candidate: { select: { fullName: true } },
-        job: { select: { title: true } },
-      },
-    }),
-    // Résumé-less in-flight submissions.
-    db.submission.findMany({
-      where: {
-        submittedById: inSet,
-        status: { notIn: [...TERMINAL] },
-        candidateResumeId: null,
-        resumeBlobUrl: null,
-        resumeWaivedAt: null,
-      },
-      orderBy: { submittedAt: "asc" },
-      take: TAKE,
-      select: {
-        id: true,
-        seq: true,
-        submittedById: true,
-        submittedBy: { select: { fullName: true } },
-        candidate: { select: { fullName: true } },
-        job: { select: { title: true } },
-      },
-    }),
-    // Documents expiring within 30 days (or already expired). Owner = whoever
-    // created the candidate (matches getExpiringDocuments "me" scope).
-    db.candidateDocument.findMany({
-      where: {
-        expiresAt: { not: null, lte: in30Days },
-        candidate: { createdById: inSet },
-        ...(opts.canSensitive ? {} : { category: { in: ["EDUCATION", "EMPLOYMENT"] } }),
-      },
-      orderBy: { expiresAt: "asc" },
-      take: TAKE,
-      select: {
-        label: true,
-        category: true,
-        expiresAt: true,
-        candidate: {
-          select: {
-            id: true,
-            seq: true,
-            fullName: true,
-            createdById: true,
-            createdBy: { select: { fullName: true } },
+        orderBy: { scheduledAt: "asc" },
+        take: TAKE,
+        select: {
+          scheduledAt: true,
+          result: true,
+          roundOrder: true,
+          submission: {
+            select: {
+              id: true,
+              seq: true,
+              submittedById: true,
+              submittedBy: { select: { fullName: true } },
+              candidate: { select: { fullName: true } },
+              job: { select: { title: true } },
+            },
           },
         },
-      },
-    }),
-    // Assigned OPEN/ON_HOLD jobs — filtered to < 2 submissions below (D4).
-    db.jobAssignment.findMany({
-      where: { recruiterId: inSet, job: { status: { in: ["OPEN", "ON_HOLD"] } } },
-      orderBy: { assignedAt: "asc" },
-      take: TAKE * 2,
-      select: {
-        recruiterId: true,
-        recruiter: { select: { fullName: true } },
-        assignedAt: true,
-        job: {
-          select: {
-            id: true,
-            seq: true,
-            title: true,
-            client: { select: { name: true } },
-            _count: { select: { submissions: true } },
+      }),
+      // Offer/join pipeline — accepted-but-not-joined past the date, released
+      // offers to chase, and active-moving submissions gone stale.
+      db.submission.findMany({
+        where: {
+          submittedById: inSet,
+          status: { in: ["OFFER_ACCEPTED", "OFFER_RELEASED", ...MOVING] },
+        },
+        // Oldest-updated first so truncation past the cap is deterministic and
+        // drops the freshest (least likely to be stalled) rows.
+        orderBy: { updatedAt: "asc" },
+        take: TAKE * 2,
+        select: {
+          id: true,
+          seq: true,
+          status: true,
+          expectedJoinDate: true,
+          updatedAt: true,
+          submittedById: true,
+          submittedBy: { select: { fullName: true } },
+          candidate: { select: { fullName: true } },
+          job: { select: { title: true } },
+        },
+      }),
+      // Résumé-less in-flight submissions.
+      db.submission.findMany({
+        where: {
+          submittedById: inSet,
+          status: { notIn: [...TERMINAL] },
+          candidateResumeId: null,
+          resumeBlobUrl: null,
+          resumeWaivedAt: null,
+        },
+        orderBy: { submittedAt: "asc" },
+        take: TAKE,
+        select: {
+          id: true,
+          seq: true,
+          submittedById: true,
+          submittedBy: { select: { fullName: true } },
+          candidate: { select: { fullName: true } },
+          job: { select: { title: true } },
+        },
+      }),
+      // Documents expiring within 30 days (or already expired). Owner = whoever
+      // created the candidate (matches getExpiringDocuments "me" scope).
+      db.candidateDocument.findMany({
+        where: {
+          expiresAt: { not: null, lte: in30Days },
+          candidate: { createdById: inSet },
+          ...(opts.canSensitive
+            ? {}
+            : { category: { in: ["EDUCATION", "EMPLOYMENT"] } }),
+        },
+        orderBy: { expiresAt: "asc" },
+        take: TAKE,
+        select: {
+          label: true,
+          category: true,
+          expiresAt: true,
+          candidate: {
+            select: {
+              id: true,
+              seq: true,
+              fullName: true,
+              createdById: true,
+              createdBy: { select: { fullName: true } },
+            },
           },
         },
-      },
-    }),
-    // OPEN vendor requirements waiting to move to a submission.
-    db.vendorRequirement.findMany({
-      where: {
-        recruiterId: inSet,
-        status: "OPEN",
-        job: { status: { notIn: ["CLOSED", "FILLED", "CANCELLED"] } },
-      },
-      orderBy: { createdAt: "asc" },
-      take: TAKE,
-      select: {
-        id: true,
-        seq: true,
-        recruiterId: true,
-        recruiter: { select: { fullName: true } },
-        job: { select: { title: true } },
-        candidate: { select: { fullName: true } },
-      },
-    }),
-  ]);
+      }),
+      // Assigned OPEN/ON_HOLD jobs — filtered to < 2 submissions below (D4).
+      db.jobAssignment.findMany({
+        where: {
+          recruiterId: inSet,
+          job: { status: { in: ["OPEN", "ON_HOLD"] } },
+        },
+        orderBy: { assignedAt: "asc" },
+        take: TAKE * 2,
+        select: {
+          recruiterId: true,
+          recruiter: { select: { fullName: true } },
+          assignedAt: true,
+          job: {
+            select: {
+              id: true,
+              seq: true,
+              title: true,
+              client: { select: { name: true } },
+              _count: { select: { submissions: true } },
+              vendorRequirements: {
+                select: { seq: true },
+                orderBy: [
+                  { status: "asc" as const },
+                  { createdAt: "desc" as const },
+                ],
+                take: 1,
+              },
+            },
+          },
+        },
+      }),
+      // OPEN vendor requirements waiting to move to a submission.
+      db.vendorRequirement.findMany({
+        where: {
+          recruiterId: inSet,
+          status: "OPEN",
+          job: { status: { notIn: ["CLOSED", "FILLED", "CANCELLED"] } },
+        },
+        orderBy: { createdAt: "asc" },
+        take: TAKE,
+        select: {
+          id: true,
+          seq: true,
+          recruiterId: true,
+          recruiter: { select: { fullName: true } },
+          job: { select: { title: true } },
+          candidate: { select: { fullName: true } },
+        },
+      }),
+    ]);
 
   const items: TodoItem[] = [];
 
@@ -335,8 +367,11 @@ export async function getPendingTodos(
 
   for (const d of docs) {
     const urgency = docUrgency(d.expiresAt, now);
-    const days = d.expiresAt ? Math.ceil((d.expiresAt.getTime() - now) / DAY) : 0;
-    const status = days < 0 ? "expired" : days < 1 ? "expires today" : `${days}d left`;
+    const days = d.expiresAt
+      ? Math.ceil((d.expiresAt.getTime() - now) / DAY)
+      : 0;
+    const status =
+      days < 0 ? "expired" : days < 1 ? "expires today" : `${days}d left`;
     items.push({
       kind: "doc_expiring",
       urgency,
@@ -357,7 +392,7 @@ export async function getPendingTodos(
       urgency: "backlog",
       href: `/jobs/${a.job.id}`,
       primary: `${a.job.title} — under 2 submissions`,
-      secondary: `${formatJobDisplayId(a.job)} · ${a.job.client?.name ?? ""} · ${n} sub${n === 1 ? "" : "s"}`,
+      secondary: `${formatJobRef(a.job)} · ${a.job.client?.name ?? ""} · ${n} sub${n === 1 ? "" : "s"}`,
       ownerId: a.recruiterId,
       ownerName: a.recruiter?.fullName ?? "—",
       at: a.assignedAt.getTime(),
@@ -388,12 +423,18 @@ export async function getPendingTodos(
  * OPEN jobs with no recruiter assigned. Surfaced in the manager's own "My work"
  * tier (not visible to recruiters). Caller gates on `hasFullAccess`.
  */
-export async function getManagerActionItems(db: ScopedPrisma): Promise<TodoItem[]> {
+export async function getManagerActionItems(
+  db: ScopedPrisma,
+): Promise<TodoItem[]> {
   const now = Date.now();
   const nowDate = new Date(now);
   const [ratesPending, pastClose, unassigned] = await Promise.all([
     db.placement.findMany({
-      where: { status: { in: ["ACTIVE", "EXTENDED"] }, billRate: 0, payRate: 0 },
+      where: {
+        status: { in: ["ACTIVE", "EXTENDED"] },
+        billRate: 0,
+        payRate: 0,
+      },
       orderBy: { createdAt: "desc" },
       take: TAKE,
       select: {
@@ -410,13 +451,32 @@ export async function getManagerActionItems(db: ScopedPrisma): Promise<TodoItem[
       },
       orderBy: { targetCloseDate: "asc" },
       take: TAKE,
-      select: { id: true, seq: true, title: true, targetCloseDate: true },
+      select: {
+        id: true,
+        seq: true,
+        title: true,
+        targetCloseDate: true,
+        vendorRequirements: {
+          select: { seq: true },
+          orderBy: [{ status: "asc" as const }, { createdAt: "desc" as const }],
+          take: 1,
+        },
+      },
     }),
     db.job.findMany({
       where: { status: "OPEN", assignments: { none: {} } },
       orderBy: { createdAt: "asc" },
       take: TAKE,
-      select: { id: true, seq: true, title: true },
+      select: {
+        id: true,
+        seq: true,
+        title: true,
+        vendorRequirements: {
+          select: { seq: true },
+          orderBy: [{ status: "asc" as const }, { createdAt: "desc" as const }],
+          take: 1,
+        },
+      },
     }),
   ]);
 
@@ -437,8 +497,8 @@ export async function getManagerActionItems(db: ScopedPrisma): Promise<TodoItem[
       kind: "job_past_close",
       urgency: "overdue",
       href: `/jobs/${j.id}`,
-      primary: `Job past its target-close date`,
-      secondary: `${formatJobDisplayId(j)} · ${j.title} · target ${j.targetCloseDate ? formatDate(j.targetCloseDate) : ""}`,
+      primary: `Requirement past its target-close date`,
+      secondary: `${formatJobRef(j)} · ${j.title} · target ${j.targetCloseDate ? formatDate(j.targetCloseDate) : ""}`,
       ownerId: "",
       ownerName: "",
       at: j.targetCloseDate?.getTime() ?? now,
@@ -448,8 +508,8 @@ export async function getManagerActionItems(db: ScopedPrisma): Promise<TodoItem[
       kind: "job_unassigned",
       urgency: "backlog",
       href: `/jobs/${j.id}`,
-      primary: `Open job with no recruiter assigned`,
-      secondary: `${formatJobDisplayId(j)} · ${j.title}`,
+      primary: `Open requirement with no recruiter assigned`,
+      secondary: `${formatJobRef(j)} · ${j.title}`,
       ownerId: "",
       ownerName: "",
       at: now,

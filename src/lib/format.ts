@@ -43,7 +43,9 @@ function zoned(
   if (Number.isNaN(d.getTime())) return "—";
   if (!tz) return fallback(d);
   try {
-    return new Intl.DateTimeFormat("en-US", { ...opts, timeZone: tz }).format(d);
+    return new Intl.DateTimeFormat("en-US", { ...opts, timeZone: tz }).format(
+      d,
+    );
   } catch {
     // RangeError on an unrecognized IANA zone — degrade to the runtime zone.
     return fallback(d);
@@ -58,7 +60,13 @@ export function formatDateTimeInZone(
   return zoned(
     date,
     tz,
-    { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" },
+    {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    },
     formatDateTime,
   );
 }
@@ -112,11 +120,17 @@ export function avgDaysToFirstSubmission(
     submittedAt: Date | string;
   }[],
 ): number | null {
-  const earliest = new Map<string, { receivedAt: Date | string; submittedAt: Date | string }>();
+  const earliest = new Map<
+    string,
+    { receivedAt: Date | string; submittedAt: Date | string }
+  >();
   for (const s of subs) {
     const cur = earliest.get(s.jobId);
     if (!cur || new Date(s.submittedAt) < new Date(cur.submittedAt))
-      earliest.set(s.jobId, { receivedAt: s.receivedAt, submittedAt: s.submittedAt });
+      earliest.set(s.jobId, {
+        receivedAt: s.receivedAt,
+        submittedAt: s.submittedAt,
+      });
   }
   const days = [...earliest.values()]
     .map((e) => daysToFirstSubmission(e.receivedAt, e.submittedAt))
@@ -211,6 +225,16 @@ export function formatVprPay(
  */
 export function formatJobDisplayId(job: { seq: number }): string {
   return `JOB-${String(job.seq).padStart(5, "0")}`;
+}
+
+/** Phase 4 (D9): show a job by its requirement's VPR-### — JOB-### only for a
+ *  legacy job with no requirement. Pass `vendorRequirements` (seq, take 1). */
+export function formatJobRef(job: {
+  seq: number;
+  vendorRequirements: { seq: number }[];
+}): string {
+  const r = job.vendorRequirements[0];
+  return r ? formatVendorRequirementDisplayId(r) : formatJobDisplayId(job);
 }
 
 export function formatCandidateDisplayId(c: { seq: number }): string {

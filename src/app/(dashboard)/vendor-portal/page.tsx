@@ -133,11 +133,11 @@ export default async function VendorPortalPage({
       )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PageHeader
-          title={isTrashView ? "Trash" : "Vendor Portal Requirements"}
+          title={isTrashView ? "Trash" : "Requirements"}
           description={
             isTrashView
               ? "Requirements whose job is in trash — open one to restore it."
-              : "Your team's planning records — commercial terms decided up front, then moved to a submission."
+              : "Every requirement — the job, its terms and rates, and the candidates submitted to it."
           }
         />
         <div className="flex gap-2">

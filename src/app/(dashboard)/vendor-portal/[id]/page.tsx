@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { RichText } from "@/components/ui/rich-text";
 import Link from "next/link";
 import { BackLink } from "@/components/ui/back-link";
+import { RecentlyViewedTracker } from "@/components/layout/recently-viewed";
 import { Pencil, Send, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
@@ -152,6 +153,13 @@ export default async function RequirementDetailPage({
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
+      {/* "job" kind: its link (/jobs/<id>) redirects back here. */}
+      <RecentlyViewedTracker
+        kind="job"
+        id={job.id}
+        label={job.title}
+        sub={job.client.name}
+      />
       <BackLink fallbackHref="/vendor-portal" />
 
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -239,7 +247,7 @@ export default async function RequirementDetailPage({
           <JobStatusForm
             jobId={job.id}
             status={job.status}
-            openVprCount={isOpen ? 1 : 0}
+            openVprCount={0}
             inFlightCount={inFlightCount}
             positions={job.positions}
             activePlacementCount={activePlacementCount}
@@ -545,7 +553,7 @@ export default async function RequirementDetailPage({
           jobTitle={job.title}
           retentionDays={JOB_TRASH_RETENTION_DAYS}
           status={job.status}
-          openVprCount={isOpen ? 1 : 0}
+          openVprCount={0}
           inFlightCount={inFlightCount}
           activePlacementCount={activePlacementCount}
         />

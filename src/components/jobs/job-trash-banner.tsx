@@ -44,7 +44,7 @@ export function JobTrashBanner({
               In trash — scheduled for permanent erasure
             </p>
             <p className="text-xs text-amber-800">
-              This job auto-erases on {purgeLabel}. Restore it to keep it (comes
+              This auto-erases on {purgeLabel}. Restore it to keep it (comes
               back at its current status).
             </p>
           </div>

@@ -9,8 +9,7 @@ import { test, expect } from "@playwright/test";
  */
 const ROUTES: { path: string; heading: string | RegExp }[] = [
   { path: "/", heading: "Dashboard" },
-  { path: "/jobs", heading: "Jobs" },
-  { path: "/vendor-portal", heading: "Vendor Portal Requirements" },
+  { path: "/vendor-portal", heading: "Requirements" },
   { path: "/candidates", heading: "Candidates" },
   { path: "/bench", heading: "Bench" },
   { path: "/submissions", heading: "Submissions" },
@@ -38,10 +37,13 @@ test.describe("navigation (admin)", () => {
 
   test("sidebar links navigate between sections", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: "Jobs", exact: true }).click();
-    await expect(page).toHaveURL(/\/jobs/);
+    await page
+      .getByRole("link", { name: "Requirements", exact: true })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/vendor-portal/);
     await expect(
-      page.getByRole("heading", { name: "Jobs", level: 1 }),
+      page.getByRole("heading", { name: "Requirements", level: 1 }),
     ).toBeVisible();
 
     await page.getByRole("link", { name: "Submissions", exact: true }).click();

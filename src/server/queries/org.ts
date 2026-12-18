@@ -12,10 +12,7 @@ const audit = {
 
 const contactsInclude = {
   contacts: {
-    orderBy: [
-      { isPrimary: "desc" as const },
-      { updatedAt: "desc" as const },
-    ],
+    orderBy: [{ isPrimary: "desc" as const }, { updatedAt: "desc" as const }],
   },
 };
 
@@ -62,7 +59,12 @@ export async function listReferrersAdmin() {
 }
 
 export type OrgEntityKind = "client" | "vendor" | "source" | "referrer";
-export const ORG_ENTITY_KINDS: OrgEntityKind[] = ["client", "vendor", "source", "referrer"];
+export const ORG_ENTITY_KINDS: OrgEntityKind[] = [
+  "client",
+  "vendor",
+  "source",
+  "referrer",
+];
 
 export type OrgEntityContact = {
   id: string;
@@ -91,7 +93,13 @@ export type OrgEntityDetail = {
   updatedAt: Date;
   hasContacts: boolean;
   contacts: OrgEntityContact[];
-  jobs: { id: string; seq: number; title: string; status: string }[];
+  jobs: {
+    id: string;
+    seq: number;
+    title: string;
+    status: string;
+    vendorRequirements: { seq: number }[];
+  }[];
 };
 
 /** Normalised detail for one org entity (Client/Vendor/Source/Referrer) — the
@@ -103,7 +111,17 @@ export async function getOrgEntityDetail(
 ): Promise<OrgEntityDetail | null> {
   const db = await getScopedPrisma();
   const jobs = {
-    select: { id: true, seq: true, title: true, status: true },
+    select: {
+      id: true,
+      seq: true,
+      title: true,
+      status: true,
+      vendorRequirements: {
+        select: { seq: true },
+        orderBy: [{ status: "asc" as const }, { createdAt: "desc" as const }],
+        take: 1,
+      },
+    },
     orderBy: { createdAt: "desc" as const },
     take: 100,
   };
@@ -111,35 +129,111 @@ export async function getOrgEntityDetail(
     orderBy: [{ isPrimary: "desc" as const }, { name: "asc" as const }],
   };
   const base = (r: {
-    id: string; seq: number; name: string; isActive: boolean; email: string | null;
-    phone: string | null; notes: string | null; createdBy: { fullName: string } | null;
-    updatedBy: { fullName: string } | null; createdAt: Date; updatedAt: Date;
-    jobs: { id: string; seq: number; title: string; status: string }[];
+    id: string;
+    seq: number;
+    name: string;
+    isActive: boolean;
+    email: string | null;
+    phone: string | null;
+    notes: string | null;
+    createdBy: { fullName: string } | null;
+    updatedBy: { fullName: string } | null;
+    createdAt: Date;
+    updatedAt: Date;
+    jobs: {
+      id: string;
+      seq: number;
+      title: string;
+      status: string;
+      vendorRequirements: { seq: number }[];
+    }[];
   }) => ({
-    id: r.id, seq: r.seq, name: r.name, isActive: r.isActive, email: r.email,
-    phone: r.phone, notes: r.notes, createdBy: r.createdBy, updatedBy: r.updatedBy,
-    createdAt: r.createdAt, updatedAt: r.updatedAt, jobs: r.jobs,
+    id: r.id,
+    seq: r.seq,
+    name: r.name,
+    isActive: r.isActive,
+    email: r.email,
+    phone: r.phone,
+    notes: r.notes,
+    createdBy: r.createdBy,
+    updatedBy: r.updatedBy,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+    jobs: r.jobs,
   });
 
   if (kind === "client") {
-    const r = await db.client.findUnique({ where: { id }, include: { ...audit, contacts, jobs } });
+    const r = await db.client.findUnique({
+      where: { id },
+      include: { ...audit, contacts, jobs },
+    });
     if (!r) return null;
-    return { kind, ...base(r), contactPerson: r.contactPerson, company: null, location: r.location, recruitedByLabel: null, hasContacts: true, contacts: r.contacts };
+    return {
+      kind,
+      ...base(r),
+      contactPerson: r.contactPerson,
+      company: null,
+      location: r.location,
+      recruitedByLabel: null,
+      hasContacts: true,
+      contacts: r.contacts,
+    };
   }
   if (kind === "vendor") {
-    const r = await db.vendor.findUnique({ where: { id }, include: { ...audit, contacts, jobs, recruitedBy: { select: { fullName: true } } } });
+    const r = await db.vendor.findUnique({
+      where: { id },
+      include: {
+        ...audit,
+        contacts,
+        jobs,
+        recruitedBy: { select: { fullName: true } },
+      },
+    });
     if (!r) return null;
-    return { kind, ...base(r), contactPerson: r.contactPerson, company: null, location: r.location, recruitedByLabel: r.recruitedBy?.fullName ?? r.recruitedByName ?? null, hasContacts: true, contacts: r.contacts };
+    return {
+      kind,
+      ...base(r),
+      contactPerson: r.contactPerson,
+      company: null,
+      location: r.location,
+      recruitedByLabel: r.recruitedBy?.fullName ?? r.recruitedByName ?? null,
+      hasContacts: true,
+      contacts: r.contacts,
+    };
   }
   if (kind === "source") {
-    const r = await db.sisterCompanySource.findUnique({ where: { id }, include: { ...audit, contacts, jobs } });
+    const r = await db.sisterCompanySource.findUnique({
+      where: { id },
+      include: { ...audit, contacts, jobs },
+    });
     if (!r) return null;
-    return { kind, ...base(r), contactPerson: r.contactPerson, company: null, location: r.location, recruitedByLabel: null, hasContacts: true, contacts: r.contacts };
+    return {
+      kind,
+      ...base(r),
+      contactPerson: r.contactPerson,
+      company: null,
+      location: r.location,
+      recruitedByLabel: null,
+      hasContacts: true,
+      contacts: r.contacts,
+    };
   }
   if (kind === "referrer") {
-    const r = await db.referrer.findUnique({ where: { id }, include: { ...audit, jobs } });
+    const r = await db.referrer.findUnique({
+      where: { id },
+      include: { ...audit, jobs },
+    });
     if (!r) return null;
-    return { kind, ...base(r), contactPerson: null, company: r.company, location: null, recruitedByLabel: null, hasContacts: false, contacts: [] };
+    return {
+      kind,
+      ...base(r),
+      contactPerson: null,
+      company: r.company,
+      location: null,
+      recruitedByLabel: null,
+      hasContacts: false,
+      contacts: [],
+    };
   }
   return null;
 }

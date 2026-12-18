@@ -1,4 +1,5 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { requirementIdForJob } from "@/server/queries/requirements";
 import { PageHeader } from "@/components/ui/page-header";
 import { JobForm } from "@/components/jobs/job-form";
 import { updateJob } from "@/server/actions/jobs";
@@ -19,6 +20,8 @@ export default async function EditJobPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const reqId = await requirementIdForJob(id);
+  if (reqId) redirect(`/vendor-portal/${reqId}/edit`);
   const [job, clients, vendors, sources, referrers, jobBoards, user] =
     await Promise.all([
       getJobForEdit(id),

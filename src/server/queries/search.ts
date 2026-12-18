@@ -64,76 +64,76 @@ export async function globalSearch(q: string): Promise<SearchResult[]> {
     sources,
     users,
   ] = await Promise.all([
-      db.candidate.findMany({
-        where: { deletedAt: null, OR: candidateOR },
-        take: 6,
-        orderBy: { fullName: "asc" },
-        select: { id: true, fullName: true, currentCompany: true },
-      }),
-      db.job.findMany({
-        where: { deletedAt: null, OR: jobOR },
-        take: 6,
-        orderBy: { createdAt: "desc" },
-        select: { id: true, title: true, client: { select: { name: true } } },
-      }),
-      vprSeq == null
-        ? []
-        : db.vendorRequirement.findMany({
-            where: { seq: vprSeq },
-            take: 4,
-            select: { id: true, seq: true, job: { select: { title: true } } },
-          }),
-      subSeq == null
-        ? []
-        : db.submission.findMany({
-            where: { seq: subSeq },
-            take: 4,
-            select: {
-              id: true,
-              seq: true,
-              candidate: { select: { fullName: true } },
-              job: { select: { title: true } },
-            },
-          }),
-      plcSeq == null
-        ? []
-        : db.placement.findMany({
-            where: { seq: plcSeq },
-            take: 4,
-            select: {
-              id: true,
-              seq: true,
-              candidate: { select: { fullName: true } },
-              job: { select: { title: true } },
-            },
-          }),
-      db.client.findMany({
-        // isActive: true — don't surface retired entities in typeahead (matches
-        // the users query below).
-        where: { isActive: true, OR: [{ name: like }, { location: like }] },
-        take: 4,
-        orderBy: { name: "asc" },
-        select: { id: true, name: true, location: true },
-      }),
-      db.vendor.findMany({
-        where: { isActive: true, name: like },
-        take: 4,
-        orderBy: { name: "asc" },
-        select: { id: true, name: true },
-      }),
-      db.sisterCompanySource.findMany({
-        where: { isActive: true, name: like },
-        take: 4,
-        orderBy: { name: "asc" },
-        select: { id: true, name: true },
-      }),
-      db.user.findMany({
-        where: { isActive: true, OR: [{ fullName: like }, { email: like }] },
-        take: 4,
-        orderBy: { fullName: "asc" },
-        select: { id: true, fullName: true, email: true },
-      }),
-    ]);
+    db.candidate.findMany({
+      where: { deletedAt: null, OR: candidateOR },
+      take: 6,
+      orderBy: { fullName: "asc" },
+      select: { id: true, fullName: true, currentCompany: true },
+    }),
+    db.job.findMany({
+      where: { deletedAt: null, OR: jobOR },
+      take: 6,
+      orderBy: { createdAt: "desc" },
+      select: { id: true, title: true, client: { select: { name: true } } },
+    }),
+    vprSeq == null
+      ? []
+      : db.vendorRequirement.findMany({
+          where: { seq: vprSeq },
+          take: 4,
+          select: { id: true, seq: true, job: { select: { title: true } } },
+        }),
+    subSeq == null
+      ? []
+      : db.submission.findMany({
+          where: { seq: subSeq },
+          take: 4,
+          select: {
+            id: true,
+            seq: true,
+            candidate: { select: { fullName: true } },
+            job: { select: { title: true } },
+          },
+        }),
+    plcSeq == null
+      ? []
+      : db.placement.findMany({
+          where: { seq: plcSeq },
+          take: 4,
+          select: {
+            id: true,
+            seq: true,
+            candidate: { select: { fullName: true } },
+            job: { select: { title: true } },
+          },
+        }),
+    db.client.findMany({
+      // isActive: true — don't surface retired entities in typeahead (matches
+      // the users query below).
+      where: { isActive: true, OR: [{ name: like }, { location: like }] },
+      take: 4,
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, location: true },
+    }),
+    db.vendor.findMany({
+      where: { isActive: true, name: like },
+      take: 4,
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
+    db.sisterCompanySource.findMany({
+      where: { isActive: true, name: like },
+      take: 4,
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
+    db.user.findMany({
+      where: { isActive: true, OR: [{ fullName: like }, { email: like }] },
+      take: 4,
+      orderBy: { fullName: "asc" },
+      select: { id: true, fullName: true, email: true },
+    }),
+  ]);
 
   return [
     ...candidates.map((c): SearchResult => ({
@@ -170,17 +170,17 @@ export async function globalSearch(q: string): Promise<SearchResult[]> {
       type: "client",
       label: c.name,
       sublabel: c.location ?? undefined,
-      href: `/jobs?clientId=${c.id}`,
+      href: `/vendor-portal?clientId=${c.id}`,
     })),
     ...vendors.map((v): SearchResult => ({
       type: "vendor",
       label: v.name,
-      href: `/jobs?vendorId=${v.id}`,
+      href: `/vendor-portal?vendorId=${v.id}`,
     })),
     ...sources.map((s): SearchResult => ({
       type: "source",
       label: s.name,
-      href: `/jobs?sisterCompanySourceId=${s.id}`,
+      href: `/vendor-portal?sourceType=SISTER_COMPANY`,
     })),
     ...users.map((u): SearchResult => ({
       type: "recruiter",
