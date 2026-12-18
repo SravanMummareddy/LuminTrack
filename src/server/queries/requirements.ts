@@ -85,6 +85,7 @@ const REQUIREMENT_INCLUDE = {
 function flatten<
   T extends {
     payRate: Prisma.Decimal | null;
+    payRateC2c: Prisma.Decimal | null;
     billRate: Prisma.Decimal | null;
     clientRate?: Prisma.Decimal | null;
   },
@@ -92,6 +93,7 @@ function flatten<
   return {
     ...r,
     payRate: r.payRate === null ? null : Number(r.payRate),
+    payRateC2c: r.payRateC2c === null ? null : Number(r.payRateC2c),
     billRate: r.billRate === null ? null : Number(r.billRate),
     clientRate: r.clientRate == null ? null : Number(r.clientRate),
   };
@@ -167,6 +169,7 @@ export async function getRequirementsForJob(jobId: string) {
       seq: true,
       status: true,
       payRate: true,
+      payRateC2c: true,
       billRate: true,
       engagement: true,
       candidate: { select: { fullName: true } },
@@ -176,6 +179,7 @@ export async function getRequirementsForJob(jobId: string) {
   return rows.map((r) => ({
     ...r,
     payRate: r.payRate === null ? null : Number(r.payRate),
+    payRateC2c: r.payRateC2c === null ? null : Number(r.payRateC2c),
     billRate: r.billRate === null ? null : Number(r.billRate),
   }));
 }
@@ -198,6 +202,7 @@ export async function getOpenRequirementPrefill(jobId: string) {
     select: {
       seq: true,
       payRate: true,
+      payRateC2c: true,
       billRate: true,
       clientRate: true,
       engagement: true,
@@ -211,6 +216,7 @@ export async function getOpenRequirementPrefill(jobId: string) {
   return {
     seq: r.seq,
     payRate: r.payRate == null ? "" : String(r.payRate),
+    payRateC2c: r.payRateC2c == null ? "" : String(r.payRateC2c),
     billRate: r.billRate == null ? "" : String(r.billRate),
     clientRate: r.clientRate == null ? "" : String(r.clientRate),
     engagement: r.engagement ?? "",

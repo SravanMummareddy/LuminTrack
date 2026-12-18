@@ -1262,9 +1262,13 @@ model VendorRequirement {
   // Commercial terms (mirror the Submission bench fields). location is explicit
   // here (the sheet's "Location" column), defaulting from the job at create time.
   location            String?
+  // PF-3/PF-4: payRate = W2 pay, payRateC2c = C2C pay. Which apply follows
+  // `engagement` (W2 → payRate, C2C → payRateC2c, BOTH → both).
   payRate             Decimal?         @db.Decimal(12, 2)
+  payRateC2c          Decimal?         @db.Decimal(12, 2)
   billRate            Decimal?         @db.Decimal(12, 2)
-  // What the end client releases (optional — "if available").
+  // What the end client releases (optional — "if available"). No longer asked
+  // on the VPR form (PF-4); kept for existing rows.
   clientRate          Decimal?         @db.Decimal(12, 2)
   engagement          BenchEngagement?
   vendorRecruiterName String?

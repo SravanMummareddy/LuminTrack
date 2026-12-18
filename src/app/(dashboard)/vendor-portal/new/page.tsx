@@ -134,9 +134,6 @@ export default async function NewRequirementPage({
           recruiterLead={recruiterLead}
           defaults={{
             location: job.location ?? "",
-            // Carry the job's Client rate into the requirement (editable) so it
-            // isn't re-typed by hand — the rate chain starts on the Job.
-            clientRate: job.clientRate != null ? String(job.clientRate) : "",
             // The job's Vendor rate is the job-level bill rate — seed the
             // requirement's Bill rate from it (editable per-candidate).
             billRate: job.vendorRate != null ? String(job.vendorRate) : "",

@@ -13,6 +13,7 @@ import {
   GuardedCancel,
 } from "@/components/ui/unsaved-changes";
 import { EMPTY_FORM_STATE, type FormState } from "@/lib/form-state";
+import { payRatesFor } from "@/lib/validation/requirement";
 import { REQUIREMENT_ENGAGEMENTS, BENCH_ENGAGEMENT_LABEL } from "@/lib/labels";
 import { quickAddUser } from "@/server/actions/users";
 
@@ -26,7 +27,7 @@ type RequirementAction = (
 /** Sentinel value the people-pickers use to trigger the "add user" dialog. */
 const ADD_USER = "__add_user__";
 /** Rates + the marketing recruiter carry a "value or explicit N/A" rule. */
-type NaKey = "recruiterId" | "clientRate" | "billRate" | "payRate";
+type NaKey = "recruiterId" | "billRate" | "payRate" | "payRateC2c";
 /** Which people-picker opened the add-user dialog (drives what gets selected). */
 type AddTarget = "vendorRecruiterName" | "teamLead" | "recruiterId";
 
@@ -35,8 +36,8 @@ type Fields = {
   recruiterId: string;
   location: string;
   payRate: string;
+  payRateC2c: string;
   billRate: string;
-  clientRate: string;
   engagement: string;
   vendorRecruiterName: string;
   jobDuties: string;
@@ -49,8 +50,8 @@ const EMPTY_FIELDS: Fields = {
   recruiterId: "",
   location: "",
   payRate: "",
+  payRateC2c: "",
   billRate: "",
-  clientRate: "",
   engagement: "",
   vendorRecruiterName: "",
   jobDuties: "",
@@ -123,9 +124,9 @@ export function RequirementForm({
   const emptyOnEdit = (k: keyof Fields) => mode === "edit" && !defaults?.[k];
   const [na, setNa] = useState<Record<NaKey, boolean>>({
     recruiterId: emptyOnEdit("recruiterId"),
-    clientRate: emptyOnEdit("clientRate"),
     billRate: emptyOnEdit("billRate"),
     payRate: emptyOnEdit("payRate"),
+    payRateC2c: emptyOnEdit("payRateC2c"),
   });
 
   // The people-picker option lists live in state so a quick-added user appears.
@@ -227,8 +228,10 @@ export function RequirementForm({
     markDirty();
   }
 
+  const { needsW2, needsC2c } = payRatesFor(fields.engagement);
+
   const rateField = (
-    key: "clientRate" | "billRate" | "payRate",
+    key: "billRate" | "payRate" | "payRateC2c",
     label: string,
     naLabel: string,
     hint: string,
@@ -440,32 +443,45 @@ export function RequirementForm({
 
         <FormSection n={2} title="Rates">
           <p className="text-xs text-slate-500">
-            Client ≥ Bill ≥ Pay. Prefilled from the job where known.
+            Bill ≥ Pay. The pay rates shown follow the engagement.
           </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {rateField(
-              "clientRate",
-              "Client rate",
-              "Not disclosed",
-              "$/hr the end client releases.",
-            )}
             {rateField(
               "billRate",
               "Bill rate",
               "Pending",
               "$/hr the vendor releases to us.",
             )}
-            {rateField("payRate", "Pay rate", "Pending", "$/hr to the consultant.")}
+            {needsW2 &&
+              rateField("payRate", "Pay rate (W2)", "Pending", "$/hr to a W2 consultant.")}
+            {needsC2c &&
+              rateField(
+                "payRateC2c",
+                "Pay rate (C2C)",
+                "Pending",
+                "$/hr to a C2C consultant's company.",
+              )}
           </div>
-          {/* Live, non-blocking check so a broken chain (e.g. Pay > Bill) is
-              caught here rather than at convert time. */}
-          <RateChainWarning
-            rates={{
-              clientRate: na.clientRate ? null : fields.clientRate,
-              billRate: na.billRate ? null : fields.billRate,
-              payRate: na.payRate ? null : fields.payRate,
-            }}
-          />
+          {/* Live, non-blocking check so Pay > Bill is caught here rather than
+              at convert time — one per pay rate in play. */}
+          {needsW2 && (
+            <RateChainWarning
+              rates={{
+                billRate: na.billRate ? null : fields.billRate,
+                payRate: na.payRate ? null : fields.payRate,
+                payLabel: "Pay rate (W2)",
+              }}
+            />
+          )}
+          {needsC2c && (
+            <RateChainWarning
+              rates={{
+                billRate: na.billRate ? null : fields.billRate,
+                payRate: na.payRateC2c ? null : fields.payRateC2c,
+                payLabel: "Pay rate (C2C)",
+              }}
+            />
+          )}
         </FormSection>
 
         <FormSection n={3} title="Duties & notes">

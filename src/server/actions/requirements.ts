@@ -21,11 +21,27 @@ import { formatDate } from "@/lib/format";
 import {
   requirementSchema,
   requirementEditSchema,
+  payRatesFor,
 } from "@/lib/validation/requirement";
 import { submissionSchema } from "@/lib/validation/submission";
 import { toFieldErrors } from "@/lib/validation/common";
 import { JOB_STATUS_LABEL, CANDIDATE_STATUS_LABEL } from "@/lib/labels";
 import type { FormState } from "@/lib/form-state";
+
+/** PF-4: store only the pay rate(s) the engagement uses; clear the other so a
+ *  hidden field can't leave a stale value. Client rate isn't written (not on
+ *  the form any more), so an edit keeps any existing value. */
+function vprPayRates(d: {
+  engagement?: string;
+  payRate?: number;
+  payRateC2c?: number;
+}) {
+  const { needsW2, needsC2c } = payRatesFor(d.engagement);
+  return {
+    payRate: needsW2 ? (d.payRate ?? null) : null,
+    payRateC2c: needsC2c ? (d.payRateC2c ?? null) : null,
+  };
+}
 
 function readRequirement(formData: FormData) {
   return {
@@ -37,8 +53,8 @@ function readRequirement(formData: FormData) {
     payRateNa: formData.get("payRate__na") ?? "",
     billRate: formData.get("billRate") ?? "",
     billRateNa: formData.get("billRate__na") ?? "",
-    clientRate: formData.get("clientRate") ?? "",
-    clientRateNa: formData.get("clientRate__na") ?? "",
+    payRateC2c: formData.get("payRateC2c") ?? "",
+    payRateC2cNa: formData.get("payRateC2c__na") ?? "",
     engagement: formData.get("engagement") ?? "",
     vendorRecruiterName: formData.get("vendorRecruiterName") ?? "",
     jobDuties: formData.get("jobDuties") ?? "",
@@ -69,7 +85,7 @@ export async function createVendorRequirement(
 
   const job = await db.job.findUnique({
     where: { id: d.jobId },
-    select: { id: true, title: true, location: true },
+    select: { id: true, title: true, location: true, clientRate: true },
   });
   if (!job)
     return {
@@ -87,9 +103,11 @@ export async function createVendorRequirement(
         candidateId: d.candidateId ?? null,
         recruiterId: d.recruiterId ?? null,
         location: d.location ?? job.location ?? null,
-        payRate: d.payRate ?? null,
+        ...vprPayRates(d),
         billRate: d.billRate ?? null,
-        clientRate: d.clientRate ?? null,
+        // Not asked on the VPR form any more (PF-4) — carry the job's, so the
+        // move-to-submission prefill still gets it.
+        clientRate: job.clientRate,
         engagement: d.engagement ?? null,
         vendorRecruiterName: d.vendorRecruiterName ?? null,
         jobDuties: d.jobDuties ?? null,
@@ -157,9 +175,8 @@ export async function updateVendorRequirement(
         candidateId: d.candidateId ?? null,
         recruiterId: d.recruiterId ?? null,
         location: d.location ?? null,
-        payRate: d.payRate ?? null,
+        ...vprPayRates(d),
         billRate: d.billRate ?? null,
-        clientRate: d.clientRate ?? null,
         engagement: d.engagement ?? null,
         vendorRecruiterName: d.vendorRecruiterName ?? null,
         jobDuties: d.jobDuties ?? null,

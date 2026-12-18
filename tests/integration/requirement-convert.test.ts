@@ -149,9 +149,9 @@ describe.skipIf(!dbReachable)("vendor requirement actions", () => {
     fd.set("vendorRecruiterName", "Vendor Rec");
     fd.set("teamLead", "Lead Person");
     fd.set("recruiterId__na", "1");
-    fd.set("payRate__na", "1");
+    // PF-4: a C2C requirement needs the C2C pay rate (client rate isn't asked).
+    fd.set("payRateC2c__na", "1");
     fd.set("billRate__na", "1");
-    fd.set("clientRate__na", "1");
 
     // Recruiters can now create/edit VPRs (owner decision 2026-07-13) — they hold
     // requirement:manage alongside team leads + managers. A denial would return

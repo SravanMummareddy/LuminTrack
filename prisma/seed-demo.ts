@@ -1312,7 +1312,8 @@ async function main() {
         jobId: job.id,
         recruiterId: recruiter.id,
         location: pick(LOCATIONS),
-        payRate,
+        payRate: engagement === "W2" ? payRate : null,
+        payRateC2c: engagement === "C2C" ? payRate : null,
         billRate,
         clientRate: job.clientRate,
         engagement,
@@ -1854,10 +1855,11 @@ async function main() {
         candidateId: candidate?.id ?? null,
         recruiterId: recruiter.id,
         location: pick(LOCATIONS),
-        payRate,
+        ...(chance(0.6)
+          ? { engagement: "C2C" as const, payRateC2c: payRate }
+          : { engagement: "W2" as const, payRate }),
         billRate,
         clientRate: job.clientRate, // carried from the job (Client >= Bill >= Pay)
-        engagement: chance(0.6) ? "C2C" : "W2",
         vendorRecruiterName: chance(0.5) ? pick(VENDOR_RECRUITER_NAMES) : null,
         teamLead: recruiter.teamKey ? leadNameByKey[recruiter.teamKey] : null,
         submissionNotes: chance(0.4) ? pick(CANDIDATE_NOTES) : null,

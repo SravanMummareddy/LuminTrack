@@ -31,6 +31,7 @@ import {
   formatSubmissionDisplayId,
   deletedSuffix,
 } from "@/lib/format";
+import { payRatesFor } from "@/lib/validation/requirement";
 import { getCurrentUser } from "@/lib/session";
 import { canManageRequirements } from "@/lib/permissions";
 
@@ -276,9 +277,17 @@ export default async function RequirementDetailPage({
               ? BENCH_ENGAGEMENT_LABEL[requirement.engagement]
               : "—"}
           </SummaryItem>
-          <SummaryItem label="Client rate">{formatRate(requirement.clientRate, "Undisclosed")}</SummaryItem>
+          {/* PF-4: Client rate is no longer asked — shown only on older VPRs that have one. */}
+          {requirement.clientRate != null && (
+            <SummaryItem label="Client rate">{formatRate(requirement.clientRate)}</SummaryItem>
+          )}
           <SummaryItem label="Bill rate">{formatRate(requirement.billRate, "Pending")}</SummaryItem>
-          <SummaryItem label="Pay rate">{formatRate(requirement.payRate, "Pending")}</SummaryItem>
+          {payRatesFor(requirement.engagement).needsW2 && (
+            <SummaryItem label="Pay rate (W2)">{formatRate(requirement.payRate, "Pending")}</SummaryItem>
+          )}
+          {payRatesFor(requirement.engagement).needsC2c && (
+            <SummaryItem label="Pay rate (C2C)">{formatRate(requirement.payRateC2c, "Pending")}</SummaryItem>
+          )}
           <SummaryItem label="Recruiter">
             {requirement.recruiter ? (
               <span className="inline-flex items-center gap-2">

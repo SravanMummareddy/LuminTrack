@@ -184,6 +184,23 @@ export function formatRate(
   return `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}/hr`;
 }
 
+type RateValue = { toString(): string } | number | string | null | undefined;
+
+/** A VPR's pay rate(s) for a table cell (PF-4): W2 → the W2 pay, C2C → the C2C
+ *  pay, Both / unset → "$50/hr W2 · $60/hr C2C" (only the ones set). */
+export function formatVprPay(
+  r: { engagement: string | null; payRate: RateValue; payRateC2c: RateValue },
+  emptyLabel = "—",
+): string {
+  if (r.engagement === "W2") return formatRate(r.payRate, emptyLabel);
+  if (r.engagement === "C2C") return formatRate(r.payRateC2c, emptyLabel);
+  const parts = [
+    r.payRate != null ? `${formatRate(r.payRate)} W2` : null,
+    r.payRateC2c != null ? `${formatRate(r.payRateC2c)} C2C` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : emptyLabel;
+}
+
 /**
  * Display-ID helpers. The `id` field (cuid) stays the FK source-of-truth;
  * these strings are for humans (URLs still use the cuid).
