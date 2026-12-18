@@ -29,35 +29,35 @@ export const JOB_SOURCE_TYPE_VALUES = [
   "OTHER",
 ] as const;
 
+// Phase 1 (requirement merge, 2026-12-17): only title, client and vendor are
+// required — everything else is optional (blank = unknown). `enumOptional` maps
+// "" to undefined. The `*Na` flags are still accepted from older forms but unused.
+const enumOptional = <T extends readonly [string, ...string[]]>(values: T) =>
+  z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+    z.enum(values).optional(),
+  );
+
 // Forms-discipline (Wave 3): most fields are required, and a few carry an
 // explicit "N-A / Don't know" escape — the form posts `<field>__na="1"` when the
 // recruiter consciously marks it unknown, which satisfies the requirement while
 // storing null. `enumRequired` and `naOr` build those two rules.
-const enumRequired = <T extends readonly [string, ...string[]]>(
-  values: T,
-  message: string,
-) =>
-  z.preprocess(
-    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
-    z.enum(values, { message }),
-  );
-
 export const jobSchema = z
   .object({
     title: z.string().trim().min(1, "Job title is required.").max(200),
     clientId: z.string().min(1, "Select a client."),
     vendorId: z.string().min(1, "Select a vendor."),
     // Source rework: `sourceType` selects which detail field applies.
-    sourceType: enumRequired(JOB_SOURCE_TYPE_VALUES, "Select a source type."),
+    sourceType: enumOptional(JOB_SOURCE_TYPE_VALUES),
     jobBoard: optionalText,
     referrerId: optionalText,
     sisterCompanySourceId: optionalText,
     sourceOther: optionalText,
     status: z.enum(JOB_STATUS_VALUES),
-    location: z.string().trim().min(1, "Enter a location (or Remote)."),
+    location: optionalText,
     clientRate: optionalNonNegativeNumber,
     vendorRate: optionalNonNegativeNumber,
-    description: z.string().trim().min(1, "A job description is required."),
+    description: optionalText,
     notes: optionalText,
     positions: optionalPositiveInt,
     startDate: optionalDateTime,
@@ -68,11 +68,14 @@ export const jobSchema = z
     endDate: optionalDateTime,
     // D3/V-5: required received date — when the requirement actually arrived.
     // Defaults to today on the form; can't be in the future (checked below).
-    receivedAt: z.coerce.date({ message: "Enter the date the requirement was received." }),
+    receivedAt: z.preprocess(
+      (v) => (v === "" || v == null ? new Date() : v),
+      z.coerce.date({ message: "Enter a valid received date." }),
+    ),
     // Required-by-default enums (empty string → a required error, not "not set").
-    workMode: enumRequired(WORK_MODE_VALUES, "Select a work mode."),
-    priority: enumRequired(JOB_PRIORITY_VALUES, "Select a priority."),
-    discipline: enumRequired(DISCIPLINE_VALUES, "Select IT or Non-IT."),
+    workMode: enumOptional(WORK_MODE_VALUES),
+    priority: enumOptional(JOB_PRIORITY_VALUES),
+    discipline: enumOptional(DISCIPLINE_VALUES),
     // Required-with-N/A fields + their escape flags.
     targetCloseDate: optionalDateTime,
     targetCloseDateNa: z.preprocess((v) => v === "1", z.boolean().default(false)),
@@ -80,7 +83,7 @@ export const jobSchema = z
     workAuthRequirementNa: z.preprocess((v) => v === "1", z.boolean().default(false)),
     postingUrl: optionalText,
     // Comma-separated free text on the form; split + trimmed below.
-    skills: z.string().trim().min(1, "Add at least one skill."),
+    skills: z.string().trim().default(""),
   })
   .superRefine((val, ctx) => {
     // Source-type-conditional required detail.
@@ -107,11 +110,6 @@ export const jobSchema = z
     // blank "duration" with no explanation. Only checked when both are present.
     if (val.startDate && val.endDate && val.endDate < val.startDate)
       ctx.addIssue({ code: "custom", path: ["endDate"], message: "End date can't be before the start date." });
-    // Required-with-N/A: satisfied by a value OR the explicit N/A flag.
-    if (!val.targetCloseDate && !val.targetCloseDateNa)
-      ctx.addIssue({ code: "custom", path: ["targetCloseDate"], message: "Enter a date, or mark N/A." });
-    if (!val.workAuthRequirement && !val.workAuthRequirementNa)
-      ctx.addIssue({ code: "custom", path: ["workAuthRequirement"], message: "Fill this in, or mark N/A." });
   });
 
 export type JobInput = z.infer<typeof jobSchema>;
