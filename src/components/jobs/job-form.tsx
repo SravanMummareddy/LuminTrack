@@ -1,5 +1,6 @@
 "use client";
 
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import {
   RequirementTermsFields,
   type RequirementTermsProps,
@@ -166,7 +167,8 @@ export function JobForm({
 
   // Job description word count + short nudge.
   const [description, setDescription] = useState(values?.description ?? "");
-  const words = description.trim() ? description.trim().split(/\s+/).length : 0;
+  const plain = description.replace(/<[^>]+>/g, " ").trim();
+  const words = plain ? plain.split(/\s+/).length : 0;
 
   // Plain text/number inputs kept CONTROLLED so React 19's post-action
   // form.reset() (fired when the action returns fieldErrors without redirecting)
@@ -488,7 +490,7 @@ export function JobForm({
             </label>
             <span className="text-xs text-slate-400">{words} word{words === 1 ? "" : "s"}</span>
           </div>
-          <Textarea id="description" name="description" rows={5} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Paste the full job description." />
+          <RichTextEditor id="description" name="description" value={description} onChange={setDescription} />
           {words > 0 && words < 40 && !errors.description && (
             <p className="text-xs text-amber-600">Looks short — paste the full description for better matching.</p>
           )}

@@ -1,4 +1,5 @@
 import { getScopedPrisma } from "@/lib/session";
+import { richTextToPlain } from "@/lib/rich-text";
 import type { Prisma } from "@/generated/prisma/client";
 import type { RequirementStatus } from "@/generated/prisma/enums";
 import { PAGE_SIZE, searchTerms, type SortDir, type SortState } from "@/lib/filters";
@@ -222,7 +223,7 @@ export async function getOpenRequirementPrefill(jobId: string) {
     engagement: r.engagement ?? "",
     vendorRecruiterName: r.vendorRecruiterName ?? "",
     teamLead: r.teamLead ?? "",
-    jobDuties: r.jobDuties ?? "",
+    jobDuties: richTextToPlain(r.jobDuties),
     submissionNotes: r.submissionNotes ?? "",
   };
 }

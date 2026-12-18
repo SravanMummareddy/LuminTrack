@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { RichText } from "@/components/ui/rich-text";
 import Link from "next/link";
 import { BackLink } from "@/components/ui/back-link";
 import { ExternalLink, Pencil } from "lucide-react";
@@ -253,8 +254,8 @@ export default async function SubmissionDetailPage({
             <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
               Job duties
             </dt>
-            <dd className="mt-0.5 whitespace-pre-wrap text-sm text-slate-800">
-              {submission.jobDuties}
+            <dd className="mt-0.5 text-sm text-slate-800">
+              <RichText value={submission.jobDuties} />
             </dd>
           </div>
         ) : null}

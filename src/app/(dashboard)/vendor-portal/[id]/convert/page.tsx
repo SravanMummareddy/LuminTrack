@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { richTextToPlain } from "@/lib/rich-text";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
@@ -95,7 +96,8 @@ export default async function ConvertRequirementPage({
             candidateId: prefillCandidateId,
             engagement: requirement.engagement ?? "",
             vendorRecruiterName: requirement.vendorRecruiterName ?? "",
-            jobDuties: requirement.jobDuties ?? "",
+            // The submission form's duties box is plain text — drop the JD's formatting.
+            jobDuties: richTextToPlain(requirement.jobDuties),
             billRate: rateStr(requirement.billRate),
             clientRate: rateStr(requirement.clientRate),
             teamLead: requirement.teamLead ?? "",

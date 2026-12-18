@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { RichText } from "@/components/ui/rich-text";
 import Link from "next/link";
 import { BackLink } from "@/components/ui/back-link";
 import { CheckCircle2, Pencil, Send, Trash2, X } from "lucide-react";
@@ -326,7 +327,7 @@ export default async function RequirementDetailPage({
           <dl className="space-y-4">
             {requirement.jobDuties && (
               <SummaryItem label="Job duties">
-                <span className="whitespace-pre-wrap">{requirement.jobDuties}</span>
+                <RichText value={requirement.jobDuties} />
               </SummaryItem>
             )}
             {requirement.submissionNotes && (
