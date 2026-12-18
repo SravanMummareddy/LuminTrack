@@ -53,6 +53,7 @@ export function ResumeSection({
     const fileUrl = r.hasFile ? `/api/resumes/${r.id}` : null;
     const openHref = fileUrl;
     const isPdf = (r.contentType ?? "").includes("pdf");
+    const isImage = (r.contentType ?? "").startsWith("image/");
     const expanded = expandedId === r.id;
     const unused = r.submissionCount === 0;
     const usedLabel = `${r.submissionCount} submission${r.submissionCount === 1 ? "" : "s"}`;
@@ -142,6 +143,13 @@ export function ResumeSection({
               title={`${r.label} preview`}
               loading="lazy"
               className="mt-3 h-[70vh] w-full rounded-md border border-slate-200 md:h-[600px]"
+            />
+          ) : fileUrl && isImage ? (
+            // eslint-disable-next-line @next/next/no-img-element -- private authenticated route, not an optimizable static asset
+            <img
+              src={fileUrl}
+              alt={`${r.label} preview`}
+              className="mt-3 max-h-[70vh] w-full rounded-md border border-slate-200 object-contain"
             />
           ) : (
             <p className="mt-3 text-xs text-slate-500">

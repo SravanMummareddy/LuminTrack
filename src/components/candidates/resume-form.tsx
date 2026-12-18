@@ -9,6 +9,7 @@ import {
 } from "@/server/actions/resumes";
 import { EMPTY_FORM_STATE } from "@/lib/form-state";
 import { RESUME_ACCEPT, RESUME_MAX_BYTES } from "@/lib/validation/resume";
+import { checkUploadInput } from "@/lib/validation/upload-file";
 import type { ResumeKind } from "@/generated/prisma/enums";
 
 export type ResumeData = {
@@ -93,7 +94,7 @@ export function ResumeForm({
           label="Resume file"
           htmlFor="file"
           required
-          hint={`PDF or Word document (.pdf, .doc, .docx), up to ${MAX_MB} MB.`}
+          hint={`PDF, Word, or image (.pdf, .doc, .docx, .jpg, .png), up to ${MAX_MB} MB.`}
           error={errors.file}
         >
           <input
@@ -101,6 +102,7 @@ export function ResumeForm({
             name="file"
             type="file"
             accept={RESUME_ACCEPT}
+            onChange={checkUploadInput}
             required
             className="block w-full rounded-md border border-slate-300 text-sm text-slate-700 file:mr-3 file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
           />

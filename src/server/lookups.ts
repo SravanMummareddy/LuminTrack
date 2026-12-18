@@ -9,6 +9,30 @@ import { LOOKUP_DEFAULTS, type LookupCategory } from "@/lib/lookups";
  * action's transaction; pass the acting user's `orgId` (a learned value must not
  * leak into another tenant's dropdowns).
  */
+/**
+ * PF-2: put a new team member in the candidate "Source by" picker (the Referrer
+ * directory) so nobody has to "+ Add new source…" them by hand. No-op when a
+ * source with that name already exists in the org (case-insensitive). Call
+ * inside the user-create transaction with the acting user's `orgId`.
+ */
+export async function rememberTeamMemberAsSource(
+  tx: Tx,
+  orgId: string,
+  member: { fullName: string; email?: string | null },
+  createdById: string,
+): Promise<void> {
+  const name = member.fullName.trim();
+  if (!name) return;
+  const existing = await tx.referrer.findFirst({
+    where: { organizationId: orgId, name: { equals: name, mode: "insensitive" } },
+    select: { id: true },
+  });
+  if (existing) return;
+  await tx.referrer.create({
+    data: { organizationId: orgId, name, email: member.email ?? null, createdById },
+  });
+}
+
 export async function rememberLookup(
   tx: Tx,
   orgId: string,

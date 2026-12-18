@@ -55,6 +55,13 @@ const nextConfig: NextConfig = {
   // hosts we develop from so the HMR handshake completes and the page hydrates.
   // Only affects `next dev`; has no effect on production.
   allowedDevOrigins: ["192.168.1.219", "127.0.0.1"],
+  // Résumé/document uploads post the file to a Server Action, whose default
+  // body limit is 1 MB — anything bigger crashed the form. 4.5 MB matches
+  // Vercel's hard request-body cap; the app's own cap is UPLOAD_MAX_BYTES (4 MB)
+  // in src/lib/validation/upload-file.ts, leaving room for the other fields.
+  experimental: {
+    serverActions: { bodySizeLimit: "4.5mb" },
+  },
 };
 
 // Sentry wrapping. Source-map upload is disabled (no auth token yet, and
