@@ -32,7 +32,7 @@ export function resolveSource(d: JobInput) {
 }
 
 /** Estimated-start close-gate: a non-estimated real start date is required
- *  before a job can be Filled/Closed. Returns an error message or null. */
+ *  before a job can be marked Filled. Returns an error message or null. */
 export function startGate(
   next: string,
   startDate: Date | null,

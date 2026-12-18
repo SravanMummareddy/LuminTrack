@@ -461,7 +461,7 @@ export function JobForm({
           </div>
           <p className="mt-1.5 text-xs text-slate-500">
             Duration: <span className="font-medium text-slate-700">{duration}</span>
-            {" · "}If the start is unknown, tick <b>estimated</b> — a confirmed date is required before the job can be Filled/Closed.
+            {" · "}If the start is unknown, tick <b>estimated</b> — a confirmed date is needed before it can be marked Filled.
           </p>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

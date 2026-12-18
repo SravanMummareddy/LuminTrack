@@ -465,7 +465,7 @@ export function SubmissionsTable({
               }
             >
               {canBulk && (
-                <td className="w-8 px-3 align-middle">
+                <td className="w-8 px-3 py-3 align-top max-md:hidden">
                   <input
                     type="checkbox"
                     checked={selected.has(row.id)}

@@ -27,7 +27,7 @@ export function SortableHeader({
 }: {
   column: string;
   label: string;
-  align?: "left" | "right";
+  align?: "left" | "right" | "center";
   defaultDir?: SortDir;
   sortParam?: string;
   dirParam?: string;
@@ -62,7 +62,11 @@ export function SortableHeader({
     <th
       className={cn(
         "whitespace-nowrap px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500",
-        align === "right" ? "text-right" : "text-left",
+        align === "right"
+          ? "text-right"
+          : align === "center"
+            ? "text-center"
+            : "text-left",
       )}
     >
       <Link

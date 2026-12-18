@@ -34,7 +34,7 @@ type Column = {
   label: string;
   sortKey?: string;
   sortDefaultDir?: "asc" | "desc";
-  align?: "right";
+  align?: "right" | "center";
   defaultVisible: boolean;
   render: (
     row: VendorRequirementRow,
@@ -96,13 +96,62 @@ const COLUMNS: Column[] = [
       ),
   },
   {
+    key: "job",
+    label: "Title",
+    sortKey: "job",
+    defaultVisible: true,
+    render: (r) => {
+      const missing = missingRequirementDetails({
+        description: r.job.description,
+        location: r.job.location ?? r.location,
+        engagement: r.engagement,
+        billRate: r.billRate,
+        payRate: r.payRate,
+        payRateC2c: r.payRateC2c,
+        recruiterId: r.recruiterId,
+      });
+      return (
+        <Td heading className="min-w-[13rem]">
+          <Link
+            href={`/vendor-portal/${r.id}`}
+            className={`${cardLinkRaise} font-medium text-slate-800 hover:underline`}
+          >
+            {r.job.title}
+          </Link>
+          {missing.length > 0 && (
+            <span
+              title={`Missing: ${missing.map((m) => m.label).join(", ")}`}
+              className="ml-2 inline-block whitespace-nowrap rounded-full bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200"
+            >
+              {missing.length} missing
+            </span>
+          )}
+        </Td>
+      );
+    },
+  },
+  {
+    key: "status",
+    label: "Status",
+    sortKey: "status",
+    defaultVisible: true,
+    render: (r) => (
+      <Td label="Status">
+        <Badge tone={JOB_STATUS_TONE[r.job.status]}>
+          {JOB_STATUS_LABEL[r.job.status]}
+        </Badge>
+      </Td>
+    ),
+  },
+  // Hidden-by-default columns — the rest of the sheet's fields.
+  {
     key: "submissions",
     label: "Submissions",
     sortKey: "submissions",
-    align: "right",
+    align: "center",
     defaultVisible: true,
     render: (r) => (
-      <Td label="Submissions" className="text-right tabular-nums">
+      <Td label="Submissions" className="text-center tabular-nums">
         <Link
           href={`/vendor-portal/${r.id}`}
           className={
@@ -127,7 +176,9 @@ const COLUMNS: Column[] = [
       return (
         <Td label="Candidates">
           {r._count.submissions === 0 ? (
-            <span className="text-sm text-slate-400">No candidates yet</span>
+            <span className="whitespace-nowrap text-sm text-slate-400">
+              No candidates yet
+            </span>
           ) : (
             <Link
               href={`/vendor-portal/${r.id}`}
@@ -136,7 +187,7 @@ const COLUMNS: Column[] = [
               {r.submissions.map((s) => (
                 <span
                   key={s.id}
-                  className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700"
+                  className="whitespace-nowrap rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700"
                 >
                   {s.candidate?.fullName ?? "—"}
                 </span>
@@ -145,41 +196,6 @@ const COLUMNS: Column[] = [
                 <span className="text-xs text-slate-400">+{extra}</span>
               )}
             </Link>
-          )}
-        </Td>
-      );
-    },
-  },
-  {
-    key: "job",
-    label: "Title",
-    sortKey: "job",
-    defaultVisible: true,
-    render: (r) => {
-      const missing = missingRequirementDetails({
-        description: r.job.description,
-        location: r.job.location ?? r.location,
-        engagement: r.engagement,
-        billRate: r.billRate,
-        payRate: r.payRate,
-        payRateC2c: r.payRateC2c,
-        recruiterId: r.recruiterId,
-      });
-      return (
-        <Td heading>
-          <Link
-            href={`/vendor-portal/${r.id}`}
-            className={`${cardLinkRaise} font-medium text-slate-800 hover:underline`}
-          >
-            {r.job.title}
-          </Link>
-          {missing.length > 0 && (
-            <span
-              title={`Missing: ${missing.map((m) => m.label).join(", ")}`}
-              className="ml-2 rounded-full bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200"
-            >
-              {missing.length} missing
-            </span>
           )}
         </Td>
       );
@@ -214,7 +230,7 @@ const COLUMNS: Column[] = [
     align: "right",
     defaultVisible: true,
     render: (r) => (
-      <Td label="Pay" className="text-right tabular-nums">
+      <Td label="Pay" className="whitespace-nowrap text-right tabular-nums">
         {formatVprPay(r)}
       </Td>
     ),
@@ -264,20 +280,6 @@ const COLUMNS: Column[] = [
       </Td>
     ),
   },
-  {
-    key: "status",
-    label: "Status",
-    sortKey: "status",
-    defaultVisible: true,
-    render: (r) => (
-      <Td label="Status">
-        <Badge tone={JOB_STATUS_TONE[r.job.status]}>
-          {JOB_STATUS_LABEL[r.job.status]}
-        </Badge>
-      </Td>
-    ),
-  },
-  // Hidden-by-default columns — the rest of the sheet's fields.
   {
     key: "teamLead",
     label: "Team lead",
@@ -445,7 +447,13 @@ export function VendorRequirementsTable({
               ) : (
                 <Th
                   key={c.key}
-                  className={c.align === "right" ? "text-right" : ""}
+                  className={
+                    c.align === "right"
+                      ? "text-right"
+                      : c.align === "center"
+                        ? "text-center"
+                        : ""
+                  }
                 >
                   {c.label}
                 </Th>
@@ -457,7 +465,7 @@ export function VendorRequirementsTable({
           {rows.map((row, idx) => (
             <tr key={row.id} className="hover:bg-slate-50">
               {canBulk && (
-                <Td className="w-8">
+                <Td className="w-8 max-md:hidden">
                   <input
                     type="checkbox"
                     checked={selected.has(row.job.id)}
