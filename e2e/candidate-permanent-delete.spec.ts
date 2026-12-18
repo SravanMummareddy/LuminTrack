@@ -37,7 +37,15 @@ test.describe("candidate lifecycle ladder (admin)", () => {
       .poll(
         async () => {
           await page.goto(`/candidates/${id}`);
-          return page.getByText("In trash").first().isVisible();
+          // Wait past the streamed loading skeleton before judging.
+          return page
+            .getByText("In trash")
+            .first()
+            .waitFor({ timeout: 5000 })
+            .then(
+              () => true,
+              () => false,
+            );
         },
         { timeout: 45_000, intervals: [2000, 3000, 5000, 5000, 5000] },
       )

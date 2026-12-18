@@ -29,9 +29,14 @@ test.describe("JOINED placement cascade (admin)", () => {
 
     // Primary action from Offer accepted is "Mark joined" → opens the placement
     // confirm dialog.
-    await page.getByRole("button", { name: "Mark joined", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Mark joined", exact: true })
+      .click();
     const joinDialog = page.getByRole("dialog");
     await expect(joinDialog).toBeVisible();
+    // Actual join date is required — pick today in the calendar.
+    await joinDialog.locator("#actualJoinDlg").click();
+    await page.locator("[data-today] button").first().click();
     await joinDialog
       .getByRole("button", { name: "Mark joined", exact: true })
       .click();
@@ -52,10 +57,12 @@ test.describe("JOINED placement cascade (admin)", () => {
       .poll(() => getCandidateStatus(candidateId), { timeout: 8000 })
       .toBe("PLACED");
 
-    // ── Revert: JOINED is terminal → reopen via "Jump to any stage". ─────────
-    await page.getByRole("button", { name: "Jump to any stage" }).click();
-    await page.locator("#statusJump").selectOption("OFFER_ACCEPTED");
-    await page.getByRole("button", { name: "Update", exact: true }).click();
+    // ── Revert: "Correct — move back a stage" (needs a reason) → Offer accepted.
+    await page.getByRole("button", { name: /move back a stage/i }).click();
+    await page.locator("#correctNote").fill("E2E: revert the join");
+    await page
+      .getByRole("button", { name: "Record correction", exact: true })
+      .click();
     await expect(page.getByRole("status")).toBeVisible();
 
     // Unwound: submission back to OFFER_ACCEPTED, placement TERMINATED, candidate

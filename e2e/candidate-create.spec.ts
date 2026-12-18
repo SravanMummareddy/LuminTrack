@@ -11,23 +11,35 @@ test.describe("candidate create (admin)", () => {
   test("creating a candidate persists and appears in the list", async ({
     page,
   }) => {
-    const name = `E2E Candidate ${uniqueSuffix()}`;
+    const last = `Candidate ${uniqueSuffix()}`;
+    const name = `E2E ${last}`;
 
     await page.goto("/candidates/new");
     await expect(
       page.getByRole("heading", { name: "Add candidate", level: 1 }),
     ).toBeVisible();
 
-    await page.getByLabel("Full name").fill(name);
+    // The form splits the name; the record's full name is "First Last".
+    await page.getByLabel("First name").fill("E2E");
+    await page.getByLabel("Last name").fill(last);
     // The schema requires at least an email OR a phone.
     await page.getByLabel("Email").fill(`e2e-${Date.now()}@example.com`);
+    // Also required now: phone, location, work auth, technology, IT/Non-IT.
+    // Unique per run — the form warns on a duplicate email/phone.
+    await page.locator("#phone").fill(`+1 555-${String(Date.now()).slice(-7)}`);
+    await page.locator("#currentLocation").fill("Austin, TX");
+    await page.locator("#workAuthorization").fill("H1B");
+    await page.locator("#technology").fill("Java");
+    await page.locator("#totalExperienceYears").fill("5");
+    await page.locator("#discipline").click();
+    await page.getByRole("option", { name: "IT", exact: true }).click();
+    await page.getByPlaceholder("Search sources…").click();
+    await page.getByRole("option").first().click();
     await page.getByRole("button", { name: "Create candidate" }).click();
 
     // Redirected to the new candidate's detail page (cuid id), which shows the name.
     await expect(page).toHaveURL(/\/candidates\/[a-z0-9]{16,}$/);
-    await expect(
-      page.getByRole("heading", { name, level: 1 }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
 
     // And it's findable in the list via the server-side name filter.
     await page.goto(`/candidates?q=${encodeURIComponent(name)}`);
@@ -36,7 +48,7 @@ test.describe("candidate create (admin)", () => {
 
   test("the form validates a required name", async ({ page }) => {
     await page.goto("/candidates/new");
-    // Submit empty — the native `required` on Full name blocks the post, so we
+    // Submit empty — the native `required` on First/Last name blocks the post, so we
     // stay on /new (no redirect to a detail page).
     await page.getByRole("button", { name: "Create candidate" }).click();
     await expect(page).toHaveURL(/\/candidates\/new$/);

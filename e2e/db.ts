@@ -14,7 +14,9 @@ import { Client } from "pg";
  */
 const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
 if (!connectionString) {
-  throw new Error("DIRECT_URL / DATABASE_URL not set — E2E fixture DB access needs it.");
+  throw new Error(
+    "DIRECT_URL / DATABASE_URL not set — E2E fixture DB access needs it.",
+  );
 }
 
 let client: Client | null = null;
@@ -55,19 +57,39 @@ export async function pickOpenRequirement(): Promise<{
 
 // ── Adversarial arrangement ─────────────────────────────────────────────────
 
-export type ArrangedRow = { subId: string; candidateName: string; status: string };
+export type ArrangedRow = {
+  subId: string;
+  candidateName: string;
+  status: string;
+};
 
 /** A manager user + a job to hang freshly-created test rows off of. */
-async function seedRefs(): Promise<{ userId: string; jobId: string }> {
+// Rows are tenant-scoped (organizationId FK), so every insert uses the
+// seeded manager's org, and the job comes from that same org.
+async function seedRefs(): Promise<{
+  userId: string;
+  jobId: string;
+  orgId: string;
+}> {
   const c = await db();
-  const { rows } = await c.query<{ user_id: string; job_id: string }>(
-    `SELECT (SELECT id FROM "User" WHERE role = 'MANAGER' ORDER BY "createdAt" LIMIT 1) AS user_id,
-            (SELECT id FROM "Job" ORDER BY "createdAt" LIMIT 1) AS job_id`,
+  const { rows } = await c.query<{
+    user_id: string;
+    org_id: string;
+    job_id: string;
+  }>(
+    `WITH m AS (SELECT id, "organizationId" FROM "User" WHERE role = 'MANAGER' ORDER BY "createdAt" LIMIT 1)
+     SELECT m.id AS user_id, m."organizationId" AS org_id,
+            (SELECT j.id FROM "Job" j WHERE j."organizationId" = m."organizationId" ORDER BY j."createdAt" LIMIT 1) AS job_id
+     FROM m`,
   );
   if (!rows[0]?.user_id || !rows[0]?.job_id) {
     throw new Error("Seed missing a manager user or a job — reseed the DB.");
   }
-  return { userId: rows[0].user_id, jobId: rows[0].job_id };
+  return {
+    userId: rows[0].user_id,
+    jobId: rows[0].job_id,
+    orgId: rows[0].org_id,
+  };
 }
 
 /**
@@ -82,19 +104,19 @@ async function insertArrangedRow(
   status: string,
 ): Promise<ArrangedRow> {
   const c = await db();
-  const { userId, jobId } = await seedRefs();
+  const { userId, jobId, orgId } = await seedRefs();
   const candId = `e2e_${token}_c${i}`;
   const subId = `e2e_${token}_s${i}`;
   const name = `E2E ${token} #${i}`;
   await c.query(
-    `INSERT INTO "Candidate" (id, "fullName", status, "createdById", "updatedAt")
-     VALUES ($1, $2, 'AVAILABLE', $3, now())`,
-    [candId, name, userId],
+    `INSERT INTO "Candidate" (id, "fullName", status, "createdById", "updatedAt", "organizationId")
+     VALUES ($1, $2, 'AVAILABLE', $3, now(), $4)`,
+    [candId, name, userId, orgId],
   );
   await c.query(
-    `INSERT INTO "Submission" (id, status, "candidateId", "jobId", "submittedById", "submittedAt", "updatedAt")
-     VALUES ($1, $2::"SubmissionStatus", $3, $4, $5, now(), now())`,
-    [subId, status, candId, jobId, userId],
+    `INSERT INTO "Submission" (id, status, "candidateId", "jobId", "submittedById", "submittedAt", "updatedAt", "organizationId")
+     VALUES ($1, $2::"SubmissionStatus", $3, $4, $5, now(), now(), $6)`,
+    [subId, status, candId, jobId, userId, orgId],
   );
   return { subId, candidateName: name, status };
 }
@@ -138,20 +160,20 @@ export async function arrangeOfferAccepted(): Promise<{
   candidateName: string;
 }> {
   const c = await db();
-  const { userId, jobId } = await seedRefs();
+  const { userId, jobId, orgId } = await seedRefs();
   const token = `E2EJOIN${Date.now().toString(36)}`;
   const candId = `e2e_${token}_c`;
   const subId = `e2e_${token}_s`;
   const name = `E2E ${token}`;
   await c.query(
-    `INSERT INTO "Candidate" (id, "fullName", status, "createdById", "updatedAt")
-     VALUES ($1, $2, 'AVAILABLE', $3, now())`,
-    [candId, name, userId],
+    `INSERT INTO "Candidate" (id, "fullName", status, "createdById", "updatedAt", "organizationId")
+     VALUES ($1, $2, 'AVAILABLE', $3, now(), $4)`,
+    [candId, name, userId, orgId],
   );
   await c.query(
-    `INSERT INTO "Submission" (id, status, "candidateId", "jobId", "submittedById", "submittedAt", "updatedAt")
-     VALUES ($1, 'OFFER_ACCEPTED', $2, $3, $4, now(), now())`,
-    [subId, candId, jobId, userId],
+    `INSERT INTO "Submission" (id, status, "candidateId", "jobId", "submittedById", "submittedAt", "updatedAt", "organizationId", "resumeWaivedAt", "resumeWaivedById")
+     VALUES ($1, 'OFFER_ACCEPTED', $2, $3, $4, now(), now(), $5, now(), $4)`,
+    [subId, candId, jobId, userId, orgId],
   );
   return { subId, candidateId: candId, candidateName: name };
 }
@@ -175,17 +197,21 @@ export async function createBareCandidate(): Promise<{
   name: string;
 }> {
   const c = await db();
-  const { userId } = await seedRefs();
+  const { userId, orgId } = await seedRefs();
   const token = `E2EDEL${Date.now().toString(36)}`;
   const id = `e2e_${token}`;
   const name = `E2E Delete ${token}`;
   const { rows } = await c.query<{ seq: number }>(
-    `INSERT INTO "Candidate" (id, "fullName", status, "createdById", "updatedAt")
-     VALUES ($1, $2, 'AVAILABLE', $3, now())
+    `INSERT INTO "Candidate" (id, "fullName", status, "createdById", "updatedAt", "organizationId")
+     VALUES ($1, $2, 'AVAILABLE', $3, now(), $4)
      RETURNING seq`,
-    [id, name, userId],
+    [id, name, userId, orgId],
   );
-  return { id, displayId: `CAND-${String(rows[0].seq).padStart(3, "0")}`, name };
+  return {
+    id,
+    displayId: `CAND-${String(rows[0].seq).padStart(3, "0")}`,
+    name,
+  };
 }
 
 /** Create a bare fresh CLOSED (trashable, empty) job and return its display id. */
@@ -195,21 +221,29 @@ export async function createBareJob(): Promise<{
   title: string;
 }> {
   const c = await db();
-  const { userId } = await seedRefs();
-  const { rows: refs } = await c.query<{ client_id: string; vendor_id: string }>(
-    `SELECT (SELECT id FROM "Client" LIMIT 1) AS client_id,
-            (SELECT id FROM "Vendor" LIMIT 1) AS vendor_id`,
+  const { userId, orgId } = await seedRefs();
+  const { rows: refs } = await c.query<{
+    client_id: string;
+    vendor_id: string;
+  }>(
+    `SELECT (SELECT id FROM "Client" WHERE "organizationId" = $1 LIMIT 1) AS client_id,
+            (SELECT id FROM "Vendor" WHERE "organizationId" = $1 LIMIT 1) AS vendor_id`,
+    [orgId],
   );
   const token = `E2EJOB${Date.now().toString(36)}`;
   const id = `e2e_${token}`;
   const title = `E2E Job ${token}`;
   const { rows } = await c.query<{ seq: number }>(
-    `INSERT INTO "Job" (id, title, status, "clientId", "vendorId", "createdById", "updatedAt")
-     VALUES ($1, $2, 'CLOSED', $3, $4, $5, now())
+    `INSERT INTO "Job" (id, title, status, "clientId", "vendorId", "createdById", "updatedAt", "organizationId")
+     VALUES ($1, $2, 'CLOSED', $3, $4, $5, now(), $6)
      RETURNING seq`,
-    [id, title, refs[0].client_id, refs[0].vendor_id, userId],
+    [id, title, refs[0].client_id, refs[0].vendor_id, userId, orgId],
   );
-  return { id, displayId: `JOB-${String(rows[0].seq).padStart(5, "0")}`, title };
+  return {
+    id,
+    displayId: `JOB-${String(rows[0].seq).padStart(5, "0")}`,
+    title,
+  };
 }
 
 /** A job's deletedAt/erasedAt (ISO), or null for the whole row if it's gone. */
@@ -217,14 +251,18 @@ export async function getJobRow(
   id: string,
 ): Promise<{ deletedAt: string | null; erasedAt: string | null } | null> {
   const c = await db();
-  const { rows } = await c.query<{ deletedAt: Date | null; erasedAt: Date | null }>(
-    `SELECT "deletedAt", "erasedAt" FROM "Job" WHERE id = $1`,
-    [id],
-  );
+  const { rows } = await c.query<{
+    deletedAt: Date | null;
+    erasedAt: Date | null;
+  }>(`SELECT "deletedAt", "erasedAt" FROM "Job" WHERE id = $1`, [id]);
   if (!rows[0]) return null;
   return {
-    deletedAt: rows[0].deletedAt ? new Date(rows[0].deletedAt).toISOString() : null,
-    erasedAt: rows[0].erasedAt ? new Date(rows[0].erasedAt).toISOString() : null,
+    deletedAt: rows[0].deletedAt
+      ? new Date(rows[0].deletedAt).toISOString()
+      : null,
+    erasedAt: rows[0].erasedAt
+      ? new Date(rows[0].erasedAt).toISOString()
+      : null,
   };
 }
 
