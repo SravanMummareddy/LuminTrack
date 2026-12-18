@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { Plus, Send } from "lucide-react";
+import { Plus, Send, Trash2, ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { buttonClass } from "@/components/ui/button";
 import { VendorRequirementsTable } from "@/components/vendor-portal/vendor-requirements-table";
 import { FilterBar, type FilterDef } from "@/components/ui/filter-bar";
 import { getCurrentUser, getScopedPrisma } from "@/lib/session";
-import { canManageRequirements } from "@/lib/permissions";
+import { canManageRequirements, hasFullAccess } from "@/lib/permissions";
 import {
   listVendorRequirements,
   REQUIREMENT_SORT_KEYS,
@@ -19,8 +19,18 @@ import {
   listActiveRecruiterOptions,
 } from "@/server/queries/org";
 import { parseSort, parsePage, parseList, PAGE_SIZE } from "@/lib/filters";
-import { REQUIREMENT_STATUSES, REQUIREMENT_STATUS_LABEL } from "@/lib/labels";
-import type { RequirementStatus } from "@/generated/prisma/enums";
+import {
+  JOB_STATUSES,
+  JOB_STATUS_LABEL,
+  DISCIPLINES,
+  DISCIPLINE_LABEL,
+  JOB_SOURCE_TYPE_LABEL,
+} from "@/lib/labels";
+import type {
+  JobStatus,
+  Discipline,
+  JobSourceType,
+} from "@/generated/prisma/enums";
 
 function clean(value: string | string[] | undefined): string | undefined {
   const single = Array.isArray(value) ? value[0] : value;
@@ -28,15 +38,11 @@ function clean(value: string | string[] | undefined): string | undefined {
   return trimmed ? trimmed : undefined;
 }
 
-// Status is OPEN by default (the planning queue). "ALL" clears the filter.
-function asRequirementStatus(
-  value: string | undefined,
-): RequirementStatus | undefined {
-  if (value === "ALL") return undefined;
-  if (value === undefined) return "OPEN";
-  return (REQUIREMENT_STATUSES as string[]).includes(value)
-    ? (value as RequirementStatus)
-    : "OPEN";
+/** Keep only the allowed values of a multi-select param. */
+function pick<T extends string>(values: string[], allowed: readonly T[]): T[] {
+  return values.filter((v): v is T =>
+    (allowed as readonly string[]).includes(v),
+  );
 }
 
 export default async function VendorPortalPage({
@@ -48,7 +54,11 @@ export default async function VendorPortalPage({
   const sp = await searchParams;
   const current = {
     q: clean(sp.q),
-    status: clean(sp.status) ?? "OPEN",
+    // Absent = the default "Open" subset; "__all__" (cleared pill) = everything.
+    status: sp.status === undefined ? ["OPEN"] : (parseList(sp.status) ?? []),
+    discipline: parseList(sp.discipline) ?? [],
+    sourceType: parseList(sp.sourceType) ?? [],
+    missing: clean(sp.missing) === "1",
     clientId: parseList(sp.clientId),
     vendorId: parseList(sp.vendorId),
     recruiterId: parseList(sp.recruiterId),
@@ -61,9 +71,21 @@ export default async function VendorPortalPage({
     REQUIREMENT_DEFAULT_SORT,
   );
 
+  const user = await getCurrentUser();
+  const isAdmin = hasFullAccess(user);
+  const isTrashView = isAdmin && clean(sp.trash) === "1";
   const filters: VendorRequirementFilters = {
     q: current.q,
-    status: asRequirementStatus(current.status),
+    jobStatus: isTrashView
+      ? undefined
+      : pick<JobStatus>(current.status, JOB_STATUSES),
+    discipline: pick<Discipline>(current.discipline, DISCIPLINES),
+    sourceType: pick<JobSourceType>(
+      current.sourceType,
+      Object.keys(JOB_SOURCE_TYPE_LABEL) as JobSourceType[],
+    ),
+    missing: current.missing,
+    trash: isTrashView,
     clientId: current.clientId,
     vendorId: current.vendorId,
     recruiterId: current.recruiterId,
@@ -71,13 +93,17 @@ export default async function VendorPortalPage({
     page: parsePage(clean(sp.page)),
   };
 
-  const [{ rows, total, page }, clients, vendors, recruiters, user] =
+  const [{ rows, total, page }, clients, vendors, recruiters, trashCount] =
     await Promise.all([
       listVendorRequirements(filters),
       listClients(),
       listVendors(),
       listActiveRecruiterOptions(),
-      getCurrentUser(),
+      isAdmin
+        ? db.vendorRequirement.count({
+            where: { job: { deletedAt: { not: null }, erasedAt: null } },
+          })
+        : Promise.resolve(0),
     ]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -96,35 +122,63 @@ export default async function VendorPortalPage({
 
   return (
     <div className="space-y-5">
+      {isTrashView && (
+        <Link
+          href="/vendor-portal"
+          className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to requirements
+        </Link>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PageHeader
-          title="Vendor Portal Requirements"
-          description="Your team's planning records — commercial terms decided up front, then moved to a submission."
+          title={isTrashView ? "Trash" : "Vendor Portal Requirements"}
+          description={
+            isTrashView
+              ? "Requirements whose job is in trash — open one to restore it."
+              : "Your team's planning records — commercial terms decided up front, then moved to a submission."
+          }
         />
-        {canManage && (
-          <Link href="/vendor-portal/new" className={buttonClass("primary")}>
-            <Plus className="h-4 w-4" />
-            New requirement
-          </Link>
-        )}
+        <div className="flex gap-2">
+          {!isTrashView && isAdmin && (
+            <Link
+              href="/vendor-portal?trash=1"
+              className={buttonClass("secondary")}
+            >
+              <Trash2 className="h-4 w-4" />
+              Trash{trashCount > 0 ? ` (${trashCount})` : ""}
+            </Link>
+          )}
+          {!isTrashView && canManage && (
+            <Link href="/vendor-portal/new" className={buttonClass("primary")}>
+              <Plus className="h-4 w-4" />
+              New requirement
+            </Link>
+          )}
+        </div>
       </div>
 
       {submitCandidate && (
         <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
           <Send className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            Submitting <span className="font-semibold">{submitCandidate.fullName}</span> — pick an
-            open requirement below and click <span className="font-medium">Submit</span> to
-            create the submission (prefilled and editable).
+            Submitting{" "}
+            <span className="font-semibold">{submitCandidate.fullName}</span> —
+            pick an open requirement below and click{" "}
+            <span className="font-medium">Submit</span> to create the submission
+            (prefilled and editable).
           </p>
         </div>
       )}
 
-      <RequirementFilters
-        clients={clients}
-        vendors={vendors}
-        recruiters={recruiters}
-      />
+      {!isTrashView && (
+        <RequirementFilters
+          clients={clients}
+          vendors={vendors}
+          recruiters={recruiters}
+        />
+      )}
 
       {total === 0 ? (
         <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center">
@@ -151,6 +205,7 @@ export default async function VendorPortalPage({
             countLabel={`${total} requirement${total === 1 ? "" : "s"}`}
             pageOffset={(page - 1) * PAGE_SIZE}
             submitCandidateId={submitCandidate ? submitCandidateId : undefined}
+            canBulk={isAdmin && !isTrashView}
           />
           <Pagination page={page} totalPages={totalPages} total={total} />
         </div>
@@ -174,10 +229,44 @@ function RequirementFilters({
       param: "status",
       label: "Status",
       primary: true,
-      defaultValue: "OPEN",
+      multi: true,
+      defaultValues: ["OPEN"],
+      defaultValuesLabel: "Open",
       options: [
-        { value: "ALL", label: "All" },
-        ...REQUIREMENT_STATUSES.map((s) => ({ value: s, label: REQUIREMENT_STATUS_LABEL[s] })),
+        ...JOB_STATUSES.map((s) => ({ value: s, label: JOB_STATUS_LABEL[s] })),
+      ],
+    },
+    {
+      kind: "select",
+      param: "missing",
+      label: "Missing details",
+      primary: true,
+      options: [
+        { value: "", label: "Any" },
+        { value: "1", label: "Missing details" },
+      ],
+    },
+    {
+      kind: "select",
+      param: "discipline",
+      label: "IT / Non-IT",
+      multi: true,
+      options: [
+        { value: "", label: "All" },
+        ...DISCIPLINES.map((d) => ({ value: d, label: DISCIPLINE_LABEL[d] })),
+      ],
+    },
+    {
+      kind: "select",
+      param: "sourceType",
+      label: "Source",
+      multi: true,
+      options: [
+        { value: "", label: "All sources" },
+        ...Object.entries(JOB_SOURCE_TYPE_LABEL).map(([value, label]) => ({
+          value,
+          label,
+        })),
       ],
     },
     {

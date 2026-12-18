@@ -389,28 +389,42 @@ export async function deleteVendorRequirement(
     redirect(`/vendor-portal/${id}`);
   }
 
+  const label = `VPR-${String(existing.seq).padStart(3, "0")}`;
   await db.$transaction(async (tx) => {
-    // Delete first — this cascades the VPR's own Activity rows. Then log on the
-    // job so the audit entry isn't swept away with them.
-    await tx.vendorRequirement.delete({ where: { id } });
-    // Phase 3: requirement and job are one record — a job left with no
-    // requirement and no submissions goes to trash with it (managers can restore).
+    // Phase 3: requirement and job are one record. When this is the job's only
+    // requirement and nothing was submitted, the pair goes to trash together
+    // (requirement kept, cancelled) so a manager can restore it from Trash.
     const [otherReqs, subs] = await Promise.all([
-      tx.vendorRequirement.count({ where: { jobId: existing.jobId } }),
+      tx.vendorRequirement.count({
+        where: { jobId: existing.jobId, id: { not: id } },
+      }),
       tx.submission.count({ where: { jobId: existing.jobId } }),
     ]);
-    const trashJob = otherReqs === 0 && subs === 0;
-    if (trashJob)
+    if (otherReqs === 0 && subs === 0) {
       await tx.job.update({
         where: { id: existing.jobId },
         data: { deletedAt: new Date(), status: "CLOSED" },
       });
+      await tx.vendorRequirement.update({
+        where: { id },
+        data: { status: "CANCELLED" },
+      });
+      await logActivity(tx, {
+        entityType: "JOB",
+        action: "JOB_UPDATED",
+        description: `Deleted requirement ${label} — moved to trash with its job`,
+        performedById: user.id,
+        jobId: existing.jobId,
+      });
+      return;
+    }
+    // A job with other requirements keeps going: remove just this empty one.
+    // Delete first (cascades its own Activity rows), then log on the job.
+    await tx.vendorRequirement.delete({ where: { id } });
     await logActivity(tx, {
       entityType: "JOB",
       action: "REQUIREMENT_DELETED",
-      description:
-        `Deleted empty requirement VPR-${String(existing.seq).padStart(3, "0")} (0 submissions)` +
-        (trashJob ? " — job moved to trash" : ""),
+      description: `Deleted empty requirement ${label} (0 submissions)`,
       performedById: user.id,
       jobId: existing.jobId,
     });

@@ -195,7 +195,7 @@ export default async function RequirementDetailPage({
               </Link>
             </>
           )}
-          {canManage && requirement.recruiter?.email && (
+          {isLive && canManage && requirement.recruiter?.email && (
             <EmailRecruiterButton
               requirementId={requirement.id}
               recruiterName={requirement.recruiter.fullName}
@@ -210,7 +210,7 @@ export default async function RequirementDetailPage({
               action={deleteVendorRequirement}
               fields={{ id: requirement.id }}
               title="Delete this requirement?"
-              description="It has no submissions, so the requirement is removed and its job moves to trash (a manager can restore it). A requirement with submissions can only be closed or cancelled with the status buttons."
+              description="It has no submissions, so it moves to trash (a manager can restore it within 30 days). A requirement with submissions can only be closed or cancelled with the status buttons."
               confirmLabel="Delete requirement"
               trigger={
                 <span className="inline-flex items-center gap-1.5">
