@@ -38,9 +38,10 @@ export function startGate(
   startDate: Date | null,
   estimated: boolean,
 ): string | null {
-  const closing = next === "FILLED" || next === "CLOSED";
-  if (closing && (!startDate || estimated))
-    return "Set a confirmed (non-estimated) start date before marking this job Filled or Closed.";
+  // Only Filled needs it (someone was placed). A Closed job usually closed
+  // unfilled and has no start date (owner decision 2026-12-18).
+  if (next === "FILLED" && (!startDate || estimated))
+    return "Set a confirmed (non-estimated) start date before marking this Filled.";
   return null;
 }
 
