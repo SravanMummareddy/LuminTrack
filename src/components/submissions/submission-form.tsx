@@ -16,7 +16,10 @@ import {
 import { uploadCandidateResume } from "@/server/actions/resumes";
 import { fetchSubmissionPrefill } from "@/server/actions/submission-prefill";
 import { RESUME_ACCEPT, resumeFileError } from "@/lib/validation/resume";
-import { engagementFromRequirement } from "@/lib/validation/submission";
+import {
+  termsFromRequirement,
+  payRateForEngagement,
+} from "@/lib/validation/submission";
 import { EMPTY_FORM_STATE, type FormState } from "@/lib/form-state";
 import {
   BENCH_ENGAGEMENTS,
@@ -111,6 +114,7 @@ export function SubmissionForm({
   cancelHref,
   requirementId,
   prefill,
+  vprPayRates,
 }: {
   action: SubmissionAction;
   mode: Mode;
@@ -143,6 +147,9 @@ export function SubmissionForm({
   requirementId?: string;
   /** Initial field values (convert mode prefill — engagement, rates, etc.). */
   prefill?: Partial<Fields>;
+  /** Convert mode: the VPR's W2 + C2C pay rates — the submission's pay rate
+   *  follows whichever engagement the recruiter picks (PF-4). */
+  vprPayRates?: { payRate: string; payRateC2c: string };
 }) {
   const isConvert = requirementId != null;
   const [state, formAction, pending] = useActionState(action, EMPTY_FORM_STATE);
@@ -183,9 +190,12 @@ export function SubmissionForm({
     // (Placed after ...prefill so the convert page can't clobber them.)
     ...(requirementId != null
       ? {
-          ...engagementFromRequirement(prefill?.engagement ?? ""),
+          ...termsFromRequirement({
+            engagement: prefill?.engagement ?? "",
+            payRate: vprPayRates?.payRate ?? "",
+            payRateC2c: vprPayRates?.payRateC2c ?? "",
+          }),
           vendorRecruiterNameNa: !prefill?.vendorRecruiterName,
-          payRateNa: !prefill?.payRate,
           billRateNa: !prefill?.billRate,
           clientRateNa: !prefill?.clientRate,
           teamLeadNa: !prefill?.teamLead,
@@ -262,6 +272,17 @@ export function SubmissionForm({
   // for a previously-selected job must not overwrite the rates of the job now
   // in the picker (see onJobChange).
   const latestPrefillJob = useRef<string>("");
+  // The source VPR's W2 / C2C pay rates (convert prop, or the open VPR fetched
+  // for the picked job). Picking an engagement fills the matching one (PF-4).
+  const [vprPay, setVprPay] = useState(vprPayRates ?? null);
+  const onEngagementChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const engagement = e.target.value;
+    setFields((f) => {
+      if (!vprPay || !engagement) return { ...f, engagement };
+      const payRate = payRateForEngagement(engagement, vprPay);
+      return { ...f, engagement, payRate, payRateNa: payRate === "" };
+    });
+  };
 
   const resetUpload = () => {
     setShowUpload(false);
@@ -357,21 +378,21 @@ export function SubmissionForm({
     // convert flow (rates flow down instead of being re-typed).
     if (!nextJobId) return;
     latestPrefillJob.current = nextJobId;
+    setVprPay(null); // the previous job's VPR rates no longer apply
     startPrefill(async () => {
       const p = await fetchSubmissionPrefill(nextJobId);
       if (!p) return;
       // Drop a stale response: the picker moved on to another job while this
       // fetch was in flight, so its rates would be for the wrong job.
       if (latestPrefillJob.current !== nextJobId) return;
+      setVprPay({ payRate: p.payRate, payRateC2c: p.payRateC2c });
       setFields((f) => ({
         ...f,
-        payRate: p.payRate,
-        payRateNa: p.payRate === "",
         billRate: p.billRate,
         billRateNa: p.billRate === "",
         clientRate: p.clientRate,
         clientRateNa: p.clientRate === "",
-        ...engagementFromRequirement(p.engagement),
+        ...termsFromRequirement(p),
         vendorRecruiterName: p.vendorRecruiterName,
         vendorRecruiterNameNa: p.vendorRecruiterName === "",
         teamLead: p.teamLead,
@@ -471,7 +492,7 @@ export function SubmissionForm({
             id="engagement"
             name="engagement"
             value={fields.engagement}
-            onChange={set("engagement")}
+            onChange={onEngagementChange}
             disabled={fields.engagementNa}
           >
             <option value="">—</option>

@@ -39,6 +39,7 @@ import {
 import {
   formatDate,
   formatRate,
+  formatVprPay,
   formatJobDisplayId,
   formatSubmissionDisplayId,
   formatVendorRequirementDisplayId,
@@ -392,7 +393,7 @@ export default async function JobDetailPage({
                     {r.engagement ? BENCH_ENGAGEMENT_LABEL[r.engagement] : "—"}
                   </Td>
                   <Td label="Pay" className="text-right tabular-nums">
-                    {formatRate(r.payRate)}
+                    {formatVprPay(r)}
                   </Td>
                   <Td label="Bill" className="text-right tabular-nums">
                     {formatRate(r.billRate)}

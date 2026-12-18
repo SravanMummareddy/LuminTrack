@@ -3,7 +3,8 @@ import {
   submissionSchema,
   submissionEditSchema,
   statusChangeSchema,
-  engagementFromRequirement,
+  termsFromRequirement,
+  payRateForEngagement,
 } from "@/lib/validation/submission";
 
 // Every commercial term is now required-or-N/A on create; a minimal valid
@@ -130,10 +131,23 @@ describe("submissionSchema — commercial terms are required-or-N/A", () => {
     ).toBe(false);
   });
 
-  it("prefill from a requirement: Both → blank but not N/A (PF-3)", () => {
-    expect(engagementFromRequirement("BOTH")).toEqual({ engagement: "", engagementNa: false });
-    expect(engagementFromRequirement("W2")).toEqual({ engagement: "W2", engagementNa: false });
-    expect(engagementFromRequirement("")).toEqual({ engagement: "", engagementNa: true });
+  it("prefill from a requirement picks the matching pay rate (PF-3/PF-4)", () => {
+    const vpr = { payRate: "50", payRateC2c: "60" };
+    expect(termsFromRequirement({ ...vpr, engagement: "BOTH" })).toEqual({
+      engagement: "", engagementNa: false, payRate: "", payRateNa: false,
+    });
+    expect(termsFromRequirement({ ...vpr, engagement: "W2" })).toEqual({
+      engagement: "W2", engagementNa: false, payRate: "50", payRateNa: false,
+    });
+    expect(termsFromRequirement({ ...vpr, engagement: "C2C" })).toEqual({
+      engagement: "C2C", engagementNa: false, payRate: "60", payRateNa: false,
+    });
+    // A pending (blank) VPR pay rate carries over as N/A.
+    expect(termsFromRequirement({ engagement: "C2C", payRate: "", payRateC2c: "" })).toEqual({
+      engagement: "C2C", engagementNa: false, payRate: "", payRateNa: true,
+    });
+    expect(payRateForEngagement("C2C", vpr)).toBe("60");
+    expect(payRateForEngagement("W2", vpr)).toBe("50");
   });
 
   it("rejects negative pay/bill rates and coerces numeric strings", () => {

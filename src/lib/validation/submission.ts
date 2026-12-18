@@ -12,15 +12,35 @@ import { STATUS_CHANGE_REASONS } from "@/lib/labels";
  *  while the value stays blank (stored null). Mirrors validation/requirement.ts. */
 const naFlag = z.preprocess((v) => v === "1", z.boolean().default(false));
 
-/** Submission engagement prefilled from a requirement. A blank one means the
- *  requirement marked it N/A. A "Both" requirement (PF-3) accepts either, so the
- *  field starts empty but NOT N/A — the recruiter must pick the candidate's real one. */
-export function engagementFromRequirement(e: string): {
+/** The VPR pay rate that applies to a chosen engagement (PF-4): W2 → the W2
+ *  pay, C2C → the C2C pay; anything else → whichever is set. */
+export function payRateForEngagement(
+  e: string,
+  vpr: { payRate: string; payRateC2c: string },
+): string {
+  if (e === "W2") return vpr.payRate;
+  if (e === "C2C") return vpr.payRateC2c;
+  return vpr.payRate || vpr.payRateC2c;
+}
+
+/** Submission engagement + pay rate prefilled from a requirement. A blank value
+ *  means the requirement marked it N/A. A "Both" requirement (PF-3) accepts
+ *  either, so engagement and pay start empty but NOT N/A — the recruiter picks
+ *  the candidate's real engagement and the matching pay rate fills in. */
+export function termsFromRequirement(vpr: {
   engagement: string;
-  engagementNa: boolean;
-} {
-  if (e === "BOTH") return { engagement: "", engagementNa: false };
-  return { engagement: e, engagementNa: e === "" };
+  payRate: string;
+  payRateC2c: string;
+}): { engagement: string; engagementNa: boolean; payRate: string; payRateNa: boolean } {
+  if (vpr.engagement === "BOTH")
+    return { engagement: "", engagementNa: false, payRate: "", payRateNa: false };
+  const payRate = payRateForEngagement(vpr.engagement, vpr);
+  return {
+    engagement: vpr.engagement,
+    engagementNa: vpr.engagement === "",
+    payRate,
+    payRateNa: payRate === "",
+  };
 }
 
 export const SUBMISSION_STATUS_VALUES = [

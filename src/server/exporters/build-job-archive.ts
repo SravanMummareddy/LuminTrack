@@ -29,7 +29,7 @@ export async function buildJobArchive(
         },
       },
       vendorRequirements: {
-        select: { seq: true, status: true, payRate: true, billRate: true },
+        select: { seq: true, status: true, payRate: true, payRateC2c: true, billRate: true },
       },
       // Note.jobId and Activity.jobId both cascade-delete on job erase, so for an
       // empty job (deleted outright, not anonymized) these vanish — capture them
@@ -95,6 +95,7 @@ export async function buildJobArchive(
         id: `VPR-${v.seq}`,
         status: v.status,
         payRate: v.payRate != null ? Number(v.payRate) : null,
+        payRateC2c: v.payRateC2c != null ? Number(v.payRateC2c) : null,
         billRate: v.billRate != null ? Number(v.billRate) : null,
       })),
       null,

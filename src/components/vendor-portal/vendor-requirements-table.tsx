@@ -15,6 +15,7 @@ import {
 import {
   formatDate,
   formatRate,
+  formatVprPay,
   formatVendorRequirementDisplayId,
 } from "@/lib/format";
 import { useColumnPrefs, type ColumnPrefs } from "@/lib/use-column-prefs";
@@ -188,7 +189,7 @@ const COLUMNS: Column[] = [
     defaultVisible: true,
     render: (r) => (
       <Td label="Pay" className="text-right tabular-nums">
-        {formatRate(r.payRate)}
+        {formatVprPay(r)}
       </Td>
     ),
   },

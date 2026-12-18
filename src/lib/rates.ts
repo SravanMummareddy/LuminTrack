@@ -19,6 +19,8 @@ export type RateChainInput = {
   payRate?: string | number | null;
   billRate?: string | number | null;
   clientRate?: string | number | null;
+  /** How to name the pay rate in messages (PF-4: "Pay rate (W2)" / "(C2C)"). */
+  payLabel?: string;
 };
 
 /** Parse a form value to a positive number, or null when absent/blank/invalid. */
@@ -37,11 +39,12 @@ export function rateChainWarnings(input: RateChainInput): string[] {
   const bill = toPositive(input.billRate);
   const client = toPositive(input.clientRate);
   const warnings: string[] = [];
+  const payName = input.payLabel ?? "Pay rate";
 
   // We receive the bill rate and pay out the pay rate — pay above bill is a loss.
   if (pay !== null && bill !== null && pay > bill)
     warnings.push(
-      `Pay rate (${money(pay)}) is above the Bill rate (${money(bill)}) — the margin would be negative.`,
+      `${payName} (${money(pay)}) is above the Bill rate (${money(bill)}) — the margin would be negative.`,
     );
 
   // The vendor takes a cut, so the bill rate can't exceed what the client releases.
@@ -53,7 +56,7 @@ export function rateChainWarnings(input: RateChainInput): string[] {
   // No bill rung entered, but pay already exceeds the client rate.
   if (pay !== null && bill === null && client !== null && pay > client)
     warnings.push(
-      `Pay rate (${money(pay)}) is above the Client rate (${money(client)}).`,
+      `${payName} (${money(pay)}) is above the Client rate (${money(client)}).`,
     );
 
   return warnings;

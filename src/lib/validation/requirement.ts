@@ -31,19 +31,29 @@ const requirementBase = {
   recruiterId: z.preprocess(emptyToUndefined, z.string().optional()),
   recruiterIdNa: naFlag,
   location: z.string().trim().min(1, "Enter a location (or Remote)."),
-  // All three rates — a value, or an explicit N/A ("Not disclosed" / "pending").
+  // PF-4: Bill rate + the pay rate(s) the engagement needs — each a value or an
+  // explicit "pending". payRate = W2 pay, payRateC2c = C2C pay. Client rate is no
+  // longer asked on the VPR (the column stays for existing rows).
   payRate: optionalNonNegativeNumber,
   payRateNa: naFlag,
+  payRateC2c: optionalNonNegativeNumber,
+  payRateC2cNa: naFlag,
   billRate: optionalNonNegativeNumber,
   billRateNa: naFlag,
-  clientRate: optionalNonNegativeNumber,
-  clientRateNa: naFlag,
   engagement: enumRequired(["C2C", "W2", "BOTH"] as const, "Select C2C, W2, or Both."),
   vendorRecruiterName: z.string().trim().min(1, "Select who recruited this vendor."),
   jobDuties: optionalText,
   teamLead: z.string().trim().min(1, "Select a team lead."),
   submissionNotes: optionalText,
 };
+
+/** Which VPR pay rates an engagement uses (PF-4). Unset → both, so nothing hides. */
+export function payRatesFor(engagement: string | null | undefined): {
+  needsW2: boolean;
+  needsC2c: boolean;
+} {
+  return { needsW2: engagement !== "C2C", needsC2c: engagement !== "W2" };
+}
 
 /** Each required-or-N/A field is satisfied by a value OR its explicit N/A flag. */
 function refineRequired(
@@ -52,21 +62,23 @@ function refineRequired(
     recruiterIdNa: boolean;
     payRate?: number;
     payRateNa: boolean;
+    payRateC2c?: number;
+    payRateC2cNa: boolean;
     billRate?: number;
     billRateNa: boolean;
-    clientRate?: number;
-    clientRateNa: boolean;
+    engagement?: "C2C" | "W2" | "BOTH";
   },
   ctx: RefinementCtx,
 ) {
   if (!val.recruiterId && !val.recruiterIdNa)
     ctx.addIssue({ code: "custom", path: ["recruiterId"], message: "Pick a recruiter, or mark unassigned." });
-  if (val.clientRate == null && !val.clientRateNa)
-    ctx.addIssue({ code: "custom", path: ["clientRate"], message: "Enter a rate, or mark not disclosed." });
   if (val.billRate == null && !val.billRateNa)
     ctx.addIssue({ code: "custom", path: ["billRate"], message: "Enter a rate, or mark pending." });
-  if (val.payRate == null && !val.payRateNa)
+  const { needsW2, needsC2c } = payRatesFor(val.engagement);
+  if (needsW2 && val.payRate == null && !val.payRateNa)
     ctx.addIssue({ code: "custom", path: ["payRate"], message: "Enter a rate, or mark pending." });
+  if (needsC2c && val.payRateC2c == null && !val.payRateC2cNa)
+    ctx.addIssue({ code: "custom", path: ["payRateC2c"], message: "Enter a rate, or mark pending." });
 }
 
 /** A new requirement — the job is required and fixed once chosen. */

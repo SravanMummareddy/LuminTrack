@@ -96,11 +96,14 @@ export default async function ConvertRequirementPage({
             engagement: requirement.engagement ?? "",
             vendorRecruiterName: requirement.vendorRecruiterName ?? "",
             jobDuties: requirement.jobDuties ?? "",
-            payRate: rateStr(requirement.payRate),
             billRate: rateStr(requirement.billRate),
             clientRate: rateStr(requirement.clientRate),
             teamLead: requirement.teamLead ?? "",
             submissionNotes: requirement.submissionNotes ?? "",
+          }}
+          vprPayRates={{
+            payRate: rateStr(requirement.payRate),
+            payRateC2c: rateStr(requirement.payRateC2c),
           }}
           cancelHref={`/vendor-portal/${id}`}
         />
