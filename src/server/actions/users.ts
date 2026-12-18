@@ -11,6 +11,7 @@ import {
   canGrantManagerRole,
 } from "@/lib/permissions";
 import { logActivity } from "@/server/activity";
+import { rememberTeamMemberAsSource } from "@/server/lookups";
 import {
   userCreateSchema,
   userUpdateSchema,
@@ -152,6 +153,7 @@ export async function saveUser(
         await tx.user.create({
           data: { ...fields, passwordHash: newHash as string },
         });
+        await rememberTeamMemberAsSource(tx, actor.organizationId, fields, actor.id);
         await logActivity(tx, {
           entityType: "USER",
           action: "USER_CREATED",
@@ -223,6 +225,7 @@ export async function quickAddUser(fd: FormData): Promise<QuickAddUserResult> {
         },
         select: { id: true, fullName: true },
       });
+      await rememberTeamMemberAsSource(tx, actor.organizationId, { fullName, email }, actor.id);
       await logActivity(tx, {
         entityType: "USER",
         action: "USER_CREATED",

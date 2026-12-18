@@ -24,13 +24,18 @@ async function main() {
 
   const users = await prisma.user.findMany({
     where: { isActive: true },
-    select: { id: true, fullName: true, email: true },
+    select: { id: true, fullName: true, email: true, organizationId: true },
     orderBy: { fullName: "asc" },
   });
-  const existing = await prisma.referrer.findMany({ select: { name: true } });
-  const existingNames = new Set(existing.map((r) => r.name.trim().toLowerCase()));
+  // Keyed per org: this is an unscoped client, so the org must be explicit —
+  // without it a row lands in organizationId '' and the picker never shows it.
+  const key = (orgId: string, name: string) => `${orgId}|${name.trim().toLowerCase()}`;
+  const existing = await prisma.referrer.findMany({
+    select: { name: true, organizationId: true },
+  });
+  const existingNames = new Set(existing.map((r) => key(r.organizationId, r.name)));
 
-  const missing = users.filter((u) => !existingNames.has(u.fullName.trim().toLowerCase()));
+  const missing = users.filter((u) => !existingNames.has(key(u.organizationId, u.fullName)));
 
   console.log(
     `${missing.length} of ${users.length} active user(s) missing from the Referrer directory.` +
@@ -42,7 +47,13 @@ async function main() {
     console.log(`  • ${u.fullName}${confirm ? "" : " → would add as a source"}`);
     if (!confirm) continue;
     await prisma.referrer.create({
-      data: { name: u.fullName, email: u.email, createdById: u.id, isActive: true },
+      data: {
+        organizationId: u.organizationId,
+        name: u.fullName.trim(),
+        email: u.email,
+        createdById: u.id,
+        isActive: true,
+      },
     });
   }
 
