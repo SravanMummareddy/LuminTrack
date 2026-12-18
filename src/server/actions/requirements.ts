@@ -393,10 +393,24 @@ export async function deleteVendorRequirement(
     // Delete first — this cascades the VPR's own Activity rows. Then log on the
     // job so the audit entry isn't swept away with them.
     await tx.vendorRequirement.delete({ where: { id } });
+    // Phase 3: requirement and job are one record — a job left with no
+    // requirement and no submissions goes to trash with it (managers can restore).
+    const [otherReqs, subs] = await Promise.all([
+      tx.vendorRequirement.count({ where: { jobId: existing.jobId } }),
+      tx.submission.count({ where: { jobId: existing.jobId } }),
+    ]);
+    const trashJob = otherReqs === 0 && subs === 0;
+    if (trashJob)
+      await tx.job.update({
+        where: { id: existing.jobId },
+        data: { deletedAt: new Date(), status: "CLOSED" },
+      });
     await logActivity(tx, {
       entityType: "JOB",
       action: "REQUIREMENT_DELETED",
-      description: `Deleted empty requirement VPR-${String(existing.seq).padStart(3, "0")} (0 submissions)`,
+      description:
+        `Deleted empty requirement VPR-${String(existing.seq).padStart(3, "0")} (0 submissions)` +
+        (trashJob ? " — job moved to trash" : ""),
       performedById: user.id,
       jobId: existing.jobId,
     });

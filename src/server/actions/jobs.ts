@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { del } from "@vercel/blob";
 import { getScopedPrisma, requireUser } from "@/lib/session";
-import { hasFullAccess } from "@/lib/permissions";
+import { hasFullAccess, canManageRequirements } from "@/lib/permissions";
 import { logActivity } from "@/server/activity";
 import { isTerminalJobStatus } from "@/lib/job-flow";
 import {
@@ -19,6 +19,7 @@ import {
   startGate,
   createJobTx,
   updateJobTx,
+  syncRequirementsTx,
 } from "@/server/job-write";
 import { JOB_STATUS_LABEL } from "@/lib/labels";
 import type { FormState } from "@/lib/form-state";
@@ -84,6 +85,10 @@ export async function changeJobStatus(
 ): Promise<FormState> {
   const db = await getScopedPrisma();
   const user = await requireUser();
+  if (!canManageRequirements(user))
+    return {
+      error: "You don't have permission to change a requirement's status.",
+    };
   const jobId = String(formData.get("id") ?? "").trim();
   const status = String(formData.get("status") ?? "");
   if (!jobId) return { error: "Missing job reference." };
@@ -103,20 +108,18 @@ export async function changeJobStatus(
   // can't be worked once the job is done (same cascade as trashing a job). A
   // job that FILLED succeeded, so its reqs read "fulfilled" (CONVERTED); a job
   // that closed/cancelled was abandoned, so they read "cancelled".
-  const closing = isTerminalJobStatus(next);
   const fulfilled = next === "FILLED";
   const vprVerb = fulfilled ? "fulfilled" : "cancelled";
 
   let closedVprs = 0;
+  let reopened = 0;
   await db.$transaction(async (tx) => {
     await tx.job.update({ where: { id: jobId }, data: { status: next } });
-    if (closing) {
-      const res = await tx.vendorRequirement.updateMany({
-        where: { jobId, status: "OPEN" },
-        data: { status: fulfilled ? "CONVERTED" : "CANCELLED" },
-      });
-      closedVprs = res.count;
-    }
+    ({ closed: closedVprs, reopened } = await syncRequirementsTx(
+      tx,
+      jobId,
+      next,
+    ));
     await logActivity(tx, {
       entityType: "JOB",
       action: "JOB_UPDATED",
@@ -124,6 +127,9 @@ export async function changeJobStatus(
         `Status changed from ${JOB_STATUS_LABEL[job.status]} to ${JOB_STATUS_LABEL[next]}` +
         (closedVprs > 0
           ? ` — ${vprVerb} ${closedVprs} open requirement${closedVprs === 1 ? "" : "s"}`
+          : "") +
+        (reopened > 0
+          ? ` — reopened ${reopened} requirement${reopened === 1 ? "" : "s"}`
           : ""),
       oldValue: JOB_STATUS_LABEL[job.status],
       newValue: JOB_STATUS_LABEL[next],
@@ -134,7 +140,7 @@ export async function changeJobStatus(
 
   revalidatePath("/jobs");
   revalidatePath(`/jobs/${jobId}`);
-  revalidatePath("/vendor-portal");
+  revalidatePath("/vendor-portal", "layout");
   return {
     ok: true,
     toast: {
@@ -166,7 +172,6 @@ export async function bulkChangeJobStatus(
   if (!(JOB_STATUS_VALUES as readonly string[]).includes(status))
     return { changed: 0, skipped: 0 };
   const next = status as (typeof JOB_STATUS_VALUES)[number];
-  const closing = isTerminalJobStatus(next);
   const fulfilled = next === "FILLED";
   const vprVerb = fulfilled ? "fulfilled" : "cancelled";
 
@@ -192,15 +197,12 @@ export async function bulkChangeJobStatus(
       // reported as skipped.
       if (startGate(next, j.startDate, j.startDateEstimated)) continue;
       await tx.job.update({ where: { id: j.id }, data: { status: next } });
-      // Same cascade as the single close/trash: retire the job's open reqs.
-      let closedVprs = 0;
-      if (closing) {
-        const res = await tx.vendorRequirement.updateMany({
-          where: { jobId: j.id, status: "OPEN" },
-          data: { status: fulfilled ? "CONVERTED" : "CANCELLED" },
-        });
-        closedVprs = res.count;
-      }
+      // Same two-way cascade as the single status change.
+      const { closed: closedVprs, reopened } = await syncRequirementsTx(
+        tx,
+        j.id,
+        next,
+      );
       await logActivity(tx, {
         entityType: "JOB",
         action: "JOB_UPDATED",
@@ -208,6 +210,9 @@ export async function bulkChangeJobStatus(
           `Status changed from ${JOB_STATUS_LABEL[j.status]} to ${JOB_STATUS_LABEL[next]} (bulk)` +
           (closedVprs > 0
             ? ` — ${vprVerb} ${closedVprs} open requirement${closedVprs === 1 ? "" : "s"}`
+            : "") +
+          (reopened > 0
+            ? ` — reopened ${reopened} requirement${reopened === 1 ? "" : "s"}`
             : ""),
         oldValue: JOB_STATUS_LABEL[j.status],
         newValue: JOB_STATUS_LABEL[next],
@@ -218,7 +223,7 @@ export async function bulkChangeJobStatus(
     }
   });
   revalidatePath("/jobs");
-  if (closing) revalidatePath("/vendor-portal");
+  revalidatePath("/vendor-portal", "layout");
   return { changed, skipped: ids.length - changed };
 }
 
@@ -295,10 +300,14 @@ export async function restoreJobFromTrash(formData: FormData): Promise<void> {
   const jobId = String(formData.get("id") ?? "").trim();
   if (!jobId) return;
   await db.$transaction(async (tx) => {
-    await tx.job.update({
+    const restored = await tx.job.update({
       where: { id: jobId },
       data: { deletedAt: null },
+      select: { status: true },
     });
+    // Trash closes the job; if it's live again its requirements reopen too.
+    if (!isTerminalJobStatus(restored.status))
+      await syncRequirementsTx(tx, jobId, restored.status);
     await logActivity(tx, {
       entityType: "JOB",
       action: "JOB_UPDATED",

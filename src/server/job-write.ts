@@ -3,6 +3,8 @@ import { canEditJobRatesAndAssignment } from "@/lib/permissions";
 import { logActivity } from "@/server/activity";
 import { rememberLookup } from "@/server/lookups";
 import { jobSchema, type JobInput } from "@/lib/validation/job";
+import { isTerminalJobStatus } from "@/lib/job-flow";
+import type { JobStatus } from "@/generated/prisma/enums";
 
 type Actor = Parameters<typeof canEditJobRatesAndAssignment>[0] & {
   id: string;
@@ -269,4 +271,29 @@ export async function updateJobTx(
   // Learn a newly-typed job board (no-op for blank / default / non-JOB_BOARD).
   await rememberLookup(tx, user.organizationId, "JOB_BOARD", src.jobBoard);
   return null;
+}
+
+/**
+ * Keep a job's requirements in step with the job status (phase 3 — the status
+ * is set on the job only). Closing / filling / cancelling retires OPEN
+ * requirements; moving back to Open / On hold reopens closed ones, so a
+ * reopened requirement can take submissions again.
+ */
+export async function syncRequirementsTx(
+  tx: Tx,
+  jobId: string,
+  next: JobStatus,
+): Promise<{ closed: number; reopened: number }> {
+  if (isTerminalJobStatus(next)) {
+    const res = await tx.vendorRequirement.updateMany({
+      where: { jobId, status: "OPEN" },
+      data: { status: next === "FILLED" ? "CONVERTED" : "CANCELLED" },
+    });
+    return { closed: res.count, reopened: 0 };
+  }
+  const res = await tx.vendorRequirement.updateMany({
+    where: { jobId, status: { not: "OPEN" } },
+    data: { status: "OPEN" },
+  });
+  return { closed: 0, reopened: res.count };
 }
