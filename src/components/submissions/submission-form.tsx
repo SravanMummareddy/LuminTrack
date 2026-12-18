@@ -5,7 +5,6 @@ import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { Field, Input, Textarea, Select } from "@/components/ui/field";
 import { FormSection } from "@/components/ui/form-section";
-import { NullableField } from "@/components/ui/nullable-field";
 import { SearchSelect } from "@/components/ui/search-select";
 import { Button } from "@/components/ui/button";
 import { RateChainWarning } from "@/components/ui/rate-chain-warning";
@@ -253,10 +252,8 @@ export function SubmissionForm({
 
   // Toggling N/A on clears the paired value (so it stores null); toggling off
   // leaves it for re-entry. The NullableField renders the hidden `{name}__na`.
-  const naToggle =
-    (field: keyof Fields, naField: keyof Fields) => (v: boolean) =>
-      setFields((f) => ({ ...f, [naField]: v, ...(v ? { [field]: "" } : {}) }));
-
+  // ponytail: *Na flags in Fields are now unused by the UI (terms optional, phase 1);
+  // drop them with termsFromRequirement when phase 2 reworks this form.
   // Inline "upload a new résumé" — uploads eagerly to private Blob (a separate
   // action call), then adds the created résumé to the picker and selects it, so
   // the submission itself just references an existing candidateResumeId. The
@@ -473,17 +470,14 @@ export function SubmissionForm({
     fields.teamLead && !teamLeadNames.includes(fields.teamLead)
       ? [fields.teamLead, ...teamLeadNames]
       : teamLeadNames;
-  // Card 3 — engagement, vendor recruiter, the three rates (each required-or-N/A)
+  // Card 3 — engagement, vendor recruiter, the three rates (all optional, phase 1)
   // + the live rate-chain warning.
   const rateFields = (
     <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <NullableField
+        <Field
           label="Engagement"
           htmlFor="engagement"
-          name="engagement"
-          na={fields.engagementNa}
-          onToggleNa={naToggle("engagement", "engagementNa")}
           error={errors.engagement}
           hint="Bench/W2 — for bench-sales submissions."
         >
@@ -493,20 +487,16 @@ export function SubmissionForm({
             name="engagement"
             value={fields.engagement}
             onChange={onEngagementChange}
-            disabled={fields.engagementNa}
           >
             <option value="">—</option>
             {BENCH_ENGAGEMENTS.map((e) => (
               <option key={e} value={e}>{BENCH_ENGAGEMENT_LABEL[e]}</option>
             ))}
           </Select>
-        </NullableField>
-        <NullableField
+        </Field>
+        <Field
           label="Vendor recruiter name"
           htmlFor="vendorRecruiterName"
-          name="vendorRecruiterName"
-          na={fields.vendorRecruiterNameNa}
-          onToggleNa={naToggle("vendorRecruiterName", "vendorRecruiterNameNa")}
           error={errors.vendorRecruiterName}
         >
           <Input
@@ -514,45 +504,41 @@ export function SubmissionForm({
             name="vendorRecruiterName"
             value={fields.vendorRecruiterName}
             onChange={set("vendorRecruiterName")}
-            disabled={fields.vendorRecruiterNameNa}
           />
-        </NullableField>
+        </Field>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <NullableField label="Pay rate" htmlFor="payRate" name="payRate" na={fields.payRateNa} onToggleNa={naToggle("payRate", "payRateNa")} error={errors.payRate} hint="$/hr we pay the consultant.">
-          <Input id="payRate" name="payRate" type="number" min="0" step="0.01" inputMode="decimal" value={fields.payRate} onChange={set("payRate")} disabled={fields.payRateNa} />
-        </NullableField>
-        <NullableField label="Bill rate" htmlFor="billRate" name="billRate" na={fields.billRateNa} onToggleNa={naToggle("billRate", "billRateNa")} error={errors.billRate} hint="$/hr the vendor releases to us.">
-          <Input id="billRate" name="billRate" type="number" min="0" step="0.01" inputMode="decimal" value={fields.billRate} onChange={set("billRate")} disabled={fields.billRateNa} />
-        </NullableField>
-        <NullableField label="Client rate" naLabel="Not disclosed" htmlFor="clientRate" name="clientRate" na={fields.clientRateNa} onToggleNa={naToggle("clientRate", "clientRateNa")} error={errors.clientRate} hint="$/hr the end client releases.">
-          <Input id="clientRate" name="clientRate" type="number" min="0" step="0.01" inputMode="decimal" value={fields.clientRate} onChange={set("clientRate")} disabled={fields.clientRateNa} />
-        </NullableField>
+        <Field label="Pay rate" htmlFor="payRate" error={errors.payRate} hint="$/hr we pay the consultant.">
+          <Input id="payRate" name="payRate" type="number" min="0" step="0.01" inputMode="decimal" value={fields.payRate} onChange={set("payRate")} />
+        </Field>
+        <Field label="Bill rate" htmlFor="billRate" error={errors.billRate} hint="$/hr the vendor releases to us.">
+          <Input id="billRate" name="billRate" type="number" min="0" step="0.01" inputMode="decimal" value={fields.billRate} onChange={set("billRate")} />
+        </Field>
+        <Field label="Client rate" htmlFor="clientRate" error={errors.clientRate} hint="$/hr the end client releases.">
+          <Input id="clientRate" name="clientRate" type="number" min="0" step="0.01" inputMode="decimal" value={fields.clientRate} onChange={set("clientRate")} />
+        </Field>
       </div>
 
       <RateChainWarning rates={fields} />
     </>
   );
 
-  // Card 4 — team lead (required-or-N/A) + job duties (optional, from job).
+  // Card 4 — team lead (optional) + job duties (optional, from job).
   const teamDutyFields = (
     <>
-      <NullableField
+      <Field
         label="Team lead"
         htmlFor="teamLead"
-        name="teamLead"
-        na={fields.teamLeadNa}
-        onToggleNa={naToggle("teamLead", "teamLeadNa")}
         error={errors.teamLead}
       >
-        <Select key={`teamLead-${selectSyncKey}`} id="teamLead" name="teamLead" value={fields.teamLead} onChange={set("teamLead")} disabled={fields.teamLeadNa}>
+        <Select key={`teamLead-${selectSyncKey}`} id="teamLead" name="teamLead" value={fields.teamLead} onChange={set("teamLead")}>
           <option value="">—</option>
           {teamLeadChoices.map((name) => (
             <option key={name} value={name}>{name}</option>
           ))}
         </Select>
-      </NullableField>
+      </Field>
 
       <Field label="Job duties" htmlFor="jobDuties" error={errors.jobDuties} hint="Optional — carried from the job.">
         <Textarea

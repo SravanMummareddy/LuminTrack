@@ -527,10 +527,9 @@ export async function convertRequirementToSubmission(
     candidate.status === "NOT_INTERESTED" ||
     candidate.status === "DO_NOT_CONTACT";
   const workAuthExpiry = workAuthExpiredOn(candidate.documents, new Date());
-  const missingOriginalResume = candidate.resumes.length === 0;
   const bench = candidate.benchConsultant;
   const notMarketed = !bench || bench.marketingStatus === "INACTIVE";
-  // Résumé is already gated (no_original_resume); nag only the other four.
+  // No résumé prompt at submit (phase 1); this gate nags the other four details.
   const incompleteFields = missingCandidateDetails({
     hasResume: true,
     totalExperienceYears: candidate.totalExperienceYears,
@@ -540,15 +539,11 @@ export async function convertRequirementToSubmission(
   });
 
   // Convert-only warnings share a single `convertOverrideReason`.
-  const pay = d.payRate ?? 0;
-  const bill = d.billRate ?? 0;
   const convertWarnings: string[] = [];
   if (candidate.status === "PLACED" && candidate.placements.length > 0)
     convertWarnings.push(`${candidate.fullName} is on an active placement.`);
   if (pickedResumeArchived)
     convertWarnings.push("The selected résumé has been archived.");
-  if (pay === 0 && bill === 0)
-    convertWarnings.push("Pay and bill rates are both blank/0 (rates pending).");
   if (d.payRate != null && d.billRate != null && d.billRate < d.payRate)
     convertWarnings.push("Bill rate is below pay rate (negative margin).");
 
@@ -567,7 +562,6 @@ export async function convertRequirementToSubmission(
       ? CANDIDATE_STATUS_LABEL[candidate.status]
       : null,
     workAuthExpiredOn: workAuthExpiry ? formatDate(workAuthExpiry) : null,
-    missingOriginalResume,
     notMarketed,
     convertWarnings,
     duplicateExistingId: existingDup?.id ?? null,

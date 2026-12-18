@@ -22,7 +22,6 @@ const clean = {
   rateWarnings: [] as string[],
   candidateStatusLabel: null as string | null,
   workAuthExpiredOn: null as string | null,
-  missingOriginalResume: false,
   notMarketed: false,
   convertWarnings: [] as string[],
   duplicateExistingId: null as string | null,
@@ -54,7 +53,6 @@ describe("collectSubmissionGates", () => {
       rateWarnings: ["pay > bill"],
       candidateStatusLabel: "Do not contact",
       workAuthExpiredOn: "Jan 1, 2026",
-      missingOriginalResume: true,
       notMarketed: true,
       duplicateExistingId: "sub_1",
     });
@@ -63,24 +61,15 @@ describe("collectSubmissionGates", () => {
       "rate_chain",
       "candidate_status",
       "work_auth",
-      "no_original_resume",
       "not_marketing",
       "duplicate",
     ]);
   });
 
-  it("fires the no_original_resume gate, cleared by a reason", () => {
-    const base = { ...clean, missingOriginalResume: true };
-    expect(collectSubmissionGates(base).map((g) => g.kind)).toEqual([
-      "no_original_resume",
-    ]);
-    expect(
-      collectSubmissionGates({
-        ...base,
-        reasons: { ...NO_REASONS, originalResume: "client waived it" },
-      }),
-    ).toEqual([]);
+  it("no longer asks for a reason when the candidate has no résumé", () => {
+    expect(collectSubmissionGates(clean).map((g) => g.kind)).toEqual([]);
   });
+
 
   it("fires the work_auth gate with a dated message, cleared by a reason", () => {
     const base = { ...clean, workAuthExpiredOn: "Jan 1, 2026" };

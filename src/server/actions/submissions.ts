@@ -197,10 +197,9 @@ export async function createSubmission(
     candidate.status === "NOT_INTERESTED" ||
     candidate.status === "DO_NOT_CONTACT";
   const workAuthExpiry = workAuthExpiredOn(candidate.documents, new Date());
-  const missingOriginalResume = candidate.resumes.length === 0;
   const bench = candidate.benchConsultant;
   const notMarketed = !bench || bench.marketingStatus === "INACTIVE";
-  // Résumé is already gated (no_original_resume), so pass hasResume:true — this
+  // No résumé prompt at submit (phase 1), so pass hasResume:true — this
   // gate only nags the other four profile details.
   const incompleteFields = missingCandidateDetails({
     hasResume: true,
@@ -243,7 +242,6 @@ export async function createSubmission(
       ? CANDIDATE_STATUS_LABEL[candidate.status]
       : null,
     workAuthExpiredOn: workAuthExpiry ? formatDate(workAuthExpiry) : null,
-    missingOriginalResume,
     notMarketed,
     convertWarnings: [],
     duplicateExistingId: existingDup?.id ?? null,
