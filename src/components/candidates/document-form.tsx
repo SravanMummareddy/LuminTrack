@@ -9,7 +9,11 @@ import {
   updateCandidateDocument,
 } from "@/server/actions/candidate-documents";
 import { EMPTY_FORM_STATE } from "@/lib/form-state";
-import { UPLOAD_ACCEPT, UPLOAD_MAX_BYTES } from "@/lib/validation/upload-file";
+import {
+  UPLOAD_ACCEPT,
+  UPLOAD_MAX_BYTES,
+  checkUploadInput,
+} from "@/lib/validation/upload-file";
 import type { DocumentCategory } from "@/generated/prisma/enums";
 
 export type DocumentData = {
@@ -112,6 +116,7 @@ export function DocumentForm({
             name="file"
             type="file"
             accept={UPLOAD_ACCEPT}
+            onChange={checkUploadInput}
             required
             className="block w-full rounded-md border border-slate-300 text-sm text-slate-700 file:mr-3 file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
           />
