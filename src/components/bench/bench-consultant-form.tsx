@@ -284,10 +284,10 @@ export function BenchConsultantForm({
         ) : (
           <>
             <Field
-              label="Candidate"
+              label="Person"
               htmlFor="candidateId"
               required
-              hint="Pick an existing candidate (their details prefill below) or create a new one."
+              hint="Pick someone already in LuminTrack (their details prefill below), or add a new person."
               error={errors.candidateId}
             >
               <SearchSelect
@@ -295,7 +295,7 @@ export function BenchConsultantForm({
                 name="candidateId"
                 value={fields.candidateId}
                 onChange={onCandidatePick}
-                placeholder="Search candidates…"
+                placeholder="Search people…"
                 options={candidates.map((c) => ({
                   value: c.id,
                   label: c.fullName,
@@ -304,12 +304,12 @@ export function BenchConsultantForm({
                   disabled: c.onBench,
                   hint: c.onBench ? "already on the bench" : undefined,
                 }))}
-                actionOption={{ value: NEW_CAND, label: "➕ Create new candidate" }}
+                actionOption={{ value: NEW_CAND, label: "➕ New person" }}
               />
             </Field>
             {creatingNew ? (
               <Field
-                label="New candidate name"
+                label="Full name"
                 htmlFor="fullName"
                 required
                 hint="Also add an email + phone below — a new candidate needs a contact."

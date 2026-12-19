@@ -238,6 +238,8 @@ describe.skipIf(!dbReachable)("vendor requirement actions", () => {
       where: { action: "REQUIREMENT_CONVERTED", requirementId: req.id },
     });
     expect(logged).not.toBeNull();
+    // PF-6: submitting someone never puts them on the bench.
+    expect(await testPrisma.benchConsultant.count()).toBe(0);
   });
 
   it("persists the convert-override reason in the submission audit note", async () => {

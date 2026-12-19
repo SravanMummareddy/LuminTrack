@@ -1,7 +1,6 @@
 import type { BenchEngagement } from "@/generated/prisma/enums";
 import type { Tx } from "@/server/db";
 import { logActivity } from "@/server/activity";
-import { activateBenchOnSubmission } from "@/server/bench-lifecycle";
 
 /**
  * Maps a `(candidateId, jobId)` pair to two signed 32-bit integers, suitable
@@ -199,12 +198,6 @@ export async function createSubmissionRecord(
     performedById: input.actor.id,
     submissionId: created.id,
   });
-  // A submission is an act of marketing — keep the bench honest: reactivate an
-  // Off-bench row (or create one if missing). Leaves PAUSED/PLACED/ACTIVE alone.
-  await activateBenchOnSubmission(tx, {
-    candidateId: input.candidateId,
-    recruiterId: submittedById,
-    performedById: input.actor.id,
-  });
+  // PF-6: submitting never changes bench membership (the bench is explicit).
   return { kind: "created", submissionId: created.id };
 }

@@ -18,6 +18,15 @@ export type CandidateListFilters = {
   page?: number;
   /** Trash view: show only trashed-but-not-yet-erased candidates. */
   trash?: boolean;
+  /** PF-6: hide people we market on the bench (On bench / Paused / Placed). */
+  hideBench?: boolean;
+};
+
+/** A candidate counts as a bench consultant while their bench row is live. */
+const ON_BENCH: Prisma.CandidateWhereInput = {
+  benchConsultant: {
+    is: { marketingStatus: { in: ["ACTIVE", "PAUSED", "PLACED"] } },
+  },
 };
 
 /** Count of candidates in trash (restorable, not yet erased). */
@@ -87,6 +96,14 @@ export async function listCandidates(filters: CandidateListFilters) {
   if (filters.createdRange?.gte || filters.createdRange?.lte)
     where.createdAt = filters.createdRange;
 
+  // PF-6: count the bench people the default view hides (ignores the in-memory
+  // skill filter — the count is a hint, not a total).
+  let hiddenBench = 0;
+  if (filters.hideBench && !filters.trash) {
+    hiddenBench = await db.candidate.count({ where: { AND: [where, ON_BENCH] } });
+    where.NOT = ON_BENCH;
+  }
+
   const sort = filters.sort ?? CANDIDATE_DEFAULT_SORT;
   const sortFn = CANDIDATE_SORTS[sort.key] ?? CANDIDATE_SORTS.updated;
   const orderBy: Prisma.CandidateOrderByWithRelationInput[] = [
@@ -114,7 +131,7 @@ export async function listCandidates(filters: CandidateListFilters) {
     const rows = filtered
       .slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
       .map(serializeCandidateRow);
-    return { rows, total, page };
+    return { rows, total, page, hiddenBench };
   }
 
   const total = await db.candidate.count({ where });
@@ -130,7 +147,7 @@ export async function listCandidates(filters: CandidateListFilters) {
   });
   const rows = raw.map(serializeCandidateRow);
 
-  return { rows, total, page };
+  return { rows, total, page, hiddenBench };
 }
 
 // Prisma `Decimal` isn't serializable across the RSC → Client boundary.

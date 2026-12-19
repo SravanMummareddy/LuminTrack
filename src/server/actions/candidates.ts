@@ -11,7 +11,6 @@ import {
   CANDIDATE_TRASH_RETENTION_DAYS,
   CANDIDATE_ARCHIVE_PREFIX,
 } from "@/server/candidate-erase";
-import { ensureBenchForCandidate } from "@/server/bench-lifecycle";
 import { rememberLookup } from "@/server/lookups";
 import { candidateSchema, type CandidateInput } from "@/lib/validation/candidate";
 import { toFieldErrors } from "@/lib/validation/common";
@@ -150,21 +149,8 @@ export async function createCandidate(
     });
     // Remember any new free-text work-auth / working-type for future dropdowns.
     await rememberLookup(tx, user.organizationId, "WORKING_TYPE", created.workingType);
-    // Lifecycle bench: every available candidate is on the bench (being
-    // marketed) from creation. Skip retired/non-available ones.
-    if (created.status === "AVAILABLE" && created.isActive) {
-      await ensureBenchForCandidate(tx, {
-        candidateId: created.id,
-        fullName: created.fullName,
-        email: created.email,
-        phone: created.phone,
-        currentLocation: created.currentLocation,
-        workAuthorization: created.workAuthorization,
-        skills: created.skills,
-        recruiterId: user.role === "RECRUITER" ? user.id : null,
-        performedById: user.id,
-      });
-    }
+    // PF-6: creating a candidate does NOT put them on the bench — the bench is
+    // only who we chose to market (Bench → Add, or "Add to bench" on the candidate).
     return created;
   });
 

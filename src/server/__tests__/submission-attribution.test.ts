@@ -78,8 +78,8 @@ describe("createSubmissionRecord attribution guard (CR-01)", () => {
     // The written submission is attributed to the actor, NOT the form value.
     expect(tx.submission.create).toHaveBeenCalledTimes(1);
     expect(tx.submission.create.mock.calls[0][0].data.submittedById).toBe("actor_self");
-    // And the bench-marketing credit follows the same corrected recruiter.
-    expect(tx.benchConsultant.findUnique).toHaveBeenCalled();
+    // PF-6: submitting never touches the bench.
+    expect(tx.benchConsultant.findUnique).not.toHaveBeenCalled();
   });
 
   it("honours the chosen recruiter for a privileged (admin) actor", async () => {
