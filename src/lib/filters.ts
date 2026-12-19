@@ -44,8 +44,11 @@ export function parseDateRange(params: {
       const range: DateRange = {};
       const from = parseDate(params.from);
       const to = parseDate(params.to);
-      if (from) range.gte = startOfDay(from);
-      if (to) range.lte = endOfDay(to);
+      // A reversed range (from after to) is almost always a slip: swap it
+      // rather than silently returning nothing (audit QA-06).
+      const [lo, hi] = from && to && from > to ? [to, from] : [from, to];
+      if (lo) range.gte = startOfDay(lo);
+      if (hi) range.lte = endOfDay(hi);
       return range;
     }
     default:
@@ -55,11 +58,13 @@ export function parseDateRange(params: {
 
 // ─── Pagination & sorting ────────────────────────────────────────────────────
 
-/** Rows per page across the paginated list views. */
-export const PAGE_SIZE = 10;
+/** Rows per page across the paginated list views. 50 (was 10): recruiters scan
+ *  lists all day, and paging every 10 rows was the top density complaint in the
+ *  2026-12 UI audit (LT-13). */
+export const PAGE_SIZE = 50;
 /** Rows per page in sub-tables on detail pages (candidate/job/recruiter).
  *  Smaller than `PAGE_SIZE` so a long list doesn't dominate the page. */
-export const SUB_PAGE_SIZE = 5;
+export const SUB_PAGE_SIZE = 10;
 
 export type SortDir = "asc" | "desc";
 

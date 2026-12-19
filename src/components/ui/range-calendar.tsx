@@ -28,8 +28,13 @@ const MONTHS = Array.from({ length: 12 }, (_, i) =>
 function toKey(d: Date): string {
   return format(d, "yyyy-MM-dd");
 }
+/** Parses a URL/stored ISO date. A malformed value (`from=garbage`,
+ *  `2026-02-31`) yields null instead of an Invalid Date that would make
+ *  `format()` throw and crash the whole list page. */
 function fromIso(s?: string): Date | null {
-  return s ? parseISO(s) : null;
+  if (!s) return null;
+  const d = parseISO(s);
+  return isValid(d) ? d : null;
 }
 /** The value shown in the typed fields. */
 function toInput(d: Date | null): string {
