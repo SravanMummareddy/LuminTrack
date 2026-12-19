@@ -28,6 +28,14 @@ Consult it for *why* a feature was built the way it was; it is NOT auto-loaded.
 
 ## Architecture — three-tier pipeline
 
+> **UI merge shipped 2026-12-18 (#136, #137):** users now see ONE record, a **"Requirement"**
+> (`/vendor-portal`, nav "Requirements"). The DB still has separate `Job` + `VendorRequirement`
+> tables: one form (`job-form.tsx` embedding `RequirementTermsFields`) saves both via
+> `src/server/job-write.ts`, and the requirement page is the job page. All `/jobs/*` routes
+> redirect (307) to the matching requirement (`requirementIdForJob`). Only a legacy job with no
+> requirement still renders `/jobs/[id]`. `formatJobRef()` shows the VPR id when one exists.
+> Plan: `docs/plans/2026-12-17-requirement-merge.md` (D1–D10). The tiers below are still the data model.
+
 **Job → VendorRequirement (VPR, 1:many) → Submission.**
 - **Job** = bare requisition (title/client/vendor/location/status/positions + Client rate only).
 - **VPR** (`/vendor-portal`, "Vendor Portal Requirements") = a team-lead-scoped **planning
@@ -41,7 +49,8 @@ Consult it for *why* a feature was built the way it was; it is NOT auto-loaded.
   (`src/server/submission-create.ts`). Display id `VPR-###`.
 - **Submission** = the tracked record that drives recruiter performance analytics.
 
-Nav: **Jobs · Vendor Portal Requirements · Submissions**. Other display IDs: `JOB-…`,
+Nav: **Requirements · Candidates · Bench · Submissions · Interviews · Placements** (no Jobs item).
+Other display IDs: `JOB-…`,
 `CAND-…`, `SUB-…`, `PLC-…` (placements), `BC-…` (bench), backed by `seq @unique autoincrement`.
 
 Related lifecycles:
@@ -73,8 +82,28 @@ from all code. Do not reintroduce it.
 **Source of truth:** the header comment + `rateChainWarnings()` in `src/lib/rates.ts` (chain
 = Client ≥ Bill ≥ Pay); the live chain warning is `src/components/ui/rate-chain-warning.tsx`.
 
-## Current state (2026-07-13)
+## Current state (2026-12-18)
 
+- **Requirement merge ✅ LIVE** (#136 + leftovers #137; migration `20261217160000_job_source_not_set`
+  on dev+PROD). Owner rules in it:
+  - Only title/client/vendor are required. Missing details show as jump-to chips. Source defaults
+    to `NOT_SET`.
+  - Rich-text job description (TipTap, sanitize-html on render). A soft duplicate warning.
+  - Only **Filled** needs a confirmed start date (`startGate`); Close doesn't.
+  - **Résumé is optional end to end.** The old SB-3 résumé-to-advance gate is REMOVED. A missing
+    résumé is only a to-do flag (+ "not required" waiver).
+  - **On hold still accepts submissions**, with a soft "Take off hold & submit / Submit anyway"
+    prompt (`submit-candidate-button.tsx`).
+  - Recruiters may create, edit, change status and Delete an empty requirement. Trash, Restore,
+    Erase and bulk status are **managers/team leads only** (`hasFullAccess`).
+  - **PF-5** bench quick submit (W2 / C2C / both).
+  - Earlier pilot-feedback PRs: #133 Source by + JPG/PNG uploads · #134 "Both (W2 + C2C)"
+    engagement · #135 Bill + Pay (W2) / Pay (C2C) rates.
+- **Parked (pilot feedback):** PF-6, PF-7 (placement before start date), the prod "Source by" backfill.
+- **E2E:** 52/52 green. `E2E_RECRUITER_EMAIL` overrides the seeded recruiter. Dev has a dev-only
+  `qa-recruiter@lumintrack.test` (seed password), because pilot passwords differ from the seed.
+
+**Earlier (2026-07-13 snapshot):**
 - **`main` is live on prod** (`lumin-track.vercel.app`). Foundation (org/roles/tenancy Phases A/B/C
   #79–#83, independent backlog #84, Job-form/org-entity redesign #86) + the **6-form forms-discipline
   rollout** (#90/#92/#93/#94/#95/#96) + field-definition cleanup (#102) all shipped.
