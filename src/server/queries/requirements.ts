@@ -1,4 +1,5 @@
 import { getScopedPrisma } from "@/lib/session";
+import type { DateRange } from "@/lib/filters";
 import { richTextToPlain } from "@/lib/rich-text";
 import type { Prisma } from "@/generated/prisma/client";
 import type {
@@ -28,6 +29,8 @@ export type VendorRequirementFilters = {
   clientId?: string[];
   vendorId?: string[];
   recruiterId?: string[];
+  /** When the client released the requirement (Job.receivedAt). */
+  receivedRange?: DateRange;
   jobId?: string;
   sort?: SortState;
   page?: number;
@@ -145,6 +148,8 @@ export async function listVendorRequirements(
     jobWhere.discipline = { in: filters.discipline };
   if (filters.sourceType?.length)
     jobWhere.sourceType = { in: filters.sourceType };
+  if (filters.receivedRange?.gte || filters.receivedRange?.lte)
+    jobWhere.receivedAt = filters.receivedRange;
   where.job = jobWhere;
   // Mirrors missingRequirementDetails. ponytail: an editor-empty JD ("<p></p>")
   // isn't caught here (the row badge does catch it) — add a cleaned column if it matters.

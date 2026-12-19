@@ -18,7 +18,13 @@ import {
   listVendors,
   listActiveRecruiterOptions,
 } from "@/server/queries/org";
-import { parseSort, parsePage, parseList, PAGE_SIZE } from "@/lib/filters";
+import {
+  parseSort,
+  parsePage,
+  parseList,
+  parseDateRange,
+  PAGE_SIZE,
+} from "@/lib/filters";
 import {
   JOB_STATUSES,
   JOB_STATUS_LABEL,
@@ -89,6 +95,11 @@ export default async function VendorPortalPage({
     clientId: current.clientId,
     vendorId: current.vendorId,
     recruiterId: current.recruiterId,
+    receivedRange: parseDateRange({
+      preset: clean(sp.preset),
+      from: clean(sp.from),
+      to: clean(sp.to),
+    }),
     sort,
     page: parsePage(clean(sp.page)),
   };
@@ -224,6 +235,7 @@ function RequirementFilters({
   recruiters: { id: string; fullName: string }[];
 }) {
   const filters: FilterDef[] = [
+    { kind: "date", label: "Received", primary: true },
     {
       kind: "select",
       param: "status",

@@ -181,6 +181,11 @@ function BaseDateField({
             selected={date}
             onSelect={pickDay}
             defaultMonth={date}
+            // Month + year dropdowns: reach any year in two picks instead of
+            // clicking month arrows (pilot feedback: "can't change the year").
+            captionLayout="dropdown"
+            startMonth={new Date(new Date().getFullYear() - 60, 0)}
+            endMonth={new Date(new Date().getFullYear() + 5, 11)}
             showOutsideDays
             disabled={disabledDays.length ? disabledDays : undefined}
           />
