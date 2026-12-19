@@ -310,7 +310,7 @@ export default async function DashboardPage({
           value={data.activeJobs}
           icon={Briefcase}
           tone="green"
-          hint={`${data.openJobs} open · ${data.onHoldJobs} on hold`}
+          hint={`Now · ${data.openJobs} open · ${data.onHoldJobs} on hold`}
           tooltip="Counts only OPEN/ON_HOLD jobs with at least one assigned recruiter. Unowned bulk-imported jobs are excluded. Honors the filters above."
         />
         <StatCard
@@ -319,6 +319,7 @@ export default async function DashboardPage({
           value={data.totalSubmissions}
           icon={Send}
           tone="indigo"
+          hint="In the period"
           tooltip="All submissions in the filter window, regardless of status."
         />
         <StatCard
@@ -327,6 +328,7 @@ export default async function DashboardPage({
           value={data.interviewCount}
           icon={CalendarCheck}
           tone="blue"
+          hint="In the period"
           tooltip="Total interview rounds across all in-window submissions. (Reports counts distinct candidates who reached an interview, so that figure is lower.)"
         />
         <StatCard
@@ -335,6 +337,7 @@ export default async function DashboardPage({
           value={data.selected}
           icon={CircleCheck}
           tone="green"
+          hint="Current stage"
           tooltip="Submissions whose current status is Selected."
         />
         <StatCard
@@ -343,6 +346,7 @@ export default async function DashboardPage({
           value={data.offerReleased}
           icon={FileText}
           tone="indigo"
+          hint="Current stage"
           tooltip="Submissions whose current status is Offer released."
         />
         <StatCard
@@ -351,6 +355,7 @@ export default async function DashboardPage({
           value={data.joined}
           icon={UserCheck}
           tone="green"
+          hint="Current stage"
           tooltip="Submissions whose current status is Joined."
         />
         <StatCard
@@ -359,6 +364,7 @@ export default async function DashboardPage({
           value={data.rejected}
           icon={CircleX}
           tone="red"
+          hint="Current stage"
           tooltip="Submissions whose current status is Rejected."
         />
         <StatCard
@@ -367,6 +373,7 @@ export default async function DashboardPage({
           value={data.onHold}
           icon={CirclePause}
           tone="amber"
+          hint="Current stage"
           tooltip="Submissions whose current status is On hold."
         />
       </div>
