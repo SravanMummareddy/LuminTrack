@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Select, Textarea } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
+import { OfferCloseDialog } from "@/components/submissions/offer-close-dialog";
+import type { OfferClose } from "@/lib/form-state";
 import { changeSubmissionStatus } from "@/server/actions/submissions";
 import { EMPTY_FORM_STATE } from "@/lib/form-state";
 import {
@@ -43,6 +45,7 @@ export function SubmissionStatusCell({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const { toast } = useToast();
+  const [offerClose, setOfferClose] = useState<OfferClose | null>(null);
 
   const showReason = selected === "REJECTED" || selected === "ON_HOLD";
 
@@ -78,6 +81,7 @@ export function SubmissionStatusCell({
           description: res.toast.description,
         });
       setOpen(false);
+      if (res.offerClose) setOfferClose(res.offerClose);
     });
   };
 
@@ -174,6 +178,9 @@ export function SubmissionStatusCell({
           </Button>
         </div>
       </Dialog>
+      {offerClose && (
+        <OfferCloseDialog offer={offerClose} onClose={() => setOfferClose(null)} />
+      )}
     </Td>
   );
 }

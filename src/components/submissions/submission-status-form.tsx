@@ -7,6 +7,8 @@ import { DateField, DateTimeField } from "@/components/ui/date-field";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
+import { OfferCloseDialog } from "@/components/submissions/offer-close-dialog";
+import type { OfferClose } from "@/lib/form-state";
 import { changeSubmissionStatus } from "@/server/actions/submissions";
 import {
   SUBMISSION_STATUS_LABEL,
@@ -93,6 +95,7 @@ export function SubmissionStatusForm({
   const [showDetails, setShowDetails] = useState(false);
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const [celebrateKey, setCelebrateKey] = useState(0);
+  const [offerClose, setOfferClose] = useState<OfferClose | null>(null);
 
   const [state, formAction, isPending] = useActionState(
     changeSubmissionStatus,
@@ -119,6 +122,7 @@ export function SubmissionStatusForm({
       });
       /* eslint-disable react-hooks/set-state-in-effect */
       if (state.celebrate) setCelebrateKey((k) => k + 1);
+      if (state.offerClose) setOfferClose(state.offerClose);
       setNote("");
       setReason("");
       setExpectedJoinDate("");
@@ -304,6 +308,9 @@ export function SubmissionStatusForm({
   return (
     <form ref={formRef} action={formAction} className="space-y-3">
       <Confetti fireKey={celebrateKey} />
+      {offerClose && (
+        <OfferCloseDialog offer={offerClose} onClose={() => setOfferClose(null)} />
+      )}
       <input type="hidden" name="id" value={submissionId} />
       <input type="hidden" name="status" value={target} />
       <input type="hidden" name="eventAt" value={eventAt} />
