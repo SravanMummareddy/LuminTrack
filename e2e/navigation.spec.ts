@@ -16,7 +16,7 @@ const ROUTES: { path: string; heading: string | RegExp }[] = [
   { path: "/interviews", heading: "Interviews" },
   { path: "/placements", heading: "Placements" },
   { path: "/recruiters", heading: "Recruiters" },
-  { path: "/reports", heading: "Reports & Analytics" },
+  { path: "/reports", heading: "Reports" },
   { path: "/settings", heading: "Settings" },
   { path: "/audit", heading: "Audit log" },
 ];

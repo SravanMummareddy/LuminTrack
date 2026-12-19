@@ -142,7 +142,7 @@ export default async function TodosPage({
             )}
             {docs.length > 0 && (
               <div>
-                <SectionHead dot="bg-slate-400" label="📄 Documents expiring" count={docs.length} />
+                <SectionHead dot="bg-slate-400" label="Documents expiring" count={docs.length} />
                 <FullList items={docs} showOwner={showOwner} now={now} isOverdue={false} />
               </div>
             )}

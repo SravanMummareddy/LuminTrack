@@ -23,7 +23,7 @@ export default async function ReportsPage({
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Reports & Analytics"
+        title="Reports"
         description="Management analysis across jobs, submissions, recruiters, and outcomes."
       />
 

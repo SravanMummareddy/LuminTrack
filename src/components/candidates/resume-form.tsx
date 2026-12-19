@@ -63,7 +63,7 @@ export function ResumeForm({
 
       <Field
         label="Type"
-        hint="Original = the candidate's authentic résumé. Marketing = a reformatted version. A candidate should have an Original on file before being submitted."
+        hint="Original = the candidate's authentic résumé. Marketing = a reformatted version. Optional: you can submit without one and attach it later."
         error={errors.kind}
       >
         <div className="inline-flex overflow-hidden rounded-md border border-slate-300">

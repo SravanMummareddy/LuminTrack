@@ -59,7 +59,7 @@ const SHORTCUTS: { keys: string; label: string }[] = [
 
 const GOTO_HELP: { keys: string; label: string }[] = [
   { keys: "g d", label: "Dashboard" },
-  { keys: "g j", label: "Jobs" },
+  { keys: "g j", label: "Requirements" },
   { keys: "g c", label: "Candidates" },
   { keys: "g s", label: "Submissions" },
   { keys: "g i", label: "Interviews" },

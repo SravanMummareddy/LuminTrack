@@ -239,9 +239,8 @@ export default async function DashboardPage({
             {isManager ? "Dashboard" : scope === "team" ? "My Team" : "My Work"}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Welcome back{user ? `, ${user.fullName}` : ""}.{" "}
             {scope === "me"
-              ? "Your work — only submissions and jobs you own."
+              ? "Only the submissions and requirements you own."
               : scope === "team"
                 ? "Your team's pending work, across everyone you lead."
                 : "Org-wide recruiting overview."}

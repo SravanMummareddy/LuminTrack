@@ -270,7 +270,7 @@ function DocsSection({
     <div className="rounded-md border border-dashed border-slate-300 bg-slate-50/60 p-2.5">
       <div className="mb-1.5 flex items-center gap-2 px-1">
         <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">
-          📄 Documents expiring
+          Documents expiring
         </h3>
         <span className="text-xs font-semibold text-slate-500">{docs.length}</span>
       </div>

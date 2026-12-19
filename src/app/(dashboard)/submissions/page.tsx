@@ -118,7 +118,7 @@ export default async function SubmissionsPage({
     <div className="space-y-5">
       <PageHeader
         title="Submissions"
-        description="Every candidate submitted against a vendor requirement. Submit from a requirement in the Vendor Portal."
+        description="Every candidate submitted against a vendor requirement. To submit someone, open a requirement and choose “Submit a candidate”."
       >
         <LinkButton href="/vendor-portal">
           <Plus className="h-4 w-4" />
