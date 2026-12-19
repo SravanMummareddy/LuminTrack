@@ -493,3 +493,17 @@ export const REQUIREMENT_STATUS_TONE: Record<RequirementStatus, BadgeTone> = {
   CONVERTED: "blue",
   CANCELLED: "slate",
 };
+
+/** Status tabs: pipeline phases, each a set of statuses. */
+export const SUBMISSION_STATUS_TABS: { label: string; statuses: SubmissionStatus[] | null }[] = [
+  { label: "All", statuses: null },
+  {
+    label: "Active",
+    statuses: ["SUBMITTED", "RESUME_PICKED", "VENDOR_SCREENING_CALL", "ON_HOLD"],
+  },
+  { label: "Interviewing", statuses: ["CLIENT_INTERVIEW", "SELECTED"] },
+  { label: "Offers", statuses: ["OFFER_RELEASED", "OFFER_ACCEPTED"] },
+  { label: "Joined", statuses: ["JOINED"] },
+  { label: "Closed", statuses: ["REJECTED", "BACKED_OUT"] },
+];
+

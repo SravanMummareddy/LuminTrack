@@ -36,7 +36,7 @@ test.describe("submissions bulk status (admin)", () => {
   test("bulk Hold posts and reports the result in a toast", async ({ page }) => {
     await page.goto("/submissions");
     // Select a single row (checkbox 0 is the header select-all).
-    const firstRow = page.getByRole("checkbox").nth(1);
+    const firstRow = page.getByRole("table").getByRole("checkbox").nth(1);
     await firstRow.check();
     await expect(page.getByText("1 selected")).toBeVisible();
 
@@ -54,7 +54,7 @@ test.describe("submissions bulk status (admin)", () => {
 
   test("Reject is gated behind a confirmation dialog", async ({ page }) => {
     await page.goto("/submissions");
-    await page.getByRole("checkbox").nth(1).check();
+    await page.getByRole("table").getByRole("checkbox").nth(1).check();
     await page.getByRole("button", { name: "Reject", exact: true }).click();
 
     // A confirm dialog appears — nothing is committed until confirmed.

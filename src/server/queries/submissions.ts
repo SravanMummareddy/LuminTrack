@@ -172,6 +172,15 @@ export async function listSubmissions(filters: SubmissionListFilters) {
       ],
     }));
 
+  // Per-status counts under every filter except status — feeds the status tabs.
+  const { status: _status, ...countWhere } = where;
+  void _status;
+  const statusCounts = Object.fromEntries(
+    (
+      await db.submission.groupBy({ by: ["status"], where: countWhere, _count: { _all: true } })
+    ).map((g) => [g.status, g._count._all]),
+  ) as Record<string, number>;
+
   // "Mine, stale >7d" — narrow to the acting user's early-pipeline submissions;
   // the >7-days-in-stage cut needs daysInStage, so it's applied in memory below.
   const mineStale = Boolean(filters.mineStale && filters.currentUserId);
@@ -209,7 +218,7 @@ export async function listSubmissions(filters: SubmissionListFilters) {
     const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const page = Math.min(Math.max(1, filters.page ?? 1), totalPages);
     const rows = all.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-    return { rows, total, page };
+    return { rows, total, page, statusCounts };
   }
 
   const total = await db.submission.count({ where });
@@ -225,7 +234,7 @@ export async function listSubmissions(filters: SubmissionListFilters) {
   });
   const rows = await attachDaysInStage(raw.map(flattenRow));
 
-  return { rows, total, page };
+  return { rows, total, page, statusCounts };
 }
 
 export type SubmissionListRow = Awaited<

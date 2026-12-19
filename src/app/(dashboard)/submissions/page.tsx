@@ -5,6 +5,8 @@ import { Pagination } from "@/components/ui/pagination";
 import { requireUser } from "@/lib/session";
 import { isManagerTier } from "@/lib/permissions";
 import { SubmissionFilters } from "@/components/submissions/submission-filters";
+import { StatusTabs } from "@/components/ui/status-tabs";
+import { SUBMISSION_STATUSES, SUBMISSION_STATUS_TABS } from "@/lib/labels";
 import { SubmissionsTable } from "@/components/submissions/submissions-table";
 import {
   listSubmissions,
@@ -26,7 +28,7 @@ import {
   parseEnumList,
   PAGE_SIZE,
 } from "@/lib/filters";
-import { SUBMISSION_STATUSES } from "@/lib/labels";
+
 
 function clean(value: string | string[] | undefined): string | undefined {
   const single = Array.isArray(value) ? value[0] : value;
@@ -83,7 +85,7 @@ export default async function SubmissionsPage({
   };
 
   const [
-    { rows: submissions, total, page },
+    { rows: submissions, total, page, statusCounts },
     clients,
     vendors,
     sources,
@@ -121,6 +123,12 @@ export default async function SubmissionsPage({
           New submission
         </LinkButton>
       </PageHeader>
+
+      <StatusTabs
+        basePath="/submissions"
+        counts={statusCounts}
+        tabs={SUBMISSION_STATUS_TABS}
+      />
 
       <SubmissionFilters
         clients={clients}

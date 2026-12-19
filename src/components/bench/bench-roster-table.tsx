@@ -86,7 +86,7 @@ const COLUMNS: Column[] = [
     key: "sno",
     label: "S.No",
     align: "right",
-    defaultVisible: true,
+    defaultVisible: false,
     cell: (_r, n) => n,
   },
   {
@@ -264,7 +264,8 @@ const PRIORITY_COLUMN: Column = {
 };
 
 const STORAGE_KEY = "lumintrack.bench.columns";
-const STORAGE_VERSION = 3;
+// v4: S.No hidden by default (matches the other tables).
+const STORAGE_VERSION = 4;
 const DEFAULTS: ColumnPrefs = {
   visible: COLUMNS.filter((c) => c.defaultVisible).map((c) => c.key),
   order: COLUMNS.map((c) => c.key),
@@ -315,7 +316,7 @@ export function BenchRosterTable({
         <p className="text-xs text-slate-500" suppressHydrationWarning>
           {isEmpty
             ? null
-            : `${countLabel ? `${countLabel} · ` : ""}Showing ${visibleCols.length} of ${COLUMNS.length} columns`}
+            : countLabel}
         </p>
         <div className="flex items-center gap-2">
           <GroupToggle />
