@@ -8,6 +8,7 @@ import { AlertTriangle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ColumnsMenu } from "@/components/ui/columns-menu";
 import { Pagination } from "@/components/ui/pagination";
+import { stickyHead } from "@/components/ui/table";
 import { GroupToggle } from "@/components/bench/group-toggle";
 import {
   BENCH_PRIORITY_LABEL,
@@ -280,6 +281,7 @@ export type BenchGroup = {
   totalPages: number;
   total: number;
   paramKey: string;
+  pageSize: number;
 };
 
 export function BenchRosterTable({
@@ -340,7 +342,7 @@ export function BenchRosterTable({
       />
 
       {!isEmpty && (
-        <div className="overflow-x-auto rounded-lg border border-slate-200">
+        <div className={cn("overflow-x-auto rounded-lg border border-slate-200", stickyHead)}>
           <table className="w-full border-collapse text-[12.5px]">
             <thead className="border-b border-slate-200 bg-slate-50">
               <tr>
@@ -379,6 +381,7 @@ export function BenchRosterTable({
                       page={g.page}
                       totalPages={g.totalPages}
                       paramKey={g.paramKey}
+                      pageSize={g.pageSize}
                       cols={renderCols}
                     />
                   ))
@@ -409,6 +412,7 @@ function GroupSection({
   page,
   totalPages,
   paramKey,
+  pageSize,
   cols,
 }: {
   priority: Priority;
@@ -418,6 +422,7 @@ function GroupSection({
   page: number;
   totalPages: number;
   paramKey: string;
+  pageSize: number;
   cols: Column[];
 }) {
   const high = priority === "HIGH";
@@ -457,6 +462,7 @@ function GroupSection({
               totalPages={totalPages}
               total={count}
               paramKey={paramKey}
+              pageSize={pageSize}
             />
           </td>
         </tr>

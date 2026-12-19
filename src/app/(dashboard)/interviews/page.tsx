@@ -20,13 +20,13 @@ import {
   parseDateRange,
   parseList,
   parseEnumList,
-  PAGE_SIZE,
 } from "@/lib/filters";
 import {
   INTERVIEW_RESULTS,
   INTERVIEW_TYPES,
   DISCIPLINES,
 } from "@/lib/labels";
+import { listPageSize } from "@/server/page-size";
 
 export const metadata = { title: "Interviews" };
 
@@ -41,6 +41,7 @@ export default async function InterviewsPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
+  const PAGE_SIZE = await listPageSize();
   const sp = await searchParams;
   const current = {
     q: clean(sp.q),
@@ -120,7 +121,7 @@ export default async function InterviewsPage({
             countLabel={`${total} interview${total === 1 ? "" : "s"}`}
             isManager={isManager}
           />
-          <Pagination
+          <Pagination pageSize={PAGE_SIZE}
             page={list!.page}
             totalPages={Math.max(1, Math.ceil(total / PAGE_SIZE))}
             total={total}

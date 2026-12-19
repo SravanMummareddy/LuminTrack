@@ -3,13 +3,13 @@ import type { PlacementStatus, UserRole } from "@/generated/prisma/enums";
 import { getScopedPrisma } from "@/lib/session";
 import { canViewFinancials } from "@/lib/permissions";
 import {
-  PAGE_SIZE,
   SUB_PAGE_SIZE,
   searchTerms,
   type DateRange,
   type SortDir,
   type SortState,
 } from "@/lib/filters";
+import { listPageSize } from "@/server/page-size";
 
 export type PlacementListFilters = {
   q?: string;
@@ -111,6 +111,7 @@ export async function listPlacements(
   filters: PlacementListFilters,
   viewer: PlacementViewer,
 ) {
+  const PAGE_SIZE = await listPageSize();
   const db = await getScopedPrisma();
   const where: Prisma.PlacementWhereInput = {};
   if (filters.status) where.status = filters.status;

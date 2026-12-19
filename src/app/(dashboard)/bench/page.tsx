@@ -21,7 +21,6 @@ import {
   parseList,
   parseDateRange,
   parseEnumList,
-  PAGE_SIZE,
 } from "@/lib/filters";
 import { BENCH_PRIORITIES, BENCH_MARKETING_STATUSES } from "@/lib/labels";
 import type {
@@ -29,6 +28,7 @@ import type {
   BenchMarketingStatus,
   Discipline,
 } from "@/generated/prisma/enums";
+import { listPageSize } from "@/server/page-size";
 
 export const metadata = { title: "Bench" };
 
@@ -43,6 +43,7 @@ export default async function BenchRosterPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
+  const PAGE_SIZE = await listPageSize();
   const sp = await searchParams;
   // Marketing status (multi-select): absent → the "being marketed" default
   // (ACTIVE + PAUSED), shown visibly checked; "__all__" → every status; else a
@@ -146,6 +147,7 @@ export default async function BenchRosterPage({
         totalPages: Math.max(1, Math.ceil(g.res.total / PAGE_SIZE)),
         total: g.res.total,
         paramKey: g.paramKey,
+        pageSize: PAGE_SIZE,
       }));
     body = (
       <BenchRosterTable
@@ -172,7 +174,7 @@ export default async function BenchRosterPage({
           pageOffset={(page - 1) * PAGE_SIZE}
           countLabel={countLabel(total)}
         />
-        <Pagination page={page} totalPages={totalPages} total={total} />
+        <Pagination pageSize={PAGE_SIZE} page={page} totalPages={totalPages} total={total} />
       </>
     );
   }

@@ -7,12 +7,12 @@ import type {
 } from "@/generated/prisma/enums";
 import {
   SUB_PAGE_SIZE as PAGE_SIZE,
-  PAGE_SIZE as LIST_PAGE_SIZE,
   searchTerms,
   type DateRange,
   type SortDir,
   type SortState,
 } from "@/lib/filters";
+import { listPageSize } from "@/server/page-size";
 
 /**
  * A candidate's interview rounds, reshaped into one row per submission with its
@@ -216,6 +216,7 @@ const SCHEDULE_CAP = 500;
  * sheet stays clean. Each row links back to its candidate and submission.
  */
 export async function listInterviews(filters: InterviewListFilters) {
+  const LIST_PAGE_SIZE = await listPageSize();
   const db = await getScopedPrisma();
   const where = buildInterviewWhere(filters);
 

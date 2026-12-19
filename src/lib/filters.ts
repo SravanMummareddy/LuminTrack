@@ -58,10 +58,18 @@ export function parseDateRange(params: {
 
 // ─── Pagination & sorting ────────────────────────────────────────────────────
 
-/** Rows per page across the paginated list views. 50 (was 10): recruiters scan
- *  lists all day, and paging every 10 rows was the top density complaint in the
- *  2026-12 UI audit (LT-13). */
-export const PAGE_SIZE = 50;
+/** Default rows per page on list views (was 10: paging every 10 rows was the
+ *  top density complaint in the 2026-12 UI audit, LT-13). Users can pick any of
+ *  PAGE_SIZE_OPTIONS; the choice is remembered in the PAGE_SIZE_COOKIE cookie
+ *  and read on the server by `listPageSize()`. */
+export const PAGE_SIZE = 25;
+export const PAGE_SIZE_OPTIONS = [25, 50, 100] as const;
+export const PAGE_SIZE_COOKIE = "lt_page_size";
+/** Validates a stored/typed page size, falling back to the default. */
+export function parsePageSize(v: unknown): number {
+  const n = Number(v);
+  return (PAGE_SIZE_OPTIONS as readonly number[]).includes(n) ? n : PAGE_SIZE;
+}
 /** Rows per page in sub-tables on detail pages (candidate/job/recruiter).
  *  Smaller than `PAGE_SIZE` so a long list doesn't dominate the page. */
 export const SUB_PAGE_SIZE = 10;

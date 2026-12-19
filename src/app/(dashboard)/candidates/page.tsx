@@ -22,9 +22,9 @@ import {
   parsePage,
   parseList,
   parseEnumList,
-  PAGE_SIZE,
 } from "@/lib/filters";
 import { DISCIPLINES } from "@/lib/labels";
+import { listPageSize } from "@/server/page-size";
 
 export const metadata = { title: "Candidates" };
 
@@ -39,6 +39,7 @@ export default async function CandidatesPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
+  const PAGE_SIZE = await listPageSize();
   const sp = await searchParams;
   const user = await getCurrentUser();
   const isAdmin = hasFullAccess(user);
@@ -136,7 +137,7 @@ export default async function CandidatesPage({
               rows={candidates}
               retentionDays={CANDIDATE_TRASH_RETENTION_DAYS}
             />
-            <Pagination page={page} totalPages={totalPages} total={total} />
+            <Pagination pageSize={PAGE_SIZE} page={page} totalPages={totalPages} total={total} />
           </div>
         )}
       </div>
@@ -217,7 +218,7 @@ export default async function CandidatesPage({
             pageOffset={(page - 1) * PAGE_SIZE}
             canDelete={isAdmin}
           />
-          <Pagination page={page} totalPages={totalPages} total={total} />
+          <Pagination pageSize={PAGE_SIZE} page={page} totalPages={totalPages} total={total} />
         </div>
       )}
     </div>

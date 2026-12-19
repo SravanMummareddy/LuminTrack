@@ -11,9 +11,10 @@ import { isManagerTier } from "@/lib/permissions";
 import { formatDateTime, deletedSuffix } from "@/lib/format";
 import { ActivityAction } from "@/generated/prisma/enums";
 
+import { listPageSize } from "@/server/page-size";
+
 export const metadata = { title: "Audit log" };
 
-const PAGE_SIZE = 25;
 
 /**
  * §J2 — global admin audit log across all users + entities. The per-entity
@@ -25,6 +26,7 @@ export default async function AuditPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
+  const PAGE_SIZE = await listPageSize();
   const user = await requireUser();
   if (!isManagerTier(user)) return <Forbidden message={MANAGER_ONLY_FORBIDDEN} />;
 

@@ -26,8 +26,8 @@ import {
   parsePage,
   parseList,
   parseEnumList,
-  PAGE_SIZE,
 } from "@/lib/filters";
+import { listPageSize } from "@/server/page-size";
 
 export const metadata = { title: "Submissions" };
 
@@ -43,6 +43,7 @@ export default async function SubmissionsPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
+  const PAGE_SIZE = await listPageSize();
   const [sp, user] = await Promise.all([searchParams, requireUser()]);
 
   const current = {
@@ -165,7 +166,7 @@ export default async function SubmissionsPage({
             canBulk={isManagerTier(user)}
             isManager={isManagerTier(user)}
           />
-          <Pagination page={page} totalPages={totalPages} total={total} />
+          <Pagination pageSize={PAGE_SIZE} page={page} totalPages={totalPages} total={total} />
         </div>
       )}
     </div>

@@ -26,6 +26,12 @@ const scrollShadowStyle: React.CSSProperties = {
   backgroundAttachment: "local, local, scroll, scroll",
 };
 
+// Desktop: long lists scroll inside the card so the column headers stay in
+// view (audit LT-13: 25-100 rows lost their headers). Short tables are
+// unaffected — the cap only bites past ~a screenful.
+export const stickyHead =
+  "md:max-h-[calc(100dvh-9rem)] md:overflow-y-auto [&_thead_th]:md:sticky [&_thead_th]:md:top-0 [&_thead_th]:md:z-30 [&_thead_th]:md:bg-slate-50 [&_thead_th]:md:shadow-[inset_0_-1px_0_#e2e8f0]";
+
 export function Table({
   children,
   className,
@@ -36,7 +42,7 @@ export function Table({
   return (
     <div
       style={scrollShadowStyle}
-      className="overflow-x-auto rounded-lg border border-slate-200"
+      className={cn("overflow-x-auto rounded-lg border border-slate-200", stickyHead)}
     >
       <table
         className={cn(

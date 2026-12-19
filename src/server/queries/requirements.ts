@@ -10,11 +10,11 @@ import type {
   JobSourceType,
 } from "@/generated/prisma/enums";
 import {
-  PAGE_SIZE,
   searchTerms,
   type SortDir,
   type SortState,
 } from "@/lib/filters";
+import { listPageSize } from "@/server/page-size";
 
 export type VendorRequirementFilters = {
   q?: string;
@@ -144,6 +144,7 @@ function flatten<
 export async function listVendorRequirements(
   filters: VendorRequirementFilters,
 ) {
+  const PAGE_SIZE = await listPageSize();
   const db = await getScopedPrisma();
   const where: Prisma.VendorRequirementWhereInput = {};
   if (filters.status) where.status = filters.status;
