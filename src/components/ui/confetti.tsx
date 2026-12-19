@@ -24,6 +24,8 @@ export function Confetti({ fireKey }: { fireKey: number }) {
 
   useEffect(() => {
     if (fireKey <= 0) return;
+    // Decorative motion — skip it for people who asked the OS to reduce motion.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const next: Piece[] = Array.from({ length: 40 }, (_, i) => ({
       id: fireKey * 1000 + i,
       left: 50 + (Math.random() * 30 - 15),

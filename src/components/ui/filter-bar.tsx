@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, ChevronDown, X, Check, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -134,6 +134,10 @@ export function FilterBar({
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [term, setTerm] = useState("");
   const [showMore, setShowMore] = useState(false);
+  // Filter changes re-render the server page in place (no loading.tsx), so
+  // without this the old results sit unchanged for up to a second (LT-24).
+  const [pending, startTransition] = useTransition();
+  const go = (href: string) => startTransition(() => router.push(href));
 
   useEffect(() => {
     function onDown(e: MouseEvent) {
@@ -155,7 +159,7 @@ export function FilterBar({
     }
     next.delete("page");
     const qs = next.toString();
-    router.push(qs ? `${basePath}?${qs}` : basePath);
+    go(qs ? `${basePath}?${qs}` : basePath);
     if (!opts?.keepOpen) setOpenKey(null);
   }
 
@@ -324,7 +328,20 @@ export function FilterBar({
   }
 
   return (
-    <div ref={rootRef} className="flex flex-wrap items-center gap-2">
+    <div
+      ref={rootRef}
+      aria-busy={pending}
+      className="relative flex flex-wrap items-center gap-2"
+    >
+      {pending && (
+        <span
+          role="status"
+          className="pointer-events-none absolute inset-x-0 -bottom-2 h-0.5 overflow-hidden rounded bg-indigo-100"
+        >
+          <span className="sr-only">Updating results…</span>
+          <span className="block h-full w-1/3 animate-[filter-progress_1s_ease-in-out_infinite] bg-indigo-500 motion-reduce:w-full motion-reduce:animate-none" />
+        </span>
+      )}
       {search && (
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -376,7 +393,7 @@ export function FilterBar({
       {anyActive && (
         <button
           type="button"
-          onClick={() => router.push(basePath)}
+          onClick={() => go(basePath)}
           className="px-1.5 py-1 text-sm text-slate-400 hover:text-slate-600"
         >
           Clear all

@@ -63,3 +63,28 @@ body {
 .rich-text ol { list-style: decimal; padding-left: 1.25rem; margin: 0.35rem 0; }
 .rich-text a { color: rgb(79 70 229); text-decoration: underline; }
 .rich-text blockquote { border-left: 3px solid rgb(226 232 240); padding-left: 0.75rem; color: rgb(71 85 105); }
+
+/* One keyboard focus ring for every interactive element. `:where()` keeps
+   specificity at zero, so components that style their own focus still win;
+   the 77 raw buttons and the chip radios that had none now get this (LT-11). */
+:where(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="radio"], [role="tab"], [role="option"]):focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+/* Respect the OS "reduce motion" setting: no pulsing skeletons, spinners or
+   slide-ins (LT-46). Transitions still finish, just instantly. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Indeterminate bar under the filter row while results reload. */
+@keyframes filter-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
