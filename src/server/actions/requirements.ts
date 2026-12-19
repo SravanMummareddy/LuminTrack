@@ -32,6 +32,7 @@ import { toFieldErrors } from "@/lib/validation/common";
 import {
   readJob,
   startGate,
+  hasAcceptedOfferTx,
   createJobTx,
   updateJobTx,
 } from "@/server/job-write";
@@ -135,7 +136,20 @@ export async function saveRequirement(
   const j = jobParsed.data;
   const d = reqParsed.data;
   const estimated = j.startDate ? j.startDateEstimated : false;
-  const gate = startGate(j.status, j.startDate ?? null, estimated);
+  const gateJobId = requirementId
+    ? (
+        await db.vendorRequirement.findUnique({
+          where: { id: requirementId },
+          select: { jobId: true },
+        })
+      )?.jobId
+    : existingJobId;
+  const gate = startGate(
+    j.status,
+    j.startDate ?? null,
+    estimated,
+    gateJobId ? await hasAcceptedOfferTx(db as unknown as Tx, gateJobId) : false,
+  );
   if (gate) return { error: gate, fieldErrors: { startDate: gate } };
 
   const teamLead = d.teamLead ?? (await deriveTeamLead(d.recruiterId ?? null));

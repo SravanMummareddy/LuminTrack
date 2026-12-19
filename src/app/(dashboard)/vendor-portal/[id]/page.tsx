@@ -511,9 +511,12 @@ export default async function RequirementDetailPage({
               {job.workAuthRequirement}
             </SummaryItem>
           )}
-          <SummaryItem label="Client rate">
-            {formatRate(job.clientRate, "Undisclosed")}
-          </SummaryItem>
+          {/* Shown once: skip when the requirement card above already has it. */}
+          {requirement.clientRate == null && (
+            <SummaryItem label="Client rate">
+              {formatRate(job.clientRate, "Undisclosed")}
+            </SummaryItem>
+          )}
           {job.postingUrl && (
             <SummaryItem label="Posting">
               <a

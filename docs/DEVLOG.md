@@ -10,6 +10,18 @@ short instead of long.
 
 ---
 
+## 2026-12-19 · A stale UI hint grep couldn't find — one raw NUL byte made the file "binary"
+
+**Situation.** During the pre-demo UI sweep, the new-candidate form said unchecking "Working now?" means the candidate "is treated as on bench" — wrong since PF-6. Every search for that text across `src/` came back empty, even though the browser showed it.
+
+**Diagnosis.** `candidate-form.tsx` contained a literal NUL character inside a string (`parsedSkills.join("␀")`, used as a join key). grep and ripgrep treat any file with a NUL byte as binary and silently suppress matches ("binary file matches"), so the whole 600-line form was invisible to text search — including to every earlier sweep for stale copy.
+
+**Fix.** Replaced the raw byte with the `"\u0000"` escape (same runtime value), fixed the hints, and scanned `src/` for any other NUL bytes (none).
+
+**Lesson.** When text is on screen but no search finds it, suspect the search, not the code: check for "binary file matches" and use `grep -a`. Never put raw control characters in source — use escapes.
+
+---
+
 ## 2026-12-19 · PF-6 — candidates and bench "mixing": a convenience rule that read as a bug
 
 **Situation.** Pilot feedback #3: people added as candidates to submit for a requirement showed up on the Bench, and bench consultants showed up in the Candidates list.

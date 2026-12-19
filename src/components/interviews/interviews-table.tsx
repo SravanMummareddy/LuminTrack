@@ -96,6 +96,19 @@ const COLUMNS: Column[] = [
     },
   },
   {
+    key: "result",
+    label: "Result",
+    sortKey: "result",
+    defaultVisible: true,
+    render: (r) => (
+      <Td label="Result">
+        <Badge tone={INTERVIEW_RESULT_TONE[r.result]}>
+          {INTERVIEW_RESULT_LABEL[r.result]}
+        </Badge>
+      </Td>
+    ),
+  },
+  {
     key: "client",
     label: "Client",
     sortKey: "client",
@@ -191,19 +204,6 @@ const COLUMNS: Column[] = [
         ) : (
           "—"
         )}
-      </Td>
-    ),
-  },
-  {
-    key: "result",
-    label: "Result",
-    sortKey: "result",
-    defaultVisible: true,
-    render: (r) => (
-      <Td label="Result">
-        <Badge tone={INTERVIEW_RESULT_TONE[r.result]}>
-          {INTERVIEW_RESULT_LABEL[r.result]}
-        </Badge>
       </Td>
     ),
   },

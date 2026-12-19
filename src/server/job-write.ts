@@ -31,18 +31,30 @@ export function resolveSource(d: JobInput) {
   };
 }
 
-/** Estimated-start close-gate: a non-estimated real start date is required
- *  before a job can be marked Filled. Returns an error message or null. */
+/** Close-gate for Filled: a start date is required. It must be confirmed
+ *  (non-estimated) unless someone already accepted an offer (PF-7: the team
+ *  closes on the verbal offer, before the start date is firm). */
 export function startGate(
   next: string,
   startDate: Date | null,
   estimated: boolean,
+  hasAcceptedOffer = false,
 ): string | null {
   // Only Filled needs it (someone was placed). A Closed job usually closed
   // unfilled and has no start date (owner decision 2026-12-18).
-  if (next === "FILLED" && (!startDate || estimated))
-    return "Set a confirmed (non-estimated) start date before marking this Filled.";
+  if (next !== "FILLED") return null;
+  if (!startDate) return "Set a start date before marking this Filled.";
+  if (estimated && !hasAcceptedOffer)
+    return "Set a confirmed (non-estimated) start date before marking this Filled — or move a submission to Offer accepted first.";
   return null;
+}
+
+/** PF-7: does this job have a submission at Offer accepted or Joined? */
+export async function hasAcceptedOfferTx(tx: Tx, jobId: string): Promise<boolean> {
+  const n = await tx.submission.count({
+    where: { jobId, status: { in: ["OFFER_ACCEPTED", "JOINED"] } },
+  });
+  return n > 0;
 }
 
 export function parseSkillsCsv(raw: unknown): string[] {

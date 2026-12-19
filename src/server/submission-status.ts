@@ -16,6 +16,8 @@ import type {
 } from "@/generated/prisma/enums";
 import type { Tx } from "@/server/db";
 import { logActivity } from "@/server/activity";
+import { syncBenchOnPlacement } from "@/server/bench-lifecycle";
+import { hasAcceptedOfferTx, syncRequirementsTx } from "@/server/job-write";
 import {
   ensurePlacementOnJoined,
   terminatePlacementOnRevert,
@@ -90,7 +92,7 @@ export async function applySubmissionStatus(
     /** SB-6: a backward correction — changes the audit wording only. */
     backward?: boolean;
   },
-): Promise<{ placementSeq: number | null }> {
+): Promise<{ placementSeq: number | null; reopened: boolean }> {
   const prev = submission.status;
 
   // §C2: expected join date attaches to OFFER_ACCEPTED, actual to JOINED; a
@@ -158,7 +160,16 @@ export async function applySubmissionStatus(
     });
   }
 
-  return { placementSeq };
+  const reopened = await syncOfferSideEffects(tx, {
+    prev,
+    next,
+    candidateId: submission.candidateId,
+    jobId: submission.jobId,
+    candidateName: submission.candidate.fullName,
+    actorId: opts.actorId,
+  });
+
+  return { placementSeq, reopened };
 }
 
 /** The outcome of coupling an interview result to the submission status. */
@@ -283,4 +294,61 @@ export async function reconcileSubmissionStage(
     performedById: actorId,
     submissionId,
   });
+}
+
+/**
+ * PF-7 side effects of moving onto / off an accepted offer. Shared by the single
+ * status change and the bulk path. Returns true when it reopened the requirement.
+ */
+export async function syncOfferSideEffects(
+  tx: Tx,
+  a: {
+    prev: SubmissionStatus;
+    next: SubmissionStatus;
+    candidateId: string;
+    jobId: string;
+    candidateName: string;
+    actorId: string;
+  },
+): Promise<boolean> {
+  // PF-7: an accepted (even verbal) offer takes a bench consultant off the
+  // active bench right away; backing out of the offer puts them back. JOINED
+  // and its revert are handled by the placement lifecycle above.
+  const OFFER = ["OFFER_ACCEPTED", "JOINED"];
+  if (a.next === "OFFER_ACCEPTED" && a.prev !== "OFFER_ACCEPTED")
+    await syncBenchOnPlacement(tx, {
+      candidateId: a.candidateId,
+      marketingStatus: "PLACED",
+      performedById: a.actorId,
+    });
+  else if (a.prev === "OFFER_ACCEPTED" && !OFFER.includes(a.next))
+    await syncBenchOnPlacement(tx, {
+      candidateId: a.candidateId,
+      marketingStatus: "ACTIVE",
+      performedById: a.actorId,
+    });
+
+  // PF-7: a requirement closed as Filled on the offer reopens when the offer
+  // falls through and nobody else holds an offer on it.
+  if (OFFER.includes(a.prev) && !OFFER.includes(a.next)) {
+    const job = await tx.job.findUnique({
+      where: { id: a.jobId },
+      select: { status: true },
+    });
+    if (job?.status === "FILLED" && !(await hasAcceptedOfferTx(tx, a.jobId))) {
+      await tx.job.update({ where: { id: a.jobId }, data: { status: "OPEN" } });
+      await syncRequirementsTx(tx, a.jobId, "OPEN");
+      await logActivity(tx, {
+        entityType: "JOB",
+        action: "JOB_UPDATED",
+        description: `Status changed from Filled to Open — ${a.candidateName}'s offer fell through`,
+        oldValue: "Filled",
+        newValue: "Open",
+        performedById: a.actorId,
+        jobId: a.jobId,
+      });
+      return true;
+    }
+  }
+  return false;
 }

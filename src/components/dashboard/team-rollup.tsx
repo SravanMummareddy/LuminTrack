@@ -47,7 +47,7 @@ function TeamCard({ team }: { team: TeamRollup }) {
         </div>
         <div className="mt-2 flex items-center gap-1.5">
           <span className="rounded-full bg-[#faece7] px-2 py-0.5 text-xs font-bold text-[#712b13]">
-            {team.open} open
+            {team.open} to-dos
           </span>
           <span
             className={`rounded-full px-2 py-0.5 text-xs font-bold ${
@@ -72,7 +72,7 @@ function TeamCard({ team }: { team: TeamRollup }) {
             >
               <span className="text-slate-700">{m.name}</span>
               <span className="tabular-nums text-slate-500">
-                {m.open} open
+                {m.open} to-dos
                 {m.overdue > 0 && (
                   <span className="ml-1 font-semibold text-[#712b13]">
                     · {m.overdue} overdue

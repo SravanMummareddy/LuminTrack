@@ -11,6 +11,7 @@ import {
   hasFullAccess,
   isManagerTier,
   canReattributeSubmission,
+  canManageRequirements,
 } from "@/lib/permissions";
 import { logActivity } from "@/server/activity";
 import {
@@ -28,7 +29,7 @@ import { rateChainWarnings } from "@/lib/rates";
 import { formatDate } from "@/lib/format";
 import type { FormState } from "@/lib/form-state";
 import { createSubmissionRecord } from "@/server/submission-create";
-import { applySubmissionStatus } from "@/server/submission-status";
+import { applySubmissionStatus, syncOfferSideEffects } from "@/server/submission-status";
 import { notifyNewSubmission } from "@/server/notify";
 import {
   collectSubmissionGates,
@@ -582,11 +583,12 @@ export async function changeSubmissionStatus(
 
   // Surfaced in the success toast — set when JOINED creates/reactivates a placement.
   let placementSeq: number | null = null;
+  let reopened = false;
 
   // The status update + audit + placement lifecycle all run through the shared
   // transition so this manual path and the round-driven coupling stay identical.
   await db.$transaction(async (tx) => {
-    ({ placementSeq } = await applySubmissionStatus(tx, submission, next, {
+    ({ placementSeq, reopened } = await applySubmissionStatus(tx, submission, next, {
       actorId: user.id,
       note: d.note ?? null,
       reason,
@@ -601,15 +603,37 @@ export async function changeSubmissionStatus(
   revalidatePath(`/submissions/${d.id}`);
   revalidatePath(`/jobs/${submission.jobId}`);
   revalidatePath(`/candidates/${submission.candidateId}`);
+  revalidatePath("/vendor-portal", "layout");
+
+  // PF-7: offer to close the requirement on the accepted offer.
+  let offerClose: FormState["offerClose"];
+  if (next === "OFFER_ACCEPTED" && canManageRequirements(user)) {
+    const job = await db.job.findUnique({
+      where: { id: submission.jobId },
+      select: { status: true },
+    });
+    if (job && (job.status === "OPEN" || job.status === "ON_HOLD"))
+      offerClose = {
+        jobId: submission.jobId,
+        jobTitle: submission.job.title,
+        candidateName: submission.candidate.fullName,
+        expectedStart: d.expectedJoinDate
+          ? d.expectedJoinDate.toISOString().slice(0, 10)
+          : null,
+      };
+  }
   return {
     ok: true,
     celebrate: next === "JOINED",
+    offerClose,
     toast: {
       title: `Status updated to ${SUBMISSION_STATUS_LABEL[next]}`,
       description:
         placementSeq != null
           ? `Placement PLC-${String(placementSeq).padStart(3, "0")} created — set its rates next.`
-          : undefined,
+          : reopened
+            ? "The requirement was reopened — the offer fell through."
+            : undefined,
     },
   };
 }
@@ -713,6 +737,14 @@ export async function bulkChangeSubmissionStatus(
         reason,
         performedById: user.id,
         submissionId: s.id,
+      });
+      await syncOfferSideEffects(tx, {
+        prev: s.status,
+        next,
+        candidateId: s.candidateId,
+        jobId: s.jobId,
+        candidateName: s.candidate.fullName,
+        actorId: user.id,
       });
       return true;
     });

@@ -257,7 +257,7 @@ export default async function SettingsPage({
       <div
         role="tablist"
         aria-label="Settings sections"
-        className="flex gap-1 border-b border-slate-200"
+        className="flex gap-1 overflow-x-auto border-b border-slate-200"
       >
         {TABS.filter((t) => {
           if (!isAdmin) return t.key === "account";
@@ -275,7 +275,7 @@ export default async function SettingsPage({
               aria-current={selected ? "page" : undefined}
               href={`/settings?tab=${t.key}`}
               className={cn(
-                "-mb-px border-b-2 px-3 py-2 text-sm font-medium transition",
+                "-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition",
                 selected
                   ? "border-indigo-600 text-indigo-700"
                   : "border-transparent text-slate-500 hover:text-slate-800",

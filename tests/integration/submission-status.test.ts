@@ -169,6 +169,19 @@ describe.skipIf(!dbReachable)("changeSubmissionStatus — real DB cascades", () 
     expect(after!.marketingStatus).toBe("ACTIVE");
   });
 
+  it("PF-7: Offer accepted moves a bench consultant to Placed; the offer falling through reopens a Filled requirement", async () => {
+    const bench = await putOnBench();
+    const res = await changeSubmissionStatus(undefined as never, form({ id: ctx.submission.id, status: "OFFER_ACCEPTED", expectedJoinDate: "2027-01-12" }));
+    expect(res.ok).toBe(true);
+    expect(res.offerClose?.jobId).toBe(ctx.submission.jobId);
+    expect((await testPrisma.benchConsultant.findUnique({ where: { id: bench.id } }))!.marketingStatus).toBe("PLACED");
+
+    await testPrisma.job.update({ where: { id: ctx.submission.jobId }, data: { status: "FILLED" } });
+    await changeSubmissionStatus(undefined as never, form({ id: ctx.submission.id, status: "BACKED_OUT", note: "took another offer" }));
+    expect((await testPrisma.benchConsultant.findUnique({ where: { id: bench.id } }))!.marketingStatus).toBe("ACTIVE");
+    expect((await testPrisma.job.findUnique({ where: { id: ctx.submission.jobId } }))!.status).toBe("OPEN");
+  });
+
   it("PF-6: an Off-bench (INACTIVE) person stays off the bench through JOIN and revert", async () => {
     const bench = await putOnBench();
     await testPrisma.benchConsultant.update({

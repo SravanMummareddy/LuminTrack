@@ -72,6 +72,15 @@ export type ConfirmData = {
 };
 
 /** Shared return shape for form-backed Server Actions used with `useActionState`. */
+/** PF-7: offer to close a requirement right after an Offer accepted. */
+export type OfferClose = {
+  jobId: string;
+  jobTitle: string;
+  candidateName: string;
+  /** yyyy-MM-dd — the submission's expected join date, when set. */
+  expectedStart: string | null;
+};
+
 export type FormState = {
   ok?: boolean;
   error?: string;
@@ -92,6 +101,7 @@ export type FormState = {
   /** Set on a milestone worth celebrating (a candidate JOINED) so the form can
    *  fire a brief confetti burst on top of the success toast. */
   celebrate?: boolean;
+  offerClose?: OfferClose;
   /** The résumé just created by an upload action — lets a caller (e.g. the
    *  submission form's inline upload) select it immediately. */
   createdResume?: { id: string; label: string };

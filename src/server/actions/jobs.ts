@@ -1,5 +1,6 @@
 "use server";
 
+import type { Tx } from "@/server/db";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { del } from "@vercel/blob";
@@ -17,6 +18,7 @@ import { toFieldErrors } from "@/lib/validation/common";
 import {
   readJob,
   startGate,
+  hasAcceptedOfferTx,
   updateJobTx,
   syncRequirementsTx,
 } from "@/server/job-write";
@@ -47,7 +49,12 @@ export async function updateJob(
     };
   const d = parsed.data;
   const estimated = d.startDate ? d.startDateEstimated : false;
-  const gate = startGate(d.status, d.startDate ?? null, estimated);
+  const gate = startGate(
+    d.status,
+    d.startDate ?? null,
+    estimated,
+    await hasAcceptedOfferTx(db as unknown as Tx, jobId),
+  );
   if (gate) return { error: gate, fieldErrors: { startDate: gate } };
   const res = await db.$transaction((tx) => updateJobTx(tx, user, jobId, d));
   if (res) return { error: res };
@@ -85,12 +92,33 @@ export async function changeJobStatus(
   if (job.status === status)
     return { error: "Status is already set to that value." };
   const next = status as (typeof JOB_STATUS_VALUES)[number];
-  const gate = startGate(next, job.startDate, job.startDateEstimated);
+  // PF-7: the "close on offer" popup posts the expected start date with the
+  // status, so one click sets both.
+  const rawStart = String(formData.get("startDate") ?? "").trim();
+  const newStart = rawStart ? new Date(`${rawStart}T00:00:00Z`) : null;
+  if (newStart && Number.isNaN(newStart.getTime()))
+    return { error: "That start date is not valid." };
+  const startDate = newStart ?? job.startDate;
+  const startEstimated = newStart
+    ? formData.get("startDateEstimated") === "1"
+    : job.startDateEstimated;
+  const gate = startGate(
+    next,
+    startDate,
+    startEstimated,
+    await hasAcceptedOfferTx(db as unknown as Tx, jobId),
+  );
   if (gate) return { error: gate };
   // The job and its requirement are one record in the UI; syncRequirementsTx
   // keeps the requirement row's status in step (no separate timeline note).
   await db.$transaction(async (tx) => {
-    await tx.job.update({ where: { id: jobId }, data: { status: next } });
+    await tx.job.update({
+      where: { id: jobId },
+      data: {
+        status: next,
+        ...(newStart ? { startDate: newStart, startDateEstimated: startEstimated } : {}),
+      },
+    });
     await syncRequirementsTx(tx, jobId, next);
     await logActivity(tx, {
       entityType: "JOB",
@@ -154,7 +182,8 @@ export async function bulkChangeJobStatus(
       // Same confirmed-start-date gate as the single-job path (changeJobStatus):
       // a bulk close/fill must not skip it. Gated jobs are left untouched and
       // reported as skipped.
-      if (startGate(next, j.startDate, j.startDateEstimated)) continue;
+      if (startGate(next, j.startDate, j.startDateEstimated, await hasAcceptedOfferTx(tx, j.id)))
+        continue;
       await tx.job.update({ where: { id: j.id }, data: { status: next } });
       // Same two-way cascade as the single status change.
       await syncRequirementsTx(tx, j.id, next);
