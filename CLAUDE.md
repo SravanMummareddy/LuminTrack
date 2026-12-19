@@ -110,7 +110,8 @@ from all code. Do not reintroduce it.
   Offer accepted also moves the bench entry to PLACED. Offer falling through reopens a Filled
   requirement + bench back to ACTIVE (`syncOfferSideEffects` in `submission-status.ts`, also on bulk).
   #139 also carried a demo table cleanup (single-line centred cells, status next to name, S.No hidden).
-- **Parked:** the prod "Source by" backfill; org chart readability.
+- **Org chart** (#140): a manager's 2+ leaf reports stack in one column (spine), so the chart opens at 100%.
+- **Parked:** the prod "Source by" backfill.
 - **E2E:** 52/52 green. `E2E_RECRUITER_EMAIL` overrides the seeded recruiter. Dev has a dev-only
   `qa-recruiter@lumintrack.test` (seed password), because pilot passwords differ from the seed.
 
