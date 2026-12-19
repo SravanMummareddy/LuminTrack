@@ -1,4 +1,5 @@
 import { cn } from "@/lib/cn";
+import { FieldError } from "@/components/ui/field-error";
 
 /** Shared styling for text inputs, textareas, and selects. */
 export const controlClass =
@@ -27,7 +28,7 @@ export function Field({
       </label>
       {children}
       {hint && !error && <p className="text-xs text-slate-500">{hint}</p>}
-      {error && <p className="text-xs font-medium text-red-600">{error}</p>}
+      {error && <FieldError htmlFor={htmlFor} error={error} />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -8,6 +8,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import type { ColumnPrefs } from "@/lib/use-column-prefs";
+import { useDismiss } from "@/components/ui/use-dismiss";
 
 /** Minimal column descriptor the menu cares about. */
 type ColumnInfo = { key: string; label: string };
@@ -45,14 +46,7 @@ export function ColumnsMenu({
   const ref = useRef<HTMLDivElement>(null);
   const [dragKey, setDragKey] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    function onDown(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    }
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
+  useDismiss(open, () => ref.current, () => setOpen(false));
 
   function toggleVisible(key: string) {
     const set = new Set(prefs.visible);

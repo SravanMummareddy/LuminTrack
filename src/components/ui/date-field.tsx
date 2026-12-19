@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { DayPicker, type Matcher } from "react-day-picker";
 import { format, parseISO, isValid } from "date-fns";
 import { Calendar as CalendarIcon, ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useDismiss } from "@/components/ui/use-dismiss";
 
 /**
  * Shared date / date-time picker built on react-day-picker — replaces the native
@@ -75,14 +76,7 @@ function BaseDateField({
   const rootRef = useRef<HTMLDivElement>(null);
   const hiddenRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
+  useDismiss(open, () => rootRef.current, () => setOpen(false));
 
   function emit(next: string) {
     if (!isControlled) setInternal(next);

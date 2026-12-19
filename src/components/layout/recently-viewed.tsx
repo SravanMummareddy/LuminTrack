@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Clock } from "lucide-react";
+import { useDismiss } from "@/components/ui/use-dismiss";
 
 type RecentKind = "job" | "candidate";
 type RecentEntry = { id: string; label: string; sub?: string; ts: number };
@@ -80,15 +81,7 @@ export function RecentlyViewedMenu() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!open) return;
-    function onDown(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node))
-        setOpen(false);
-    }
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
+  useDismiss(open, () => ref.current, () => setOpen(false));
 
   const empty = store.job.length === 0 && store.candidate.length === 0;
 

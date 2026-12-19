@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, ChevronDown, X, Check, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { DATE_PRESETS } from "@/lib/filters";
 import { RangeCalendar, formatRangeLabel } from "@/components/ui/range-calendar";
 import { SavedViews } from "@/components/ui/saved-views";
+import { useDismiss } from "@/components/ui/use-dismiss";
 
 export type FilterOption = { value: string; label: string };
 
@@ -139,14 +140,11 @@ export function FilterBar({
   const [pending, startTransition] = useTransition();
   const go = (href: string) => startTransition(() => router.push(href));
 
-  useEffect(() => {
-    function onDown(e: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node))
-        setOpenKey(null);
-    }
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, []);
+  useDismiss(
+    openKey !== null,
+    () => rootRef.current?.querySelector<HTMLElement>(`[data-pop="${openKey}"]`),
+    () => setOpenKey(null),
+  );
 
   function navigate(
     updates: Record<string, string | null>,
@@ -255,9 +253,10 @@ export function FilterBar({
 
     const isOpen = openKey === key;
     return (
-      <div key={key} className="relative">
+      <div key={key} data-pop={key} className="relative">
         <button
           type="button"
+          aria-haspopup="dialog"
           aria-expanded={isOpen}
           onClick={() => setOpenKey(isOpen ? null : key)}
           className={cn(pillBase, on ? pillActive : pillIdle)}

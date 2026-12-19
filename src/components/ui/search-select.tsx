@@ -118,6 +118,9 @@ export function SearchSelect({
         role="combobox"
         aria-expanded={open}
         aria-controls={listId}
+        aria-activedescendant={
+          open && active >= 0 && active < rows.length ? `${listId}-o${active}` : undefined
+        }
         aria-autocomplete="list"
         autoComplete="off"
         className={cn(controlClass, "pr-9")}
@@ -158,8 +161,11 @@ export function SearchSelect({
             return (
               <li
                 key={opt.value || "__blank"}
+                id={`${listId}-o${i}`}
                 role="option"
-                aria-selected={i === active}
+                // The chosen value, not the keyboard highlight — screen readers
+                // announced a "selected" item that was never picked (LT-06).
+                aria-selected={opt.value === value}
                 aria-disabled={opt.disabled || undefined}
                 className={cn(
                   "px-3 py-1.5",
