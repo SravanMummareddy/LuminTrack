@@ -91,11 +91,14 @@ describe("sourceBreakdown (SRC-2)", () => {
     const { bySource } = sourceBreakdown(jobs);
     const board = bySource.find((r) => r.key === "JOB_BOARD")!;
     expect(board).toMatchObject({ jobs: 3, submissions: 6, placements: 2 });
+    expect(board.filledJobs).toBe(2);
     expect(board.fillRate).toBeCloseTo(2 / 3);
     const ref = bySource.find((r) => r.key === "REFERRAL")!;
     expect(ref).toMatchObject({ jobs: 1, submissions: 2, placements: 2 });
-    expect(ref.fillRate).toBe(2); // multi-hire → >100% is allowed
-    expect(bySource.find((r) => r.key === "OTHER")).toMatchObject({ jobs: 1, submissions: 0, placements: 0, fillRate: 0 });
+    // Multi-hire: 2 placements on 1 job still reads as 100%, never 200%.
+    expect(ref.filledJobs).toBe(1);
+    expect(ref.fillRate).toBe(1);
+    expect(bySource.find((r) => r.key === "OTHER")).toMatchObject({ jobs: 1, submissions: 0, placements: 0, filledJobs: 0, fillRate: 0 });
   });
 
   it("drills the job-board channel by board (job-board sources only)", () => {

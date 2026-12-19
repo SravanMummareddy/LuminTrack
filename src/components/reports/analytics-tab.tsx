@@ -239,7 +239,7 @@ export async function AnalyticsTab({
       {/* SRC-2: which channels bring jobs that convert. */}
       <Card
         title="By source"
-        description="Jobs and their outcomes grouped by where the requisition came from. Fill rate = placements ÷ jobs."
+        description="Jobs and their outcomes grouped by where the requisition came from. Fill rate = share of jobs with at least one placement."
       >
         <SourceStatTable
           rows={data.bySource}
