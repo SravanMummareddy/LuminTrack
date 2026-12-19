@@ -96,6 +96,9 @@ export default async function JobDetailPage({
   const sp = await searchParams;
   // Phase 4: the requirement page is the job page. This page only renders for
   // a legacy job that has no requirement.
+  // ponytail: ~20 list/detail links (pending todos, submissions, placements, search,
+  // audit…) only know the job id and land here for one extra redirect hop. Select
+  // the requirement id in those queries if the hop ever shows up as slow.
   const reqId = await requirementIdForJob(id);
   if (reqId) {
     const subs = Array.isArray(sp.subs) ? sp.subs[0] : sp.subs;

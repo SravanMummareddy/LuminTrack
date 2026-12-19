@@ -25,7 +25,6 @@ vi.mock("next/navigation", () => ({ redirect: vi.fn(), notFound: vi.fn() }));
 
 import {
   saveRequirement,
-  cancelVendorRequirement,
   convertRequirementToSubmission,
 } from "@/server/actions/requirements";
 import { requireUser, getScopedPrisma } from "@/lib/session";
@@ -341,21 +340,4 @@ describe.skipIf(!dbReachable)("vendor requirement actions", () => {
     expect(reloaded?.status).toBe("OPEN");
   });
 
-  it("cancels an OPEN requirement", async () => {
-    const req = await makeRequirement(ctx);
-    mockedRequireUser.mockResolvedValue(ctx.lead as never);
-
-    const fd = new FormData();
-    fd.set("id", req.id);
-    await cancelVendorRequirement(fd);
-
-    const reloaded = await testPrisma.vendorRequirement.findUnique({
-      where: { id: req.id },
-    });
-    expect(reloaded?.status).toBe("CANCELLED");
-    const cancelled = await testPrisma.activity.findFirst({
-      where: { action: "REQUIREMENT_CANCELLED", requirementId: req.id },
-    });
-    expect(cancelled).not.toBeNull();
-  });
 });

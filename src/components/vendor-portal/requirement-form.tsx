@@ -77,7 +77,10 @@ export function RequirementTermsFields({
   resetKey,
   markDirty,
   sectionStart,
+  vendorRecruiter = "",
 }: RequirementTermsProps & {
+  /** The picked vendor's "recruited by" person — prefills Vendor recruiter. */
+  vendorRecruiter?: string;
   errors: Record<string, string | undefined>;
   /** Changes after each action result — re-keys the plain <Select>s. */
   resetKey: unknown;
@@ -89,7 +92,22 @@ export function RequirementTermsFields({
   const [fields, setFields] = useState<RequirementTermsValues>({
     ...EMPTY,
     ...defaults,
+    vendorRecruiterName: defaults?.vendorRecruiterName || vendorRecruiter,
   });
+  // Vendor recruiter follows the picked vendor's "recruited by" until set by
+  // hand (same convenience the old job-picker form had). Adjusted during render
+  // when the vendor changes, not in an effect.
+  const [vendorRecAuto, setVendorRecAuto] = useState(
+    !defaults?.vendorRecruiterName,
+  );
+  const [lastVendorRec, setLastVendorRec] = useState(vendorRecruiter);
+  if (vendorRecruiter !== lastVendorRec) {
+    setLastVendorRec(vendorRecruiter);
+    if (vendorRecruiter && (vendorRecAuto || !fields.vendorRecruiterName)) {
+      setFields((f) => ({ ...f, vendorRecruiterName: vendorRecruiter }));
+      setVendorRecAuto(true);
+    }
+  }
   // The people-picker option lists live in state so a quick-added user appears.
   const [userList, setUserList] = useState<Recruiter[]>(recruiters);
   const [leadNames, setLeadNames] = useState<string[]>(
@@ -252,7 +270,8 @@ export function RequirementTermsFields({
               onChange={(v) =>
                 v === ADD_USER
                   ? setAddUserFor("vendorRecruiterName")
-                  : setFields((f) => ({ ...f, vendorRecruiterName: v }))
+                  : (setVendorRecAuto(false),
+                    setFields((f) => ({ ...f, vendorRecruiterName: v })))
               }
               placeholder="Search users…"
               options={vendorRecruiterOpts}
