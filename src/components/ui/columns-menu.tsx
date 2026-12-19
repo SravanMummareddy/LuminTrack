@@ -94,6 +94,9 @@ export function ColumnsMenu({
       >
         <SlidersHorizontal className="h-3.5 w-3.5" />
         Columns
+        <span className="tabular-nums text-slate-400" suppressHydrationWarning>
+          {columns.filter((c) => prefs.visible.includes(c.key)).length}/{columns.length}
+        </span>
       </button>
       {open ? (
         <div className="absolute right-0 z-20 mt-1 w-72 rounded-lg border border-slate-200 bg-white p-2 shadow-lg">

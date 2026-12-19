@@ -1,6 +1,7 @@
 import { getScopedPrisma } from "@/lib/session";
 import type { DateRange } from "@/lib/filters";
 import { richTextToPlain } from "@/lib/rich-text";
+import { JOB_STATUSES } from "@/lib/labels";
 import type { Prisma } from "@/generated/prisma/client";
 import type {
   RequirementStatus,
@@ -191,6 +192,18 @@ export async function listVendorRequirements(
   ];
 
   const total = await db.vendorRequirement.count({ where });
+  // Per-status counts under every filter except status — feeds the status tabs.
+  // Status lives on the job, so it's one count per job status.
+  const { status: _jobStatus, ...jobNoStatus } = jobWhere;
+  void _jobStatus;
+  const statusCounts = Object.fromEntries(
+    await Promise.all(
+      JOB_STATUSES.map(async (st) => [
+        st,
+        await db.vendorRequirement.count({ where: { ...where, job: { ...jobNoStatus, status: st } } }),
+      ]),
+    ),
+  ) as Record<string, number>;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(Math.max(1, filters.page ?? 1), totalPages);
 
@@ -202,7 +215,7 @@ export async function listVendorRequirements(
     include: REQUIREMENT_INCLUDE,
   });
 
-  return { rows: rows.map(flatten), total, page };
+  return { rows: rows.map(flatten), total, page, statusCounts };
 }
 
 export type VendorRequirementRow = Awaited<

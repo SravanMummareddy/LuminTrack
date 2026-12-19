@@ -5,6 +5,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { buttonClass } from "@/components/ui/button";
 import { VendorRequirementsTable } from "@/components/vendor-portal/vendor-requirements-table";
 import { FilterBar, type FilterDef } from "@/components/ui/filter-bar";
+import { StatusTabs } from "@/components/ui/status-tabs";
 import { getCurrentUser, getScopedPrisma } from "@/lib/session";
 import { canManageRequirements, hasFullAccess } from "@/lib/permissions";
 import {
@@ -104,7 +105,7 @@ export default async function VendorPortalPage({
     page: parsePage(clean(sp.page)),
   };
 
-  const [{ rows, total, page }, clients, vendors, recruiters, trashCount] =
+  const [{ rows, total, page, statusCounts }, clients, vendors, recruiters, trashCount] =
     await Promise.all([
       listVendorRequirements(filters),
       listClients(),
@@ -184,6 +185,19 @@ export default async function VendorPortalPage({
       )}
 
       {!isTrashView && (
+        <StatusTabs
+          basePath="/vendor-portal"
+          counts={statusCounts}
+          defaultStatuses={["OPEN"]}
+          allValue="__all__"
+          tabs={[
+            ...JOB_STATUSES.map((st) => ({ label: JOB_STATUS_LABEL[st], statuses: [st] })),
+            { label: "All", statuses: null },
+          ]}
+        />
+      )}
+
+      {!isTrashView && (
         <RequirementFilters
           clients={clients}
           vendors={vendors}
@@ -240,8 +254,8 @@ function RequirementFilters({
       kind: "select",
       param: "status",
       label: "Status",
-      primary: true,
       multi: true,
+      tabs: JOB_STATUSES.map((st) => [st]),
       defaultValues: ["OPEN"],
       defaultValuesLabel: "Open",
       options: [
@@ -297,6 +311,7 @@ function RequirementFilters({
       kind: "select",
       param: "vendorId",
       label: "Vendor",
+      primary: true,
       searchable: true,
       multi: true,
       options: [

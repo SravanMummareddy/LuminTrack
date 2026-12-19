@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, ChevronDown, X, Check } from "lucide-react";
+import { Search, ChevronDown, X, Check, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { DATE_PRESETS } from "@/lib/filters";
 import { RangeCalendar, formatRangeLabel } from "@/components/ui/range-calendar";
@@ -27,6 +27,10 @@ export type FilterDef =
       defaultValue?: string;
       /** Adds a search box to the popover (for long option lists). */
       searchable?: boolean;
+      /** The page also shows this filter as tabs (each an option set). While the
+       *  value equals a tab, the pill stays under "More filters" so it doesn't
+       *  repeat the selected tab; any other value surfaces as a pill. */
+      tabs?: string[][];
       /** Multiple values, encoded as a comma-separated param. */
       multi?: boolean;
       /** Multi only: the values shown *checked* when the param is absent (a
@@ -129,6 +133,7 @@ export function FilterBar({
   const rootRef = useRef<HTMLDivElement>(null);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [term, setTerm] = useState("");
+  const [showMore, setShowMore] = useState(false);
 
   useEffect(() => {
     function onDown(e: MouseEvent) {
@@ -215,24 +220,31 @@ export function FilterBar({
   }
 
   const active = filters.map(isActive);
-  const anyActive =
-    active.some(Boolean) || Boolean(search && params.get(search.param));
 
   function renderPill(def: FilterDef, i: number) {
     const key = keyOf(def, i);
     const on = active[i];
 
     if (def.kind === "toggle") {
+      // On/off filters read as checkboxes, not dropdown pills.
       return (
         <button
           key={key}
           type="button"
+          role="checkbox"
+          aria-checked={on}
           onClick={() => navigate({ [def.param]: on ? null : "1" })}
-          aria-pressed={on}
-          className={cn(pillBase, on ? pillActive : pillIdle)}
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 py-1.5 text-sm text-slate-600 hover:text-slate-900"
         >
+          <span
+            className={cn(
+              "flex h-3.5 w-3.5 items-center justify-center rounded border",
+              on ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-400 bg-white",
+            )}
+          >
+            {on && <Check className="h-3 w-3" strokeWidth={3} />}
+          </span>
           {def.label}
-          {on && <X className="h-3.5 w-3.5" />}
         </button>
       );
     }
@@ -270,7 +282,32 @@ export function FilterBar({
     );
   }
 
+  // Date filters lead, then the rest in definition order. Non-primary pills
+  // tuck behind "More filters" unless they're active (so active state always
+  // shows). Toggles render last, as checkboxes.
+  const order = filters
+    .map((_, i) => i)
+    .sort((a, b) => Number(filters[b].kind === "date") - Number(filters[a].kind === "date"));
+  // A multi filter sitting on its default subset (param absent) isn't a user
+  // choice — e.g. Requirements' "Open", which the status tabs already show.
+  const surfaced = (i: number) => {
+    const d = filters[i];
+    if (d.kind === "select" && d.tabs) {
+      const cur = [...multiSelected(d, params)].sort().join(",");
+      if (d.tabs.some((t) => [...t].sort().join(",") === cur)) return false;
+    }
+    const atDefault = d.kind === "select" && d.multi && params.get(d.param) == null;
+    return active[i] && !atDefault;
+  };
+  const shown = (i: number) => Boolean(filters[i].primary) || surfaced(i) || showMore;
+  const hiddenCount = filters.filter(
+    (d, i) => d.kind !== "toggle" && !d.primary && !surfaced(i),
+  ).length;
+
   const searchChips = search ? csv(params.get(search.param)) : [];
+  // "Clear all" only when the user chose something (not a default or a tab).
+  const anyActive =
+    filters.some((_, i) => surfaced(i)) || Boolean(search && params.get(search.param));
 
   function addTerm() {
     if (!search) return;
@@ -321,7 +358,20 @@ export function FilterBar({
         </button>
       ))}
 
-      {filters.map((def, i) => renderPill(def, i))}
+      {order.filter((i) => filters[i].kind !== "toggle" && shown(i)).map((i) => renderPill(filters[i], i))}
+
+      {hiddenCount > 0 && (
+        <button
+          type="button"
+          onClick={() => setShowMore((v) => !v)}
+          aria-expanded={showMore}
+          className={cn(pillBase, pillIdle)}
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5" />
+          {showMore ? "Fewer filters" : `More filters`}
+        </button>
+      )}
+
 
       {anyActive && (
         <button
@@ -336,6 +386,11 @@ export function FilterBar({
       {viewsKey && (
         <div className="ml-auto">
           <SavedViews storageKey={viewsKey} basePath={basePath} />
+        </div>
+      )}
+      {filters.some((d) => d.kind === "toggle") && (
+        <div className="flex basis-full flex-wrap items-center gap-x-3">
+          {order.filter((i) => filters[i].kind === "toggle").map((i) => renderPill(filters[i], i))}
         </div>
       )}
     </div>

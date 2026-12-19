@@ -131,3 +131,11 @@ describe("labels — validation tuple stays in lockstep with the enum", () => {
     );
   });
 });
+
+describe("SUBMISSION_STATUS_TABS", () => {
+  it("covers every submission status exactly once (plus an All tab)", () => {
+    const all = L.SUBMISSION_STATUS_TABS.flatMap((t) => t.statuses ?? []);
+    expect([...all].sort()).toEqual(Object.values(SubmissionStatus).sort());
+    expect(L.SUBMISSION_STATUS_TABS.filter((t) => t.statuses === null)).toHaveLength(1);
+  });
+});
