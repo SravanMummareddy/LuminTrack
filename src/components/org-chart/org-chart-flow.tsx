@@ -29,6 +29,8 @@ function OrgNodeCard({ data }: NodeProps<OrgNode>) {
       className={`w-44 rounded-lg border px-3 py-2 shadow-sm ${ROLE_TINT[data.role]}`}
     >
       <Handle type="target" position={Position.Top} className="!bg-slate-400" />
+      {/* Stacked reports: spine from the manager's bottom-left into each card's left. */}
+      <Handle id="left" type="target" position={Position.Left} className="!opacity-0" />
       <div className="truncate text-sm font-semibold text-slate-900">
         {data.name}
       </div>
@@ -39,6 +41,13 @@ function OrgNodeCard({ data }: NodeProps<OrgNode>) {
         <div className="mt-0.5 truncate text-[11px] text-slate-400">{data.team}</div>
       )}
       <Handle type="source" position={Position.Bottom} className="!bg-slate-400" />
+      <Handle
+        id="stack"
+        type="source"
+        position={Position.Bottom}
+        style={{ left: 16 }}
+        className="!opacity-0"
+      />
     </div>
   );
 }
@@ -54,6 +63,7 @@ export function OrgChartFlow({ nodes, edges }: OrgChart) {
         edges={edges}
         nodeTypes={nodeTypes}
         fitView
+        fitViewOptions={{ maxZoom: 1 }}
         nodesDraggable={false}
         nodesConnectable={false}
         elementsSelectable={false}

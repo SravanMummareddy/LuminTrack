@@ -15,7 +15,15 @@ export type OrgFlowNode = {
   data: OrgNodeData;
 };
 
-export type OrgFlowEdge = { id: string; source: string; target: string };
+export type OrgFlowEdge = {
+  id: string;
+  source: string;
+  target: string;
+  /** Stacked reports hang off a spine: parent's "stack" handle → child's "left". */
+  sourceHandle?: "stack";
+  targetHandle?: "left";
+  type?: "step";
+};
 
 export type OrgChart = { nodes: OrgFlowNode[]; edges: OrgFlowEdge[] };
 
@@ -25,6 +33,12 @@ const NODE_W = 180;
 const NODE_H = 80;
 const NODE_SEP = 40;
 const RANK_SEP = 70;
+// A manager whose reports have no reports of their own lists them in one column
+// (a spine down the manager's left) instead of one wide row — otherwise a team of
+// 8 forces fitView to ~40% zoom. STACK_GAP between cards, STACK_INDENT from the
+// manager's left edge to the stacked cards (the spine runs at half of it).
+const STACK_GAP = 12;
+const STACK_INDENT = 32;
 
 /** The user shape the layout needs (also the query's select). */
 export type OrgUser = {
@@ -70,29 +84,71 @@ export function buildOrgLayout(users: OrgUser[]): OrgChart {
     return p && byId.has(p) ? p : null;
   };
 
+  const childrenOf = new Map<string, string[]>();
+  for (const u of users) {
+    const p = parentOf(u.id);
+    if (p) childrenOf.set(p, [...(childrenOf.get(p) ?? []), u.id]);
+  }
+  // Parents whose 2+ reports are all leaves get a single column placeholder in
+  // dagre; the reports are positioned inside it afterwards.
+  const stacks = new Map<string, string[]>();
+  for (const [p, kids] of childrenOf) {
+    if (kids.length >= 2 && kids.every((k) => !childrenOf.has(k))) stacks.set(p, kids);
+  }
+  const stackedIn = new Map<string, string>(); // child → its parent's stack
+  for (const [p, kids] of stacks) for (const k of kids) stackedIn.set(k, p);
+
   const edges: OrgFlowEdge[] = users
     .filter((u) => parentOf(u.id))
-    .map((u) => ({
-      id: `${parentOf(u.id)}->${u.id}`,
-      source: parentOf(u.id)!,
-      target: u.id,
-    }));
+    .map((u) => {
+      const source = parentOf(u.id)!;
+      const edge: OrgFlowEdge = { id: `${source}->${u.id}`, source, target: u.id };
+      return stackedIn.has(u.id)
+        ? { ...edge, sourceHandle: "stack", targetHandle: "left", type: "step" }
+        : edge;
+    });
 
   const g = new dagre.graphlib.Graph();
   g.setGraph({ rankdir: "TB", nodesep: NODE_SEP, ranksep: RANK_SEP });
   g.setDefaultEdgeLabel(() => ({}));
-  for (const u of users) g.setNode(u.id, { width: NODE_W, height: NODE_H });
-  for (const e of edges) g.setEdge(e.source, e.target);
+  for (const u of users) {
+    if (!stackedIn.has(u.id)) g.setNode(u.id, { width: NODE_W, height: NODE_H });
+  }
+  for (const [p, kids] of stacks) {
+    g.setNode(`stack:${p}`, {
+      width: NODE_W + 2 * STACK_INDENT,
+      height: kids.length * (NODE_H + STACK_GAP) - STACK_GAP,
+    });
+    g.setEdge(p, `stack:${p}`);
+  }
+  for (const e of edges) if (!stackedIn.has(e.target)) g.setEdge(e.source, e.target);
   dagre.layout(g);
 
   const nodes: OrgFlowNode[] = users.map((u) => {
+    const data = { name: u.fullName, role: u.role, team: u.team?.name ?? null };
+    const p = stackedIn.get(u.id);
+    if (p) {
+      // One card per row, right of the spine (which runs STACK_INDENT/2 in from
+      // the parent's left edge; dagre centers the column under the parent).
+      const box = g.node(`stack:${p}`);
+      const i = stacks.get(p)!.indexOf(u.id);
+      return {
+        id: u.id,
+        type: "orgNode",
+        position: {
+          x: box.x - box.width / 2 + 2 * STACK_INDENT,
+          y: box.y - box.height / 2 + i * (NODE_H + STACK_GAP),
+        },
+        data,
+      };
+    }
     // Dagre reports node centers; React Flow positions by top-left corner.
     const { x, y } = g.node(u.id);
     return {
       id: u.id,
       type: "orgNode",
       position: { x: x - NODE_W / 2, y: y - NODE_H / 2 },
-      data: { name: u.fullName, role: u.role, team: u.team?.name ?? null },
+      data,
     };
   });
 
