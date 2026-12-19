@@ -26,7 +26,11 @@ export function PageHeader({
           </span>
         )}
       </div>
-      {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
+      {children && (
+        // Wraps (no shrink-0) so a long action row never pushes the page wider
+        // than the viewport on phones / half-screen windows (audit LT-05).
+        <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>
+      )}
     </div>
   );
 }

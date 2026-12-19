@@ -114,7 +114,7 @@ export function Pagination({
           </form>
         ) : null}
 
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
         {page <= 1 ? (
           <span className={cn(cell, off)} aria-disabled="true">
             <ChevronLeft className="h-4 w-4" />

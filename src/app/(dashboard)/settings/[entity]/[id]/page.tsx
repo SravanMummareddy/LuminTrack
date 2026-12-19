@@ -72,7 +72,7 @@ function SummaryItem({
       <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
         {label}
       </dt>
-      <dd className="mt-0.5 text-sm text-slate-800">{children}</dd>
+      <dd className="mt-0.5 min-w-0 text-sm text-slate-800 [overflow-wrap:anywhere]">{children}</dd>
     </div>
   );
 }
@@ -147,7 +147,7 @@ export default async function OrgEntityDetailPage({
       </div>
 
       <section className="rounded-xl border border-slate-200 bg-white p-5">
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 md:grid-cols-3">
           {detail.kind === "referrer" ? (
             <SummaryItem label="Company">{detail.company || "—"}</SummaryItem>
           ) : (
