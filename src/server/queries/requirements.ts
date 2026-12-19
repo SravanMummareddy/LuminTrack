@@ -1,11 +1,30 @@
 import { getScopedPrisma } from "@/lib/session";
+import { richTextToPlain } from "@/lib/rich-text";
 import type { Prisma } from "@/generated/prisma/client";
-import type { RequirementStatus } from "@/generated/prisma/enums";
-import { PAGE_SIZE, searchTerms, type SortDir, type SortState } from "@/lib/filters";
+import type {
+  RequirementStatus,
+  JobStatus,
+  Discipline,
+  JobSourceType,
+} from "@/generated/prisma/enums";
+import {
+  PAGE_SIZE,
+  searchTerms,
+  type SortDir,
+  type SortState,
+} from "@/lib/filters";
 
 export type VendorRequirementFilters = {
   q?: string;
   status?: RequirementStatus;
+  /** Phase 3: the status users see is the job's. */
+  jobStatus?: JobStatus[];
+  discipline?: Discipline[];
+  sourceType?: JobSourceType[];
+  /** Only requirements still missing a detail (see missingRequirementDetails). */
+  missing?: boolean;
+  /** Trash view: requirements whose job is in trash (not erased). */
+  trash?: boolean;
   clientId?: string[];
   vendorId?: string[];
   recruiterId?: string[];
@@ -21,7 +40,7 @@ const REQUIREMENT_SORTS: Record<
   created: (d) => ({ createdAt: d }),
   updated: (d) => ({ updatedAt: d }),
   job: (d) => ({ job: { title: d } }),
-  status: (d) => ({ status: d }),
+  status: (d) => ({ job: { status: d } }),
   submissions: (d) => ({ submissions: { _count: d } }),
   vendor: (d) => ({ job: { vendor: { name: d } } }),
   client: (d) => ({ job: { client: { name: d } } }),
@@ -35,7 +54,10 @@ const REQUIREMENT_SORTS: Record<
 };
 
 export const REQUIREMENT_SORT_KEYS = Object.keys(REQUIREMENT_SORTS);
-export const REQUIREMENT_DEFAULT_SORT: SortState = { key: "created", dir: "desc" };
+export const REQUIREMENT_DEFAULT_SORT: SortState = {
+  key: "created",
+  dir: "desc",
+};
 
 const REQUIREMENT_INCLUDE = {
   job: {
@@ -45,6 +67,8 @@ const REQUIREMENT_INCLUDE = {
       title: true,
       status: true,
       location: true,
+      description: true,
+      discipline: true,
       client: { select: { name: true } },
       // Vendor + its "Recruited by" owner — a blank VPR vendor-recruiter cell
       // falls back to the vendor's owner live (so existing rows show it too).
@@ -99,7 +123,9 @@ function flatten<
   };
 }
 
-export async function listVendorRequirements(filters: VendorRequirementFilters) {
+export async function listVendorRequirements(
+  filters: VendorRequirementFilters,
+) {
   const db = await getScopedPrisma();
   const where: Prisma.VendorRequirementWhereInput = {};
   if (filters.status) where.status = filters.status;
@@ -109,10 +135,29 @@ export async function listVendorRequirements(filters: VendorRequirementFilters) 
 
   // Requirements whose job is in trash / erased are hidden (a trashed job's
   // OPEN requirements are auto-cancelled anyway).
-  const jobWhere: Prisma.JobWhereInput = { deletedAt: null };
+  const jobWhere: Prisma.JobWhereInput = filters.trash
+    ? { deletedAt: { not: null }, erasedAt: null }
+    : { deletedAt: null };
   if (filters.clientId?.length) jobWhere.clientId = { in: filters.clientId };
   if (filters.vendorId?.length) jobWhere.vendorId = { in: filters.vendorId };
+  if (filters.jobStatus?.length) jobWhere.status = { in: filters.jobStatus };
+  if (filters.discipline?.length)
+    jobWhere.discipline = { in: filters.discipline };
+  if (filters.sourceType?.length)
+    jobWhere.sourceType = { in: filters.sourceType };
   where.job = jobWhere;
+  // Mirrors missingRequirementDetails. ponytail: an editor-empty JD ("<p></p>")
+  // isn't caught here (the row badge does catch it) — add a cleaned column if it matters.
+  if (filters.missing)
+    where.OR = [
+      { job: { OR: [{ description: null }, { description: "" }] } },
+      { job: { OR: [{ location: null }, { location: "" }] } },
+      { engagement: null },
+      { billRate: null },
+      { recruiterId: null },
+      { payRate: null, engagement: { not: "C2C" } },
+      { payRateC2c: null, engagement: { not: "W2" } },
+    ];
 
   const terms = searchTerms(filters.q);
   if (terms.length)
@@ -124,7 +169,9 @@ export async function listVendorRequirements(filters: VendorRequirementFilters) 
         // set by the current flow, so searching it returned nothing.
         {
           submissions: {
-            some: { candidate: { fullName: { contains: t, mode: "insensitive" } } },
+            some: {
+              candidate: { fullName: { contains: t, mode: "insensitive" } },
+            },
           },
         },
         { vendorRecruiterName: { contains: t, mode: "insensitive" } },
@@ -222,7 +269,7 @@ export async function getOpenRequirementPrefill(jobId: string) {
     engagement: r.engagement ?? "",
     vendorRecruiterName: r.vendorRecruiterName ?? "",
     teamLead: r.teamLead ?? "",
-    jobDuties: r.jobDuties ?? "",
+    jobDuties: richTextToPlain(r.jobDuties),
     submissionNotes: r.submissionNotes ?? "",
   };
 }
@@ -245,7 +292,12 @@ export async function getVendorRequirement(id: string) {
           status: true,
           submittedAt: true,
           candidate: {
-            select: { id: true, fullName: true, deletedAt: true, erasedAt: true },
+            select: {
+              id: true,
+              fullName: true,
+              deletedAt: true,
+              erasedAt: true,
+            },
           },
           submittedBy: { select: { fullName: true } },
         },
@@ -253,4 +305,18 @@ export async function getVendorRequirement(id: string) {
     },
   });
   return row ? flatten(row) : null;
+}
+
+/** Phase 4: a job's page is its requirement's page. The open requirement wins,
+ *  else the newest. Null for a (legacy) job with no requirement. */
+export async function requirementIdForJob(
+  jobId: string,
+): Promise<string | null> {
+  const db = await getScopedPrisma();
+  const r = await db.vendorRequirement.findFirst({
+    where: { jobId },
+    orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+    select: { id: true },
+  });
+  return r?.id ?? null;
 }

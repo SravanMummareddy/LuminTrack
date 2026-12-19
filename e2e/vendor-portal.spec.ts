@@ -24,7 +24,7 @@ test.describe("vendor portal (three-tier navigation)", () => {
     await page.goto("/vendor-portal");
     await expect(
       page.getByRole("heading", {
-        name: "Vendor Portal Requirements",
+        name: "Requirements",
         level: 1,
       }),
     ).toBeVisible();

@@ -111,12 +111,12 @@ export function RecentlyViewedMenu() {
         >
           {empty ? (
             <p className="px-2 py-3 text-center text-xs text-slate-500">
-              Recently viewed jobs and candidates will appear here.
+              Recently viewed requirements and candidates will appear here.
             </p>
           ) : (
             <>
               <Section
-                title="Jobs"
+                title="Requirements"
                 entries={store.job}
                 hrefFor={(id) => `/jobs/${id}`}
                 onPick={() => setOpen(false)}

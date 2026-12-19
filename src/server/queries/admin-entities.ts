@@ -7,7 +7,7 @@ import {
   formatGlossaryDisplayId,
   formatDate,
   formatSubmissionDisplayId,
-  formatJobDisplayId,
+  formatJobRef,
 } from "@/lib/format";
 
 // WS4 — detail pages for the admin entities (Users / Teams / Roles /
@@ -16,11 +16,7 @@ import {
 // entity + its related records and returns null when it doesn't exist.
 
 export type AdminEntityKind =
-  | "user"
-  | "team"
-  | "role"
-  | "organization"
-  | "glossary";
+  "user" | "team" | "role" | "organization" | "glossary";
 
 export const ADMIN_ENTITY_KINDS: AdminEntityKind[] = [
   "user",
@@ -31,9 +27,19 @@ export const ADMIN_ENTITY_KINDS: AdminEntityKind[] = [
 ];
 
 type BadgeTone = "green" | "slate" | "indigo" | "amber";
-type SummaryItem = { label: string; value: string; href?: string; wide?: boolean };
+type SummaryItem = {
+  label: string;
+  value: string;
+  href?: string;
+  wide?: boolean;
+};
 type CardItem = { left: string; href?: string; right?: string; mono?: boolean };
-type Card = { title: string; count?: number; items: CardItem[]; emptyText: string };
+type Card = {
+  title: string;
+  count?: number;
+  items: CardItem[];
+  emptyText: string;
+};
 
 export type AdminEntityDetail = {
   kind: AdminEntityKind;
@@ -106,7 +112,20 @@ async function getUserDetail(id: string): Promise<AdminEntityDetail | null> {
       jobsCreated: {
         take: RECENT,
         orderBy: { createdAt: "desc" },
-        select: { id: true, seq: true, title: true, status: true },
+        select: {
+          id: true,
+          seq: true,
+          title: true,
+          status: true,
+          vendorRequirements: {
+            select: { seq: true },
+            orderBy: [
+              { status: "asc" as const },
+              { createdAt: "desc" as const },
+            ],
+            take: 1,
+          },
+        },
       },
     },
   });
@@ -126,11 +145,14 @@ async function getUserDetail(id: string): Promise<AdminEntityDetail | null> {
       { label: "Employee ID", value: u.empId || "—" },
       {
         label: "Role",
-        value:
-          u.assignedRole?.label ?? COARSE_ROLE[u.role] ?? u.role,
+        value: u.assignedRole?.label ?? COARSE_ROLE[u.role] ?? u.role,
       },
       u.team
-        ? { label: "Team", value: u.team.name, href: `/settings/team/${u.team.id}` }
+        ? {
+            label: "Team",
+            value: u.team.name,
+            href: `/settings/team/${u.team.id}`,
+          }
         : { label: "Team", value: "—" },
       {
         label: "Reports to",
@@ -153,13 +175,13 @@ async function getUserDetail(id: string): Promise<AdminEntityDetail | null> {
         })),
       },
       {
-        title: "Jobs created",
+        title: "Requirements created",
         count: u._count.jobsCreated,
-        emptyText: "No jobs created.",
+        emptyText: "No requirements created.",
         items: u.jobsCreated.map((j) => ({
           left: j.title,
           href: `/jobs/${j.id}`,
-          right: formatJobDisplayId(j),
+          right: formatJobRef(j),
         })),
       },
     ],
@@ -265,7 +287,11 @@ async function getRoleDetail(id: string): Promise<AdminEntityDetail | null> {
         count: r.permissions.length,
         emptyText: "No permissions granted.",
         items: r.permissions
-          .map((p) => ({ left: p.permission.key, right: p.permission.label, mono: true }))
+          .map((p) => ({
+            left: p.permission.key,
+            right: p.permission.label,
+            mono: true,
+          }))
           .sort((a, b) => a.left.localeCompare(b.left)),
       },
       {
@@ -336,7 +362,9 @@ async function getOrganizationDetail(
   };
 }
 
-async function getGlossaryDetail(id: string): Promise<AdminEntityDetail | null> {
+async function getGlossaryDetail(
+  id: string,
+): Promise<AdminEntityDetail | null> {
   const db = await getScopedPrisma();
   const g = await db.customGlossaryTerm.findUnique({
     where: { id },

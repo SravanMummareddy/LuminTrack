@@ -26,31 +26,33 @@ export function OnboardingChecklist({
   const steps: Step[] = [
     {
       done: status.hasJobs,
-      title: "Add your first job",
+      title: "Add your first requirement",
       description: "Create the requirement you're recruiting for.",
-      href: "/jobs/new",
-      cta: "Add a job",
+      href: "/vendor-portal/new",
+      cta: "Add a requirement",
     },
     {
       done: status.hasCandidates,
       title: "Add a candidate",
-      description: "Build your candidate list with résumés and contact details.",
+      description:
+        "Build your candidate list with résumés and contact details.",
       href: "/candidates/new",
       cta: "Add a candidate",
     },
     {
       done: status.hasAssignments,
-      title: "Assign a job to a recruiter",
+      title: "Assign a requirement to a recruiter",
       description: isAdmin
-        ? "Assign jobs from the Jobs list so recruiters own their pipeline."
-        : "Claim a job from its page so you can submit candidates to it.",
-      href: "/jobs",
-      cta: isAdmin ? "Open Jobs" : "Find a job to claim",
+        ? "Pick the marketing recruiter on each requirement so recruiters own their pipeline."
+        : "Submit a candidate to a requirement to claim it.",
+      href: "/vendor-portal",
+      cta: "Open Requirements",
     },
     {
       done: status.hasSubmissions,
       title: "Submit a candidate",
-      description: "Submit a candidate against a vendor requirement — the core daily action.",
+      description:
+        "Submit a candidate against a vendor requirement — the core daily action.",
       href: "/vendor-portal",
       cta: "Open requirements",
     },

@@ -10,15 +10,21 @@ vi.mock("@/server/db", async () => {
     isUniqueConstraintError: real.isUniqueConstraintError,
   };
 });
-vi.mock("@/lib/session", () => ({ requireUser: vi.fn(), getCurrentUser: vi.fn(), getScopedPrisma: vi.fn() }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
+vi.mock("@/lib/session", () => ({
+  requireUser: vi.fn(),
+  getCurrentUser: vi.fn(),
+  getScopedPrisma: vi.fn(),
+}));
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+}));
 // Success paths end in redirect() — make it a no-op so the action returns
 // instead of throwing NEXT_REDIRECT. Gate/error paths return before redirect.
 vi.mock("next/navigation", () => ({ redirect: vi.fn(), notFound: vi.fn() }));
 
 import {
-  createVendorRequirement,
-  updateVendorRequirement,
+  saveRequirement,
   cancelVendorRequirement,
   convertRequirementToSubmission,
 } from "@/server/actions/requirements";
@@ -29,17 +35,29 @@ try {
   await testPrisma.$queryRaw`SELECT 1`;
   dbReachable = true;
 } catch {
-  console.warn("⚠ integration DB unreachable — skipping (run `npm run test:db:up`)");
+  console.warn(
+    "⚠ integration DB unreachable — skipping (run `npm run test:db:up`)",
+  );
 }
 
 async function seed() {
   const { org, db } = await seedOrg(testPrisma);
   const [admin, lead] = await Promise.all([
     db.user.create({
-      data: { fullName: "Admin", email: "admin@test.local", passwordHash: "x", role: "MANAGER" },
+      data: {
+        fullName: "Admin",
+        email: "admin@test.local",
+        passwordHash: "x",
+        role: "MANAGER",
+      },
     }),
     db.user.create({
-      data: { fullName: "Team Lead", email: "lead@test.local", passwordHash: "x", role: "TEAM_LEAD" },
+      data: {
+        fullName: "Team Lead",
+        email: "lead@test.local",
+        passwordHash: "x",
+        role: "TEAM_LEAD",
+      },
     }),
   ]);
   // Real team + membership so deriveTeamLead resolves the recruiter → its lead.
@@ -140,29 +158,60 @@ describe.skipIf(!dbReachable)("vendor requirement actions", () => {
     vi.mocked(getScopedPrisma).mockResolvedValue(ctx.db as never);
   });
 
-  it("lets recruiters and leads create a requirement (requirement:manage)", async () => {
+  it("phase 2: one save creates the job, its requirement and the recruiter assignment", async () => {
     const fd = new FormData();
-    fd.set("jobId", ctx.job.id);
-    // Forms-discipline (PR-1): these are required to create a requirement.
+    // Only title + client + vendor are required (phase 1).
+    fd.set("title", "Merged Req");
+    fd.set("clientId", ctx.client.id);
+    fd.set("vendorId", ctx.vendor.id);
+    fd.set("recruiterId", ctx.recruiter.id);
     fd.set("location", "Remote");
-    fd.set("engagement", "C2C");
-    fd.set("vendorRecruiterName", "Vendor Rec");
-    fd.set("teamLead", "Lead Person");
-    fd.set("recruiterId__na", "1");
-    // PF-4: a C2C requirement needs the C2C pay rate (client rate isn't asked).
-    fd.set("payRateC2c__na", "1");
-    fd.set("billRate__na", "1");
+    fd.set("description", "The JD");
 
-    // Recruiters can now create/edit VPRs (owner decision 2026-07-13) — they hold
-    // requirement:manage alongside team leads + managers. A denial would return
-    // early without writing, so the row count rising proves the create ran.
+    // Recruiters hold requirement:manage (owner decision 2026-07-13).
     mockedRequireUser.mockResolvedValue(ctx.recruiter as never);
-    await createVendorRequirement({}, fd);
-    expect(await testPrisma.vendorRequirement.count()).toBe(1);
+    const res = await saveRequirement({}, fd);
+    expect(res?.error).toBeUndefined();
 
+    const job = await testPrisma.job.findFirstOrThrow({
+      where: { title: "Merged Req" },
+    });
+    expect(job.sourceType).toBe("NOT_SET");
+    const vpr = await testPrisma.vendorRequirement.findFirstOrThrow({
+      where: { jobId: job.id },
+    });
+    expect(vpr.location).toBe("Remote");
+    expect(vpr.jobDuties).toBe("The JD");
+    expect(
+      await testPrisma.jobAssignment.count({
+        where: { jobId: job.id, recruiterId: ctx.recruiter.id },
+      }),
+    ).toBe(1);
+  });
+
+  it("phase 2: editing saves the job and requirement together", async () => {
+    const req = await makeRequirement(ctx, {});
     mockedRequireUser.mockResolvedValue(ctx.lead as never);
-    await createVendorRequirement({}, fd);
-    expect(await testPrisma.vendorRequirement.count()).toBe(2);
+    const fd = new FormData();
+    fd.set("requirementId", req.id);
+    fd.set("id", ctx.job.id);
+    fd.set("title", "Renamed");
+    fd.set("clientId", ctx.client.id);
+    fd.set("vendorId", ctx.vendor.id);
+    fd.set("status", "OPEN");
+    fd.set("location", "Austin, TX");
+    fd.set("billRate", "90");
+    const res = await saveRequirement({}, fd);
+    expect(res?.error).toBeUndefined();
+    expect(
+      (await testPrisma.job.findUniqueOrThrow({ where: { id: ctx.job.id } }))
+        .title,
+    ).toBe("Renamed");
+    const vpr = await testPrisma.vendorRequirement.findUniqueOrThrow({
+      where: { id: req.id },
+    });
+    expect(vpr.location).toBe("Austin, TX");
+    expect(Number(vpr.billRate)).toBe(90);
   });
 
   it("submits a candidate against an OPEN requirement (VPR stays open, submission links back)", async () => {
@@ -175,7 +224,9 @@ describe.skipIf(!dbReachable)("vendor requirement actions", () => {
     expect(submissions).toHaveLength(1);
     // 1:many — the submission points at the VPR, and the VPR stays OPEN.
     expect(submissions[0].vendorRequirementId).toBe(req.id);
-    const reloaded = await testPrisma.vendorRequirement.findUnique({ where: { id: req.id } });
+    const reloaded = await testPrisma.vendorRequirement.findUnique({
+      where: { id: req.id },
+    });
     expect(reloaded?.status).toBe("OPEN");
 
     // Auto-claim: the submitting recruiter is now assigned to the job.
@@ -203,7 +254,8 @@ describe.skipIf(!dbReachable)("vendor requirement actions", () => {
       convertForm(req.id, ctx, {
         payRate: "120",
         billRate: "100",
-        convertOverrideReason: "client-approved loss leader; rolling off next week",
+        convertOverrideReason:
+          "client-approved loss leader; rolling off next week",
       }),
     );
 
@@ -215,7 +267,9 @@ describe.skipIf(!dbReachable)("vendor requirement actions", () => {
     const audit = await testPrisma.activity.findFirst({
       where: { action: "CANDIDATE_SUBMITTED" },
     });
-    expect(audit?.note).toContain("convert-override:client-approved loss leader");
+    expect(audit?.note).toContain(
+      "convert-override:client-approved loss leader",
+    );
   });
 
   it("accepts multiple candidates against the same OPEN requirement", async () => {
@@ -245,7 +299,9 @@ describe.skipIf(!dbReachable)("vendor requirement actions", () => {
       where: { vendorRequirementId: req.id },
     });
     expect(linked).toHaveLength(2);
-    const reloaded = await testPrisma.vendorRequirement.findUnique({ where: { id: req.id } });
+    const reloaded = await testPrisma.vendorRequirement.findUnique({
+      where: { id: req.id },
+    });
     expect(reloaded?.status).toBe("OPEN");
   });
 
@@ -254,7 +310,10 @@ describe.skipIf(!dbReachable)("vendor requirement actions", () => {
     mockedRequireUser.mockResolvedValue(ctx.recruiter as never);
 
     await convertRequirementToSubmission({}, convertForm(req.id, ctx));
-    const second = await convertRequirementToSubmission({}, convertForm(req.id, ctx));
+    const second = await convertRequirementToSubmission(
+      {},
+      convertForm(req.id, ctx),
+    );
 
     // The per-(candidate, job) duplicate gate fires instead of silently
     // creating a second identical submission.
@@ -263,26 +322,23 @@ describe.skipIf(!dbReachable)("vendor requirement actions", () => {
   });
 
   it("blocks convert when the job is closed (requirement stays OPEN)", async () => {
-    await ctx.db.job.update({ where: { id: ctx.job.id }, data: { status: "CLOSED" } });
+    await ctx.db.job.update({
+      where: { id: ctx.job.id },
+      data: { status: "CLOSED" },
+    });
     const req = await makeRequirement(ctx);
     mockedRequireUser.mockResolvedValue(ctx.recruiter as never);
 
-    const res = await convertRequirementToSubmission({}, convertForm(req.id, ctx));
+    const res = await convertRequirementToSubmission(
+      {},
+      convertForm(req.id, ctx),
+    );
     expect(res.error).toMatch(/no longer accepting/i);
     expect(await testPrisma.submission.count()).toBe(0);
-    const reloaded = await testPrisma.vendorRequirement.findUnique({ where: { id: req.id } });
+    const reloaded = await testPrisma.vendorRequirement.findUnique({
+      where: { id: req.id },
+    });
     expect(reloaded?.status).toBe("OPEN");
-  });
-
-  it("blocks edit once the requirement is no longer OPEN", async () => {
-    const req = await makeRequirement(ctx, { status: "CONVERTED" });
-    mockedRequireUser.mockResolvedValue(ctx.lead as never);
-
-    const fd = new FormData();
-    fd.set("id", req.id);
-    fd.set("location", "Austin, TX");
-    const res = await updateVendorRequirement({}, fd);
-    expect(res.error).toMatch(/converted or cancelled/i);
   });
 
   it("cancels an OPEN requirement", async () => {
@@ -293,7 +349,9 @@ describe.skipIf(!dbReachable)("vendor requirement actions", () => {
     fd.set("id", req.id);
     await cancelVendorRequirement(fd);
 
-    const reloaded = await testPrisma.vendorRequirement.findUnique({ where: { id: req.id } });
+    const reloaded = await testPrisma.vendorRequirement.findUnique({
+      where: { id: req.id },
+    });
     expect(reloaded?.status).toBe("CANCELLED");
     const cancelled = await testPrisma.activity.findFirst({
       where: { action: "REQUIREMENT_CANCELLED", requirementId: req.id },

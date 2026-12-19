@@ -34,7 +34,15 @@ test.describe("job lifecycle ladder (admin)", () => {
       .poll(
         async () => {
           await page.goto(`/jobs/${id}`);
-          return page.getByText("In trash").first().isVisible();
+          // Wait past the streamed loading skeleton before judging.
+          return page
+            .getByText("In trash")
+            .first()
+            .waitFor({ timeout: 5000 })
+            .then(
+              () => true,
+              () => false,
+            );
         },
         { timeout: 45_000, intervals: [2000, 3000, 5000, 5000, 5000] },
       )
@@ -49,7 +57,8 @@ test.describe("job lifecycle ladder (admin)", () => {
       .click();
 
     // Empty job → the row is hard-removed entirely.
-    await expect.poll(() => getJobRow(id), { timeout: 10_000 }).toBeNull();
+    // Erase backs up to Blob first, which can take a while on dev.
+    await expect.poll(() => getJobRow(id), { timeout: 45_000 }).toBeNull();
 
     // The backup shows in the recycle bin (Erased jobs section).
     await page.goto("/settings?tab=deleted");

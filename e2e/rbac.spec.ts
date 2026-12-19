@@ -41,7 +41,7 @@ test.describe("RBAC — recruiter is fenced out of admin surfaces", () => {
     for (const [path, heading] of [
       ["/submissions", "Submissions"],
       ["/candidates", "Candidates"],
-      ["/jobs", "Jobs"],
+      ["/vendor-portal", "Requirements"],
     ] as const) {
       await page.goto(path);
       await expect(

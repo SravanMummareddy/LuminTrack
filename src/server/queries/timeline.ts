@@ -2,11 +2,7 @@ import { getScopedPrisma } from "@/lib/session";
 import type { Prisma } from "@/generated/prisma/client";
 
 export type TimelineEntityType =
-  | "JOB"
-  | "CANDIDATE"
-  | "SUBMISSION"
-  | "CONSULTANT"
-  | "REQUIREMENT";
+  "JOB" | "CANDIDATE" | "SUBMISSION" | "CONSULTANT" | "REQUIREMENT";
 
 /**
  * Hard ceiling on how many activity rows a single timeline view will fetch.
@@ -47,6 +43,8 @@ export async function getTimelineFor(
   } else {
     // JOB or CANDIDATE — own activity, plus every submission and round below it.
     or.push(entityType === "JOB" ? { jobId: id } : { candidateId: id });
+    // Phase 3: a job and its requirement are one record — show both histories.
+    if (entityType === "JOB") or.push({ requirement: { jobId: id } });
     const submissions = await db.submission.findMany({
       where: entityType === "JOB" ? { jobId: id } : { candidateId: id },
       select: { id: true, interviewRounds: { select: { id: true } } },

@@ -358,10 +358,8 @@ export function branchActions(status: SubmissionStatus): SubmissionStatus[] {
 }
 
 /**
- * SB-3: whether a status change is a forward move to a later pipeline stage — so
- * it requires a résumé (or an explicit waiver). Branch outcomes (Hold / Reject /
- * Backed out) and backward corrections are NOT advances and never gate. Pure so
- * the résumé-to-advance rule can be unit-tested apart from the action.
+ * Whether a status change is a forward move to a later pipeline stage. Branch
+ * outcomes (Hold / Reject / Backed out) and backward corrections are NOT advances.
  */
 export function isForwardAdvance(
   prev: SubmissionStatus,

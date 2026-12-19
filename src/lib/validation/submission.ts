@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { RefinementCtx } from "zod";
 import {
   optionalText,
   optionalNonNegativeNumber,
@@ -102,8 +101,8 @@ function refineResumeChoice(d: ResumeFields, ctx: z.RefinementCtx) {
 }
 
 /**
- * Forms-discipline (Wave 3, PR-4): on a NEW submission the commercial terms are
- * each required OR explicitly N/A (`<field>__na="1"` → satisfies, stays null).
+ * Phase 1 (2026-12-17): the commercial terms on a NEW submission are all optional
+ * (blank = unknown). `*Na` flags are still accepted from the form but unused.
  * These override the optional `benchFields` above. The EDIT form keeps the
  * lenient `benchFields` so legacy blank-term submissions stay editable.
  */
@@ -123,37 +122,6 @@ const requiredTermsFields = {
   teamLeadNa: naFlag,
 };
 
-type RequiredTerms = {
-  engagement?: "C2C" | "W2";
-  engagementNa: boolean;
-  vendorRecruiterName?: string;
-  vendorRecruiterNameNa: boolean;
-  payRate?: number;
-  payRateNa: boolean;
-  billRate?: number;
-  billRateNa: boolean;
-  clientRate?: number;
-  clientRateNa: boolean;
-  teamLead?: string;
-  teamLeadNa: boolean;
-};
-
-/** Each term is satisfied by a value OR its explicit N/A flag. */
-function refineTerms(d: RequiredTerms, ctx: RefinementCtx) {
-  if (!d.engagement && !d.engagementNa)
-    ctx.addIssue({ code: "custom", path: ["engagement"], message: "Pick an engagement, or mark N/A." });
-  if (!d.vendorRecruiterName && !d.vendorRecruiterNameNa)
-    ctx.addIssue({ code: "custom", path: ["vendorRecruiterName"], message: "Name the vendor recruiter, or mark N/A." });
-  if (d.payRate == null && !d.payRateNa)
-    ctx.addIssue({ code: "custom", path: ["payRate"], message: "Enter a rate, or mark N/A." });
-  if (d.billRate == null && !d.billRateNa)
-    ctx.addIssue({ code: "custom", path: ["billRate"], message: "Enter a rate, or mark N/A." });
-  if (d.clientRate == null && !d.clientRateNa)
-    ctx.addIssue({ code: "custom", path: ["clientRate"], message: "Enter a rate, or mark not disclosed." });
-  if (!d.teamLead && !d.teamLeadNa)
-    ctx.addIssue({ code: "custom", path: ["teamLead"], message: "Pick a team lead, or mark N/A." });
-}
-
 /** A new submission — candidate, job, and submitting recruiter are all fixed here. */
 export const submissionSchema = z
   .object({
@@ -163,8 +131,7 @@ export const submissionSchema = z
     ...resumeFields,
     ...requiredTermsFields,
   })
-  .superRefine(refineResumeChoice)
-  .superRefine(refineTerms);
+  .superRefine(refineResumeChoice);
 
 export type SubmissionInput = z.infer<typeof submissionSchema>;
 

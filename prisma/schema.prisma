@@ -97,6 +97,8 @@ enum JobSourceType {
   SISTER_COMPANY
   DIRECT
   OTHER
+  // Phase 1: source left blank (optional). Set by the app; DB default stays OTHER.
+  NOT_SET
 }
 
 // Broad discipline of a requisition / bench consultant — IT vs everything else.

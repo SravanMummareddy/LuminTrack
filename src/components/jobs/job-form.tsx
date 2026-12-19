@@ -1,5 +1,11 @@
 "use client";
 
+import { RichTextEditor } from "@/components/ui/rich-text-editor";
+import {
+  RequirementTermsFields,
+  type RequirementTermsProps,
+} from "@/components/vendor-portal/requirement-form";
+
 import { useActionState, useState, useTransition } from "react";
 import { Field, Input, Textarea, Select } from "@/components/ui/field";
 import { DateField } from "@/components/ui/date-field";
@@ -8,7 +14,6 @@ import { SearchSelect } from "@/components/ui/search-select";
 import { SuggestInput } from "@/components/ui/suggest-input";
 import { VISA_OPTIONS } from "@/lib/visa-options";
 import { Button } from "@/components/ui/button";
-import { NullableField } from "@/components/ui/nullable-field";
 import { RateChainWarning } from "@/components/ui/rate-chain-warning";
 import { FormSection } from "@/components/ui/form-section";
 import {
@@ -94,6 +99,11 @@ export function JobForm({
   submitLabel,
   canQuickAdd = true,
   canManageRatesAndAssignment = true,
+  requirement,
+  cancelHref: cancelHrefProp,
+  initialClientId,
+  initialVendorId,
+  openRequirements = [],
 }: {
   action: JobAction;
   clients: Option[];
@@ -110,11 +120,20 @@ export function JobForm({
   canQuickAdd?: boolean;
   /** Show the commercial rate fields (managers/team leads only). */
   canManageRatesAndAssignment?: boolean;
+  /** Phase 2: render the requirement terms + rates too (merged Requirement form). */
+  requirement?: RequirementTermsProps;
+  cancelHref?: string;
+  /** "Save & add another" keeps the client + vendor. */
+  initialClientId?: string;
+  initialVendorId?: string;
+  /** Open requirements, for the "similar requirement exists" hint (never blocks). */
+  openRequirements?: { id: string; label: string; title: string; clientId: string; vendorId: string }[];
 }) {
   const [state, formAction, pending] = useActionState(action, EMPTY_FORM_STATE);
   const errors = state.fieldErrors ?? {};
   const editing = !!values;
-  const cancelHref = values ? `/jobs/${values.id}` : "/jobs";
+  const cancelHref =
+    cancelHrefProp ?? (values ? `/jobs/${values.id}` : "/jobs");
 
   const [dirty, setDirty] = useState(false);
   const markDirty = () => setDirty((d) => (d ? d : true));
@@ -124,11 +143,11 @@ export function JobForm({
   const [clientList, setClientList] = useState(clients);
   const [vendorList, setVendorList] = useState(vendors);
   const [referrerList, setReferrerList] = useState(referrers);
-  const [clientValue, setClientValue] = useState(values?.clientId ?? "");
-  const [vendorValue, setVendorValue] = useState(values?.vendorId ?? "");
+  const [clientValue, setClientValue] = useState(values?.clientId ?? initialClientId ?? "");
+  const [vendorValue, setVendorValue] = useState(values?.vendorId ?? initialVendorId ?? "");
   const [referrerValue, setReferrerValue] = useState(values?.referrerId ?? "");
 
-  const [sourceType, setSourceType] = useState(values?.sourceType || "JOB_BOARD");
+  const [sourceType, setSourceType] = useState(values?.sourceType || "");
 
   // Dates (controlled → live-derived duration + estimated tag).
   const [startDate, setStartDate] = useState(values?.startDate ?? "");
@@ -151,7 +170,8 @@ export function JobForm({
 
   // Job description word count + short nudge.
   const [description, setDescription] = useState(values?.description ?? "");
-  const words = description.trim() ? description.trim().split(/\s+/).length : 0;
+  const plain = description.replace(/<[^>]+>/g, " ").trim();
+  const words = plain ? plain.split(/\s+/).length : 0;
 
   // Plain text/number inputs kept CONTROLLED so React 19's post-action
   // form.reset() (fired when the action returns fieldErrors without redirecting)
@@ -175,19 +195,6 @@ export function JobForm({
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       setFields((f) => ({ ...f, [k]: e.target.value }));
 
-  // Required-with-N/A escape flags. On edit, a blank value defaults to N/A so the
-  // recruiter isn't forced to re-answer (the DB stores null for both).
-  const [na, setNa] = useState({
-    targetCloseDate: editing ? !values!.targetCloseDate : false,
-    workAuthRequirement: editing ? !values!.workAuthRequirement : false,
-    vendorRate: editing ? !values!.vendorRate : false,
-    clientRate: editing ? !values!.clientRate : false,
-  });
-  const toggleNa = (k: keyof typeof na) => (v: boolean) => {
-    markDirty();
-    setNa((s) => ({ ...s, [k]: v }));
-  };
-
   // Quick-add dialog.
   const [dialog, setDialog] = useState<QuickKind | null>(null);
 
@@ -206,6 +213,22 @@ export function JobForm({
     setDialog(null);
     markDirty();
   }
+
+  // Duplicate hint: an open requirement with the same client + vendor and a
+  // title that contains (or is contained in) what's typed.
+  const typed = fields.title.trim().toLowerCase();
+  const similar =
+    typed.length >= 3 && clientValue && vendorValue
+      ? openRequirements.filter((o) => {
+          const t = o.title.toLowerCase();
+          return (
+            o.clientId === clientValue &&
+            o.vendorId === vendorValue &&
+            o.id !== values?.id &&
+            (t.includes(typed) || typed.includes(t))
+          );
+        })
+      : [];
 
   const anchorOpts = (list: Option[]) =>
     list.map((o) => ({ value: o.id, label: optionLabel(o.name, o.isActive) }));
@@ -246,16 +269,19 @@ export function JobForm({
               actionOption={addOpt("+ Add new vendor…")}
             />
           </Field>
-          <Field label="Discipline" htmlFor="discipline" required error={errors.discipline}>
-            <Select id="discipline" name="discipline" defaultValue={values?.discipline ?? ""} required>
+          <Field label="Discipline" htmlFor="discipline" error={errors.discipline}>
+            <Select id="discipline" name="discipline" defaultValue={values?.discipline ?? ""}>
               <option value="">Select…</option>
               {DISCIPLINES.map((d) => (
                 <option key={d} value={d}>{DISCIPLINE_LABEL[d]}</option>
               ))}
             </Select>
           </Field>
-          <Field label="Status" htmlFor="status" required error={errors.status}>
-            <Select id="status" name="status" defaultValue={values?.status ?? "OPEN"} required>
+          {requirement && editing ? (
+            <input type="hidden" name="status" value={values!.status} />
+          ) : (
+          <Field label="Status" htmlFor="status" error={errors.status}>
+            <Select id="status" name="status" defaultValue={values?.status ?? "OPEN"}>
               {/* A brand-new requisition can only start Open or On hold — Closed/
                   Filled/Cancelled are reached later via the status controls. Edit
                   keeps the full set so an existing job can be moved anywhere. */}
@@ -267,7 +293,8 @@ export function JobForm({
               ))}
             </Select>
           </Field>
-          <Field label="Location" htmlFor="location" required error={errors.location}>
+          )}
+          <Field label="Location" htmlFor="location" error={errors.location}>
             <LocationInput
               id="location"
               name="location"
@@ -275,8 +302,8 @@ export function JobForm({
               placeholder="City, ST or Remote"
             />
           </Field>
-          <Field label="Work mode" htmlFor="workMode" required error={errors.workMode}>
-            <Select id="workMode" name="workMode" defaultValue={values?.workMode ?? ""} required>
+          <Field label="Work mode" htmlFor="workMode" error={errors.workMode}>
+            <Select id="workMode" name="workMode" defaultValue={values?.workMode ?? ""}>
               <option value="">Select…</option>
               {WORK_MODES.map((m) => (
                 <option key={m} value={m}>{WORK_MODE_LABEL[m]}</option>
@@ -284,12 +311,26 @@ export function JobForm({
             </Select>
           </Field>
         </div>
+        {similar.length > 0 && (
+          <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            Similar open requirement{similar.length > 1 ? "s" : ""}:{" "}
+            {similar.slice(0, 3).map((o, k) => (
+              <span key={o.id}>
+                {k > 0 && " · "}
+                <a href={`/vendor-portal/${o.id}`} target="_blank" rel="noreferrer" className="font-medium underline">
+                  {o.label}
+                </a>
+              </span>
+            ))}
+            . You can still save.
+          </div>
+        )}
 
         {/* ── 2. Where we found it ────────────────────────────────── */}
         </FormSection>
 
         <FormSection n={2} title="Where we found it">
-        <Field label="Source type" htmlFor="sourceType-seg" required error={errors.sourceType}>
+        <Field label="Source type" htmlFor="sourceType-seg" error={errors.sourceType}>
           <div className="flex flex-wrap gap-2" id="sourceType-seg">
             {SOURCE_TYPES.map((t) => (
               <label
@@ -367,7 +408,6 @@ export function JobForm({
         <Field
           label="Received date"
           htmlFor="receivedAt"
-          required
           error={errors.receivedAt}
           hint="When the requirement actually arrived — not today. The time-to-submit clock starts here."
         >
@@ -377,7 +417,6 @@ export function JobForm({
             value={receivedAt}
             max={todayIso}
             onChange={setReceivedAt}
-            required
           />
           {receivedLagDays > 0 && (
             <span className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
@@ -394,8 +433,8 @@ export function JobForm({
           <Field label="Positions" htmlFor="positions" error={errors.positions}>
             <Input id="positions" name="positions" type="number" min="1" step="1" value={fields.positions} onChange={setField("positions")} />
           </Field>
-          <Field label="Priority" htmlFor="priority" required error={errors.priority}>
-            <Select id="priority" name="priority" defaultValue={values?.priority ?? "MEDIUM"} required>
+          <Field label="Priority" htmlFor="priority" error={errors.priority}>
+            <Select id="priority" name="priority" defaultValue={values?.priority ?? "MEDIUM"}>
               <option value="">Select…</option>
               {JOB_PRIORITIES.map((p) => (
                 <option key={p} value={p}>{JOB_PRIORITY_LABEL[p]}</option>
@@ -422,35 +461,41 @@ export function JobForm({
           </div>
           <p className="mt-1.5 text-xs text-slate-500">
             Duration: <span className="font-medium text-slate-700">{duration}</span>
-            {" · "}If the start is unknown, tick <b>estimated</b> — a confirmed date is required before the job can be Filled/Closed.
+            {" · "}If the start is unknown, tick <b>estimated</b> — a confirmed date is needed before it can be marked Filled.
           </p>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <NullableField label="Target hire-by" htmlFor="targetCloseDate" name="targetCloseDate" na={na.targetCloseDate} onToggleNa={toggleNa("targetCloseDate")} error={errors.targetCloseDate}>
-            <DateField id="targetCloseDate" name="targetCloseDate" value={fields.targetCloseDate} onChange={(v) => setFields((f) => ({ ...f, targetCloseDate: v }))} disabled={na.targetCloseDate} className={na.targetCloseDate ? "bg-slate-50" : ""} />
-          </NullableField>
-          <NullableField label="Work-auth requirement" htmlFor="workAuthRequirement" name="workAuthRequirement" na={na.workAuthRequirement} onToggleNa={toggleNa("workAuthRequirement")} error={errors.workAuthRequirement}>
-            <SuggestInput id="workAuthRequirement" name="workAuthRequirement" value={fields.workAuthRequirement} options={VISA_OPTIONS} maxResults={VISA_OPTIONS.length} onChange={setField("workAuthRequirement")} placeholder="e.g. USC / GC / H-1B ok" disabled={na.workAuthRequirement} className={na.workAuthRequirement ? "bg-slate-50" : ""} />
-          </NullableField>
+          <Field label="Target hire-by" htmlFor="targetCloseDate" error={errors.targetCloseDate}>
+            <DateField id="targetCloseDate" name="targetCloseDate" value={fields.targetCloseDate} onChange={(v) => setFields((f) => ({ ...f, targetCloseDate: v }))} />
+          </Field>
+          <Field label="Work-auth requirement" htmlFor="workAuthRequirement" error={errors.workAuthRequirement}>
+            <SuggestInput id="workAuthRequirement" name="workAuthRequirement" value={fields.workAuthRequirement} options={VISA_OPTIONS} maxResults={VISA_OPTIONS.length} onChange={setField("workAuthRequirement")} placeholder="e.g. USC / GC / H-1B ok" />
+          </Field>
         </div>
-        <Field label="Skills" htmlFor="skills" required error={errors.skills} hint="Separate skills with commas.">
+        <Field label="Skills" htmlFor="skills" error={errors.skills} hint="Separate skills with commas.">
           <Input id="skills" name="skills" value={fields.skills} onChange={setField("skills")} placeholder="e.g. React, TypeScript, AWS" />
         </Field>
         {canManageRatesAndAssignment && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <NullableField label="Vendor rate" htmlFor="vendorRate" name="vendorRate" naLabel="Don't know" required={false} na={na.vendorRate} onToggleNa={toggleNa("vendorRate")} error={errors.vendorRate} hint="$/hr the vendor releases to us.">
-              <Input id="vendorRate" name="vendorRate" type="number" min="0" step="0.01" value={fields.vendorRate} onChange={setField("vendorRate")} disabled={na.vendorRate} className={na.vendorRate ? "bg-slate-50" : ""} />
-            </NullableField>
-            <NullableField label="Client rate" htmlFor="clientRate" name="clientRate" naLabel="Not disclosed" required={false} na={na.clientRate} onToggleNa={toggleNa("clientRate")} error={errors.clientRate} hint="$/hr the end client releases.">
-              <Input id="clientRate" name="clientRate" type="number" min="0" step="0.01" value={fields.clientRate} onChange={setField("clientRate")} disabled={na.clientRate} className={na.clientRate ? "bg-slate-50" : ""} />
-            </NullableField>
+            {requirement ? (
+              // Merged form: the requirement's Bill rate is the one users see; keep
+              // the job's manager-only vendor rate as-is (decision D6).
+              <input type="hidden" name="vendorRate" value={fields.vendorRate} />
+            ) : (
+              <Field label="Vendor rate" htmlFor="vendorRate" error={errors.vendorRate} hint="$/hr the vendor releases to us.">
+                <Input id="vendorRate" name="vendorRate" type="number" min="0" step="0.01" value={fields.vendorRate} onChange={setField("vendorRate")} />
+              </Field>
+            )}
+            <Field label="Client rate" htmlFor="clientRate" error={errors.clientRate} hint="$/hr the end client releases.">
+              <Input id="clientRate" name="clientRate" type="number" min="0" step="0.01" value={fields.clientRate} onChange={setField("clientRate")} />
+            </Field>
             {/* Vendor (bill) rate is what we receive; it can't exceed the client
                 rate. Live, non-blocking warning — same helper the submission form uses. */}
             <div className="sm:col-span-2">
               <RateChainWarning
                 rates={{
-                  billRate: na.vendorRate ? null : fields.vendorRate,
-                  clientRate: na.clientRate ? null : fields.clientRate,
+                  billRate: fields.vendorRate,
+                  clientRate: fields.clientRate,
                 }}
               />
             </div>
@@ -460,21 +505,31 @@ export function JobForm({
         {/* ── 4. Description ──────────────────────────────────────── */}
         </FormSection>
 
-        <FormSection n={4} title="Description">
+        {requirement && (
+          <RequirementTermsFields
+            {...requirement}
+            errors={errors}
+            resetKey={state}
+            markDirty={markDirty}
+            sectionStart={4}
+          />
+        )}
+
+        <FormSection n={requirement ? 6 : 4} title="Description">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <label htmlFor="description" className="block text-sm font-medium text-slate-700">
-              Job description<span className="ml-0.5 text-red-500">*</span>
+              Job description
             </label>
             <span className="text-xs text-slate-400">{words} word{words === 1 ? "" : "s"}</span>
           </div>
-          <Textarea id="description" name="description" rows={5} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Paste the full job description." />
+          <RichTextEditor id="description" name="description" value={description} onChange={setDescription} />
           {words > 0 && words < 40 && !errors.description && (
             <p className="text-xs text-amber-600">Looks short — paste the full description for better matching.</p>
           )}
           {errors.description && <p className="text-xs font-medium text-red-600">{errors.description}</p>}
         </div>
-        <Field label="Notes" htmlFor="notes" hint="The only optional field." error={errors.notes}>
+        <Field label="Notes" htmlFor="notes"  error={errors.notes}>
           <Textarea id="notes" name="notes" rows={3} value={fields.notes} onChange={setField("notes")} />
         </Field>
 
@@ -485,6 +540,16 @@ export function JobForm({
         )}
         <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
           <GuardedCancel href={cancelHref} dirty={dirty} />
+          {requirement && !editing && (
+            <>
+              <Button type="submit" name="after" value="another" variant="secondary" disabled={pending}>
+                Save &amp; add another
+              </Button>
+              <Button type="submit" name="after" value="submit" variant="secondary" disabled={pending}>
+                Save &amp; submit a candidate
+              </Button>
+            </>
+          )}
           <Button type="submit" disabled={pending}>
             {pending ? "Saving…" : submitLabel}
           </Button>

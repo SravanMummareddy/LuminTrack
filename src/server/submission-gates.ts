@@ -59,7 +59,6 @@ export function collectSubmissionGates(input: {
    *  covered / unknown (see `workAuthExpiredOn`). */
   workAuthExpiredOn: string | null;
   /** C-1 — candidate has no authentic (Original) résumé on file. */
-  missingOriginalResume: boolean;
   /** Candidate is off the active bench (or has no bench row). */
   notMarketed: boolean;
   /** Convert-only warnings (placed / archived résumé / rates pending / bill<pay). Empty to skip. */
@@ -101,8 +100,8 @@ export function collectSubmissionGates(input: {
       message: `Candidate's work authorization expired on ${input.workAuthExpiredOn}.`,
     });
 
-  if (input.missingOriginalResume && !r.originalResume)
-    gates.push({ kind: "no_original_resume" });
+  // Phase 1 (2026-12-17): no "no original résumé — give a reason" gate; a résumé
+  // is still needed to advance past Submitted (submission-status).
 
   if (input.notMarketed && !r.bench) gates.push({ kind: "not_marketing" });
 

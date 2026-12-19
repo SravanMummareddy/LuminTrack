@@ -3,9 +3,14 @@ import { expect, type Page } from "@playwright/test";
 /** Seeded logins (from `prisma/seed-demo.ts`). All users share one password. */
 export const CREDENTIALS = {
   admin: { email: "sriman@lumintrack.com", name: "Sriman Udugula" },
-  recruiter: { email: "hrishikesh@lumintrack.com", name: "Hrishikesh Batta" },
+  // E2E_RECRUITER_EMAIL: point at another seeded-password recruiter when the
+  // default one's password was changed on that DB.
+  recruiter: {
+    email: process.env.E2E_RECRUITER_EMAIL ?? "hrishikesh@lumintrack.com",
+    name: "Hrishikesh Batta",
+  },
   password: "LuminTrack2026!",
-} as const;
+};
 
 /** Storage-state files written by global-setup and reused by the specs. */
 export const AUTH_FILES = {
@@ -32,7 +37,13 @@ export async function login(
   await page.getByRole("button", { name: /sign in/i }).click();
   // loginAction redirects to "/" on success; wait for the dashboard heading.
   await page.waitForURL("**/");
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  // Managers see "Dashboard"; team leads "My Team"; recruiters "My Work".
+  await expect(
+    page.getByRole("heading", {
+      name: /^(Dashboard|My Team|My Work)$/,
+      level: 1,
+    }),
+  ).toBeVisible();
 }
 
 /** Unique suffix for records a spec creates, so reruns never collide. */

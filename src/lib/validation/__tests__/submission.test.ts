@@ -75,7 +75,7 @@ describe("submissionSchema — résumé choice cross-field rules", () => {
   });
 });
 
-describe("submissionSchema — commercial terms are required-or-N/A", () => {
+describe("submissionSchema — commercial terms are optional (phase 1)", () => {
   const noTerms = {
     candidateId: "cand1",
     jobId: "job1",
@@ -83,8 +83,8 @@ describe("submissionSchema — commercial terms are required-or-N/A", () => {
     resumeChoice: "none",
   };
 
-  it("a submission with no terms and no N/A flags fails", () => {
-    expect(submissionSchema.safeParse(noTerms).success).toBe(false);
+  it("a submission with no terms and no N/A flags is valid", () => {
+    expect(submissionSchema.safeParse(noTerms).success).toBe(true);
   });
 
   it("all-N/A is the minimal valid submission (terms parse to undefined)", () => {
@@ -94,18 +94,6 @@ describe("submissionSchema — commercial terms are required-or-N/A", () => {
       expect(r.data.engagement).toBeUndefined();
       expect(r.data.payRate).toBeUndefined();
     }
-  });
-
-  it.each([
-    ["engagement", "engagementNa"],
-    ["vendorRecruiterName", "vendorRecruiterNameNa"],
-    ["payRate", "payRateNa"],
-    ["billRate", "billRateNa"],
-    ["clientRate", "clientRateNa"],
-    ["teamLead", "teamLeadNa"],
-  ] as const)("%s: blank without its N/A flag fails", (_field, naField) => {
-    const r = submissionSchema.safeParse({ ...baseCreate, [naField]: "" });
-    expect(r.success).toBe(false);
   });
 
   it("a real value satisfies a term without its N/A flag", () => {

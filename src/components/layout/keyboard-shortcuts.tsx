@@ -19,7 +19,7 @@ import { Dialog } from "@/components/ui/dialog";
 
 const GOTO: Record<string, string> = {
   d: "/",
-  j: "/jobs",
+  j: "/vendor-portal",
   c: "/candidates",
   s: "/submissions",
   b: "/bench",
@@ -33,7 +33,6 @@ const GOTO: Record<string, string> = {
 // absent — `n` is a no-op there rather than guessing.
 const NEW_TARGET: { prefix: string; href: string }[] = [
   { prefix: "/candidates", href: "/candidates/new" },
-  { prefix: "/jobs", href: "/jobs/new" },
   { prefix: "/bench", href: "/bench/new" },
   { prefix: "/vendor-portal", href: "/vendor-portal/new" },
   // Submissions start from a vendor requirement (no /submissions/new route).

@@ -131,8 +131,14 @@ export default async function DashboardPage({
   // view; `org` still drives the legacy manager card (redesigned in PR-B).
   const db = await getScopedPrisma();
   const requested = Array.isArray(sp.scope) ? sp.scope[0] : sp.scope;
-  const { scope, availableScopes, memberIds, todoUserIds, isTaskScope, isManager } =
-    await resolveTodoScope(db, user, requested);
+  const {
+    scope,
+    availableScopes,
+    memberIds,
+    todoUserIds,
+    isTaskScope,
+    isManager,
+  } = await resolveTodoScope(db, user, requested);
 
   const effectiveFilters =
     scope === "me" && user
@@ -166,7 +172,9 @@ export default async function DashboardPage({
     getOnboardingStatus(),
     // Unified pending todos for the me/team task view.
     isTaskScope && user
-      ? getPendingTodos(db, todoUserIds, { canSensitive: canViewSensitiveDocs(user) })
+      ? getPendingTodos(db, todoUserIds, {
+          canSensitive: canViewSensitiveDocs(user),
+        })
       : Promise.resolve([] as TodoItem[]),
     scope === "team"
       ? db.user.findMany({
@@ -295,8 +303,8 @@ export default async function DashboardPage({
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
-          label="Active jobs"
-          href={listHref("/jobs", { status: "OPEN" })}
+          label="Active requirements"
+          href={listHref("/vendor-portal", { status: "OPEN" })}
           value={data.activeJobs}
           icon={Briefcase}
           tone="green"
@@ -363,61 +371,64 @@ export default async function DashboardPage({
 
       {scope === "org" ? (
         <Card title="Recruiter performance">
-        {data.recruiterPerf.length === 0 ? (
-          <p className="py-8 text-center text-sm text-slate-400">
-            No recruiter submissions for the selected filters.
-          </p>
-        ) : (
-          <Table>
-            <thead className="border-b border-slate-200 bg-slate-50">
-              <tr>
-                <Th>Recruiter</Th>
-                <Th className="text-right">Submissions</Th>
-                <Th className="text-right">Interviews</Th>
-                <Th className="text-right">Selected</Th>
-                <Th className="text-right">Joined</Th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {data.recruiterPerf.map((r) => {
-                const dash = (n: number) =>
-                  n === 0 ? <span className="text-slate-300">—</span> : n;
-                return (
-                  <tr key={r.id} className="hover:bg-slate-50">
-                    <Td heading>
-                      <Link
-                        href={`/recruiters/${r.id}`}
-                        className={`${cardLink} font-medium text-indigo-600 hover:underline`}
+          {data.recruiterPerf.length === 0 ? (
+            <p className="py-8 text-center text-sm text-slate-400">
+              No recruiter submissions for the selected filters.
+            </p>
+          ) : (
+            <Table>
+              <thead className="border-b border-slate-200 bg-slate-50">
+                <tr>
+                  <Th>Recruiter</Th>
+                  <Th className="text-right">Submissions</Th>
+                  <Th className="text-right">Interviews</Th>
+                  <Th className="text-right">Selected</Th>
+                  <Th className="text-right">Joined</Th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {data.recruiterPerf.map((r) => {
+                  const dash = (n: number) =>
+                    n === 0 ? <span className="text-slate-300">—</span> : n;
+                  return (
+                    <tr key={r.id} className="hover:bg-slate-50">
+                      <Td heading>
+                        <Link
+                          href={`/recruiters/${r.id}`}
+                          className={`${cardLink} font-medium text-indigo-600 hover:underline`}
+                        >
+                          {r.fullName}
+                        </Link>
+                      </Td>
+                      <Td
+                        label="Submissions"
+                        className="text-right tabular-nums"
                       >
-                        {r.fullName}
-                      </Link>
-                    </Td>
-                    <Td label="Submissions" className="text-right tabular-nums">
-                      {dash(r.submissions)}
-                    </Td>
-                    <Td
-                      label="Interviews"
-                      secondary
-                      className="text-right tabular-nums"
-                    >
-                      {dash(r.interviews)}
-                    </Td>
-                    <Td
-                      label="Selected"
-                      secondary
-                      className="text-right tabular-nums"
-                    >
-                      {dash(r.selected)}
-                    </Td>
-                    <Td label="Joined" className="text-right tabular-nums">
-                      {dash(r.joined)}
-                    </Td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </Table>
-        )}
+                        {dash(r.submissions)}
+                      </Td>
+                      <Td
+                        label="Interviews"
+                        secondary
+                        className="text-right tabular-nums"
+                      >
+                        {dash(r.interviews)}
+                      </Td>
+                      <Td
+                        label="Selected"
+                        secondary
+                        className="text-right tabular-nums"
+                      >
+                        {dash(r.selected)}
+                      </Td>
+                      <Td label="Joined" className="text-right tabular-nums">
+                        {dash(r.joined)}
+                      </Td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </Table>
+          )}
         </Card>
       ) : (
         <RecentActivityCard items={recentActivity} />

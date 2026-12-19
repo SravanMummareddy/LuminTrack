@@ -84,7 +84,7 @@ export function InterviewRoundForm({
 
   useEffect(() => {
     if (state.ok) {
-      // e.g. the résumé-missing "status not advanced" notice from createInterviewRound.
+      // e.g. the "status not advanced" notice from createInterviewRound.
       if (state.toast)
         toast({ tone: "success", title: state.toast.title, description: state.toast.description });
       onDone();

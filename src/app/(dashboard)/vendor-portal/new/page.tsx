@@ -2,98 +2,46 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
-import { RequirementForm } from "@/components/vendor-portal/requirement-form";
-import { JobPicker } from "@/components/vendor-portal/job-picker";
-import { createVendorRequirement } from "@/server/actions/requirements";
-import { listJobOptions } from "@/server/queries/jobs";
-import { listUsers, listTeamLeadOptions } from "@/server/queries/org";
-import { listRoleOptions } from "@/server/queries/roles";
-import { teamLeadByRecruiter } from "@/server/team-lead";
-import { getCurrentUser, getScopedPrisma } from "@/lib/session";
-import {
-  canManageRequirements,
-  canManageUsers,
-  canGrantManagerRole,
-} from "@/lib/permissions";
-import { formatJobDisplayId } from "@/lib/format";
+import { JobForm } from "@/components/jobs/job-form";
+import { saveRequirement } from "@/server/actions/requirements";
+import { canManageRequirements } from "@/lib/permissions";
+import { getJobForEdit, toJobFormValues } from "@/server/queries/jobs";
+import { loadRequirementFormData } from "../form-data";
+import { getScopedPrisma } from "@/lib/session";
+import { formatVendorRequirementDisplayId } from "@/lib/format";
 
+/** Phase 2: one form creates the job + its requirement together. */
 export default async function NewRequirementPage({
   searchParams,
 }: {
-  searchParams: Promise<{ jobId?: string }>;
+  searchParams: Promise<{
+    clientId?: string;
+    vendorId?: string;
+    jobId?: string;
+  }>;
 }) {
-  const db = await getScopedPrisma();
-  const user = await getCurrentUser();
+  const { user, job, terms } = await loadRequirementFormData();
   if (!canManageRequirements(user ?? undefined)) redirect("/vendor-portal");
-
-  const { jobId } = await searchParams;
-
-  // Step 1 — no job chosen yet: a small job picker.
-  if (!jobId) {
-    const jobs = await listJobOptions();
-    return (
-      <div className="mx-auto max-w-3xl space-y-6">
-        <Link
-          href="/vendor-portal"
-          className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to requirements
-        </Link>
-        <PageHeader
-          title="New requirement"
-          description="Pick the job (vendor requirement) you're planning for."
-        />
-        {jobs.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center">
-            <p className="text-sm text-slate-500">
-              No open jobs to plan against.{" "}
-              <Link href="/jobs" className="font-medium text-indigo-600 hover:underline">
-                Browse jobs
-              </Link>
-              .
-            </p>
-          </div>
-        ) : (
-          <JobPicker
-            jobs={jobs.map((j) => ({
-              value: j.id,
-              label: `${j.title}${j.clientName ? ` — ${j.clientName}` : ""} (${formatJobDisplayId(j)})`,
-            }))}
-          />
-        )}
-      </div>
-    );
-  }
-
-  // Step 2 — job chosen: the requirement form.
-  const canAddUser = canManageUsers(user ?? undefined);
-  const [job, recruiters, teamLeads, roles, recruiterLead] = await Promise.all([
-    db.job.findUnique({
-      where: { id: jobId },
-      select: {
-        id: true,
-        title: true,
-        seq: true,
-        location: true,
-        clientRate: true,
-        vendorRate: true,
-        description: true,
-        client: { select: { name: true } },
-        vendor: {
-          select: {
-            recruitedByName: true,
-            recruitedBy: { select: { fullName: true } },
-          },
-        },
-      },
-    }),
-    listUsers(),
-    listTeamLeadOptions(),
-    canAddUser ? listRoleOptions() : Promise.resolve([]),
-    teamLeadByRecruiter(),
-  ]);
-  if (!job) redirect("/vendor-portal/new");
+  const { clientId, vendorId, jobId } = await searchParams;
+  // From the old Job page: add the requirement to that existing job.
+  const jobRow = jobId ? await getJobForEdit(jobId) : null;
+  const values = jobRow ? toJobFormValues(jobRow) : undefined;
+  const db = await getScopedPrisma();
+  const open = await db.vendorRequirement.findMany({
+    where: { status: "OPEN", job: { deletedAt: null } },
+    select: {
+      id: true,
+      seq: true,
+      job: { select: { title: true, clientId: true, vendorId: true } },
+    },
+  });
+  const openRequirements = open.map((o) => ({
+    id: o.id,
+    label: `${formatVendorRequirementDisplayId(o)} "${o.job.title}"`,
+    title: o.job.title,
+    clientId: o.job.clientId,
+    vendorId: o.job.vendorId,
+  }));
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -106,50 +54,28 @@ export default async function NewRequirementPage({
       </Link>
       <PageHeader
         title="New requirement"
-        description="Decide the commercial terms now; a recruiter moves it to a submission later."
+        description="Only job title, client and vendor are required — fill in the rest as you learn it."
       />
-      <div className="rounded-lg border border-slate-200 bg-white p-6">
-        <RequirementForm
-          action={createVendorRequirement}
-          mode="create"
-          job={{
-            id: job.id,
-            title: job.title,
-            displayId: formatJobDisplayId(job),
-            clientName: job.client?.name ?? null,
-            location: job.location,
-            clientRate: job.clientRate != null ? Number(job.clientRate) : null,
-            billRate: job.vendorRate != null ? Number(job.vendorRate) : null,
-            description: job.description,
-          }}
-          recruiters={recruiters.map((r) => ({
-            id: r.id,
-            fullName: r.fullName,
-            isActive: r.isActive,
-          }))}
-          teamLeads={teamLeads}
-          roles={roles}
-          canAddUser={canAddUser}
-          canGrantManager={canGrantManagerRole(user ?? undefined)}
-          recruiterLead={recruiterLead}
-          defaults={{
-            location: job.location ?? "",
-            // The job's Vendor rate is the job-level bill rate — seed the
-            // requirement's Bill rate from it (editable per-candidate).
-            billRate: job.vendorRate != null ? String(job.vendorRate) : "",
-            // Carry the job's description into the requirement's Job duties so it
-            // isn't retyped (editable). Flows on to the submission via convert.
-            jobDuties: job.description ?? "",
-            // Prefill the Vendor recruiter from the vendor's "Recruited by"
-            // owner (the user who recruited the vendor). Editable per-VPR.
-            vendorRecruiterName:
-              job.vendor?.recruitedBy?.fullName ??
-              job.vendor?.recruitedByName ??
-              "",
-          }}
-          cancelHref="/vendor-portal"
-        />
-      </div>
+      <JobForm
+        action={saveRequirement}
+        {...job}
+        values={values}
+        openRequirements={openRequirements}
+        submitLabel="Save"
+        cancelHref="/vendor-portal"
+        initialClientId={clientId}
+        initialVendorId={vendorId}
+        requirement={{
+          ...terms,
+          // Marketing recruiter defaults to whoever creates it; team lead follows.
+          defaults: user
+            ? {
+                recruiterId: user.id,
+                teamLead: terms.recruiterLead[user.id] ?? "",
+              }
+            : undefined,
+        }}
+      />
     </div>
   );
 }

@@ -54,3 +54,12 @@
 body {
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 }
+
+/* Rich-text job descriptions (editor + read-only render). */
+.rich-text p { margin: 0.35rem 0; }
+.rich-text h2 { font-size: 1.05rem; font-weight: 600; margin: 0.75rem 0 0.35rem; }
+.rich-text h3, .rich-text h4 { font-size: 0.95rem; font-weight: 600; margin: 0.6rem 0 0.3rem; }
+.rich-text ul { list-style: disc; padding-left: 1.25rem; margin: 0.35rem 0; }
+.rich-text ol { list-style: decimal; padding-left: 1.25rem; margin: 0.35rem 0; }
+.rich-text a { color: rgb(79 70 229); text-decoration: underline; }
+.rich-text blockquote { border-left: 3px solid rgb(226 232 240); padding-left: 0.75rem; color: rgb(71 85 105); }

@@ -375,7 +375,7 @@ export function CandidatesTable({
               key={row.id}
               className={selected.has(row.id) ? "bg-indigo-50/60" : "hover:bg-slate-50"}
             >
-              <td className="w-8 px-3 align-middle">
+              <td className="w-8 px-3 py-3 align-top max-md:hidden">
                 <input
                   type="checkbox"
                   checked={selected.has(row.id)}

@@ -56,7 +56,7 @@ export function JobBulkBar({
       } else {
         toast({
           tone: "success",
-          title: `${changed} job${changed === 1 ? "" : "s"} → ${target.label}`,
+          title: `${changed} requirement${changed === 1 ? "" : "s"} → ${target.label}`,
           description: skipped > 0 ? `${skipped} skipped.` : undefined,
         });
       }
@@ -85,7 +85,7 @@ export function JobBulkBar({
               title={
                 enabled
                   ? undefined
-                  : `No selected job can be set to "${t.label}"`
+                  : `No selected requirement can be set to "${t.label}"`
               }
               onClick={() => onClick(t)}
             >
@@ -113,8 +113,8 @@ export function JobBulkBar({
           setConfirming(null);
           if (target) apply(target);
         }}
-        title={`Close ${n} job${n === 1 ? "" : "s"}?`}
-        description="Any open requirements on these jobs are cancelled; submissions are kept. Jobs already closed are skipped. You can reopen them later."
+        title={`Close ${n} requirement${n === 1 ? "" : "s"}?`}
+        description="Submissions are kept. Ones already closed are skipped. You can reopen them later."
         confirmLabel="Close"
         tone="danger"
       />

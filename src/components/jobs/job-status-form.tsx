@@ -1,6 +1,12 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { buttonClass } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
@@ -92,7 +98,8 @@ export function JobStatusForm({
   // not auto-close). `positions` is nullable on imported jobs → treat as 1.
   const seatsTarget = positions && positions > 0 ? positions : 1;
   const fillAction = actions.find((a) => a.next === "FILLED");
-  const seatsFilled = activePlacementCount >= seatsTarget && Boolean(fillAction);
+  const seatsFilled =
+    activePlacementCount >= seatsTarget && Boolean(fillAction);
 
   return (
     <form ref={formRef} action={formAction} className="space-y-2">
@@ -149,16 +156,13 @@ export function JobStatusForm({
           open
           onClose={() => setConfirming(null)}
           title={`${confirming.label}?`}
-          description={`This sets the job's status to ${JOB_STATUS_LABEL[confirming.next]}. You can reopen it later.`}
+          description={`This sets the status to ${JOB_STATUS_LABEL[confirming.next]}. You can reopen it later.`}
         >
           {willCascade(confirming) && (
             <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
               {openVprCount > 0 && (
                 <>
-                  This{" "}
-                  {confirming.next === "FILLED"
-                    ? "closes"
-                    : "cancels"}{" "}
+                  This {confirming.next === "FILLED" ? "closes" : "cancels"}{" "}
                   <strong>
                     {openVprCount} open requirement
                     {openVprCount === 1 ? "" : "s"}
@@ -173,7 +177,8 @@ export function JobStatusForm({
                     {inFlightCount} candidate{inFlightCount === 1 ? "" : "s"}
                   </strong>{" "}
                   {inFlightCount === 1 ? "is" : "are"} still in the pipeline —
-                  they stay, but the job will be {JOB_STATUS_LABEL[confirming.next].toLowerCase()}.
+                  they stay, but this will be{" "}
+                  {JOB_STATUS_LABEL[confirming.next].toLowerCase()}.
                 </>
               )}
             </p>

@@ -43,7 +43,8 @@ export function Table({
           "block w-full text-sm md:table",
           "[&_thead]:hidden md:[&_thead]:table-header-group",
           "[&_tbody]:block md:[&_tbody]:table-row-group",
-          "[&_tbody_tr]:block md:[&_tbody_tr]:table-row",
+          // Mobile card = flex column so the title cell can lead (order-first).
+          "[&_tbody_tr]:flex [&_tbody_tr]:flex-col md:[&_tbody_tr]:table-row",
           // Each mobile card is a positioning context for the stretched card
           // link, with a right gutter that keeps content clear of the chevron.
           "[&_tbody_tr]:relative [&_tbody_tr]:pr-8 md:[&_tbody_tr]:static md:[&_tbody_tr]:pr-0",
@@ -112,7 +113,7 @@ export function Td({
     return (
       <td
         className={cn(
-          "block px-3 py-2 text-[15px] text-slate-700",
+          "block px-3 py-2 pr-8 text-[15px] text-slate-700 max-md:order-first",
           "md:table-cell md:px-4 md:py-3 md:align-top md:text-sm",
           className,
         )}

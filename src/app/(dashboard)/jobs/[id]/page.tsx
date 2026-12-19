@@ -1,4 +1,5 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { RichText } from "@/components/ui/rich-text";
 import Link from "next/link";
 import { BackLink } from "@/components/ui/back-link";
 import { Pencil, Plus } from "lucide-react";
@@ -9,7 +10,10 @@ import { ActivityTimeline } from "@/components/timeline/activity-timeline";
 import { NotesSection } from "@/components/notes/notes-section";
 import { getJobDetail } from "@/server/queries/jobs";
 import { getJobSubmissions } from "@/server/queries/submissions";
-import { getRequirementsForJob } from "@/server/queries/requirements";
+import {
+  getRequirementsForJob,
+  requirementIdForJob,
+} from "@/server/queries/requirements";
 import { getTimelineFor } from "@/server/queries/timeline";
 import { getNotesFor } from "@/server/queries/notes";
 import { getCurrentUser, getScopedPrisma } from "@/lib/session";
@@ -88,12 +92,19 @@ export default async function JobDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const db = await getScopedPrisma();
   const { id } = await params;
   const sp = await searchParams;
-  const subsPage = parsePage(
-    Array.isArray(sp.subs) ? sp.subs[0] : sp.subs,
-  );
+  // Phase 4: the requirement page is the job page. This page only renders for
+  // a legacy job that has no requirement.
+  const reqId = await requirementIdForJob(id);
+  if (reqId) {
+    const subs = Array.isArray(sp.subs) ? sp.subs[0] : sp.subs;
+    redirect(
+      `/vendor-portal/${reqId}${subs ? `?subs=${encodeURIComponent(subs)}` : ""}`,
+    );
+  }
+  const db = await getScopedPrisma();
+  const subsPage = parsePage(Array.isArray(sp.subs) ? sp.subs[0] : sp.subs);
   const [
     job,
     { rows: submissions, total: submissionsTotal, page: submissionsPage },
@@ -166,7 +177,9 @@ export default async function JobDetailPage({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-semibold text-slate-900">{job.title}</h1>
+            <h1 className="text-xl font-semibold text-slate-900">
+              {job.title}
+            </h1>
             {isErased && <Badge tone="red">Erased</Badge>}
             {isTrashed && <Badge tone="amber">In trash</Badge>}
             <Badge tone={JOB_STATUS_TONE[job.status]}>
@@ -225,29 +238,57 @@ export default async function JobDetailPage({
       <Card title="Job summary">
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <SummaryItem label="Client">
-            <OrgEntityLink kind="client" id={job.clientId} name={job.client.name} isManager={canLinkOrg} />
+            <OrgEntityLink
+              kind="client"
+              id={job.clientId}
+              name={job.client.name}
+              isManager={canLinkOrg}
+            />
           </SummaryItem>
           <SummaryItem label="Vendor">
-            <OrgEntityLink kind="vendor" id={job.vendorId} name={job.vendor.name} isManager={canLinkOrg} />
+            <OrgEntityLink
+              kind="vendor"
+              id={job.vendorId}
+              name={job.vendor.name}
+              isManager={canLinkOrg}
+            />
           </SummaryItem>
           <SummaryItem label="Source">
             {job.sourceType === "SISTER_COMPANY" && job.sisterCompanySource ? (
-              <OrgEntityLink kind="source" id={job.sisterCompanySourceId} name={job.sisterCompanySource.name} isManager={canLinkOrg} />
+              <OrgEntityLink
+                kind="source"
+                id={job.sisterCompanySourceId}
+                name={job.sisterCompanySource.name}
+                isManager={canLinkOrg}
+              />
             ) : job.sourceType === "REFERRAL" && job.referrer ? (
-              <OrgEntityLink kind="referrer" id={job.referrerId} name={job.referrer.name} isManager={canLinkOrg} />
+              <OrgEntityLink
+                kind="referrer"
+                id={job.referrerId}
+                name={job.referrer.name}
+                isManager={canLinkOrg}
+              />
             ) : (
               jobSourceLabel(job)
             )}
           </SummaryItem>
           <SummaryItem label="Location">{job.location || "—"}</SummaryItem>
-          <SummaryItem label="Discipline"><DisciplineBadge discipline={job.discipline} /></SummaryItem>
-          <SummaryItem label="Client rate">{formatRate(job.clientRate, "Undisclosed")}</SummaryItem>
-          <SummaryItem label="Vendor rate">{formatRate(job.vendorRate)}</SummaryItem>
+          <SummaryItem label="Discipline">
+            <DisciplineBadge discipline={job.discipline} />
+          </SummaryItem>
+          <SummaryItem label="Client rate">
+            {formatRate(job.clientRate, "Undisclosed")}
+          </SummaryItem>
+          <SummaryItem label="Vendor rate">
+            {formatRate(job.vendorRate)}
+          </SummaryItem>
           <SummaryItem label="Created by">{job.createdBy.fullName}</SummaryItem>
           {/* D3: received = when the requirement arrived (the clock start);
               created = when it was logged. Time-to-1st-submission measures from
               received, not created. */}
-          <SummaryItem label="Received">{formatDate(job.receivedAt)}</SummaryItem>
+          <SummaryItem label="Received">
+            {formatDate(job.receivedAt)}
+          </SummaryItem>
           <SummaryItem label="Logged">{formatDate(job.createdAt)}</SummaryItem>
           <SummaryItem label="Time to 1st submission">
             {timeToFirstSubmissionLabel(
@@ -255,7 +296,9 @@ export default async function JobDetailPage({
               job.submissions[0]?.submittedAt ?? null,
             )}
           </SummaryItem>
-          <SummaryItem label="Last updated">{formatDate(job.updatedAt)}</SummaryItem>
+          <SummaryItem label="Last updated">
+            {formatDate(job.updatedAt)}
+          </SummaryItem>
           {/* Optional planning fields — only render the ones the recruiter
               actually filled in. */}
           {job.positions != null && (
@@ -329,8 +372,8 @@ export default async function JobDetailPage({
             <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
               Job description
             </dt>
-            <dd className="mt-0.5 whitespace-pre-wrap text-sm text-slate-800">
-              {job.description || "—"}
+            <dd className="mt-0.5 text-sm text-slate-800">
+              <RichText value={job.description} />
             </dd>
           </div>
           <div>
@@ -342,10 +385,12 @@ export default async function JobDetailPage({
             </dd>
           </div>
         </div>
-
       </Card>
 
-      <section id="requirements" className="scroll-mt-4 rounded-lg border border-slate-200 bg-white p-5">
+      <section
+        id="requirements"
+        className="scroll-mt-4 rounded-lg border border-slate-200 bg-white p-5"
+      >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-slate-700">
             Vendor portal requirements ({requirements.length})

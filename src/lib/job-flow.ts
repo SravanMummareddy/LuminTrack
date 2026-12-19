@@ -44,7 +44,7 @@ const CLOSE: JobStatusAction = {
 };
 const CANCEL: JobStatusAction = {
   next: "CANCELLED",
-  label: "Cancel job",
+  label: "Cancel",
   tone: "danger",
   confirm: true,
 };

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { Send } from "lucide-react";
 import { Table, Th, Td, cardLinkRaise } from "@/components/ui/table";
@@ -8,10 +9,12 @@ import { MobileSort } from "@/components/ui/mobile-sort";
 import { Badge } from "@/components/ui/badge";
 import { ColumnsMenu } from "@/components/ui/columns-menu";
 import {
-  REQUIREMENT_STATUS_LABEL,
-  REQUIREMENT_STATUS_TONE,
+  JOB_STATUS_LABEL,
+  JOB_STATUS_TONE,
   BENCH_ENGAGEMENT_LABEL,
 } from "@/lib/labels";
+import { JobBulkBar } from "@/components/jobs/job-bulk-bar";
+import { missingRequirementDetails } from "@/lib/requirement-missing";
 import {
   formatDate,
   formatRate,
@@ -31,7 +34,7 @@ type Column = {
   label: string;
   sortKey?: string;
   sortDefaultDir?: "asc" | "desc";
-  align?: "right";
+  align?: "right" | "center";
   defaultVisible: boolean;
   render: (
     row: VendorRequirementRow,
@@ -78,7 +81,11 @@ const COLUMNS: Column[] = [
           </span>
         </Td>
       ) : (
-        <Td label="ID" secondary className="whitespace-nowrap font-mono text-xs">
+        <Td
+          label="ID"
+          secondary
+          className="whitespace-nowrap font-mono text-xs"
+        >
           <Link
             href={`/vendor-portal/${r.id}`}
             className="text-indigo-600 hover:underline"
@@ -89,13 +96,62 @@ const COLUMNS: Column[] = [
       ),
   },
   {
+    key: "job",
+    label: "Title",
+    sortKey: "job",
+    defaultVisible: true,
+    render: (r) => {
+      const missing = missingRequirementDetails({
+        description: r.job.description,
+        location: r.job.location ?? r.location,
+        engagement: r.engagement,
+        billRate: r.billRate,
+        payRate: r.payRate,
+        payRateC2c: r.payRateC2c,
+        recruiterId: r.recruiterId,
+      });
+      return (
+        <Td heading className="min-w-[13rem]">
+          <Link
+            href={`/vendor-portal/${r.id}`}
+            className={`${cardLinkRaise} font-medium text-slate-800 hover:underline`}
+          >
+            {r.job.title}
+          </Link>
+          {missing.length > 0 && (
+            <span
+              title={`Missing: ${missing.map((m) => m.label).join(", ")}`}
+              className="ml-2 inline-block whitespace-nowrap rounded-full bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200"
+            >
+              {missing.length} missing
+            </span>
+          )}
+        </Td>
+      );
+    },
+  },
+  {
+    key: "status",
+    label: "Status",
+    sortKey: "status",
+    defaultVisible: true,
+    render: (r) => (
+      <Td label="Status">
+        <Badge tone={JOB_STATUS_TONE[r.job.status]}>
+          {JOB_STATUS_LABEL[r.job.status]}
+        </Badge>
+      </Td>
+    ),
+  },
+  // Hidden-by-default columns — the rest of the sheet's fields.
+  {
     key: "submissions",
     label: "Submissions",
     sortKey: "submissions",
-    align: "right",
+    align: "center",
     defaultVisible: true,
     render: (r) => (
-      <Td label="Submissions" className="text-right tabular-nums">
+      <Td label="Submissions" className="text-center tabular-nums">
         <Link
           href={`/vendor-portal/${r.id}`}
           className={
@@ -120,7 +176,9 @@ const COLUMNS: Column[] = [
       return (
         <Td label="Candidates">
           {r._count.submissions === 0 ? (
-            <span className="text-sm text-slate-400">No candidates yet</span>
+            <span className="whitespace-nowrap text-sm text-slate-400">
+              No candidates yet
+            </span>
           ) : (
             <Link
               href={`/vendor-portal/${r.id}`}
@@ -129,7 +187,7 @@ const COLUMNS: Column[] = [
               {r.submissions.map((s) => (
                 <span
                   key={s.id}
-                  className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700"
+                  className="whitespace-nowrap rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700"
                 >
                   {s.candidate?.fullName ?? "—"}
                 </span>
@@ -142,22 +200,6 @@ const COLUMNS: Column[] = [
         </Td>
       );
     },
-  },
-  {
-    key: "job",
-    label: "Job",
-    sortKey: "job",
-    defaultVisible: true,
-    render: (r) => (
-      <Td heading>
-        <Link
-          href={`/jobs/${r.job.id}`}
-          className={`${cardLinkRaise} font-medium text-slate-800 hover:underline`}
-        >
-          {r.job.title}
-        </Link>
-      </Td>
-    ),
   },
   {
     key: "vendor",
@@ -188,7 +230,7 @@ const COLUMNS: Column[] = [
     align: "right",
     defaultVisible: true,
     render: (r) => (
-      <Td label="Pay" className="text-right tabular-nums">
+      <Td label="Pay" className="whitespace-nowrap text-right tabular-nums">
         {formatVprPay(r)}
       </Td>
     ),
@@ -238,20 +280,6 @@ const COLUMNS: Column[] = [
       </Td>
     ),
   },
-  {
-    key: "status",
-    label: "Status",
-    sortKey: "status",
-    defaultVisible: true,
-    render: (r) => (
-      <Td label="Status">
-        <Badge tone={REQUIREMENT_STATUS_TONE[r.status]}>
-          {REQUIREMENT_STATUS_LABEL[r.status]}
-        </Badge>
-      </Td>
-    ),
-  },
-  // Hidden-by-default columns — the rest of the sheet's fields.
   {
     key: "teamLead",
     label: "Team lead",
@@ -315,8 +343,11 @@ export function VendorRequirementsTable({
   pageOffset = 0,
   countLabel,
   submitCandidateId,
+  canBulk = false,
 }: {
   rows: VendorRequirementRow[];
+  /** Managers: row checkboxes + bulk status (acts on each row's job). */
+  canBulk?: boolean;
   pageOffset?: number;
   /** e.g. "22 requirements" — shown before the column count. */
   countLabel?: string;
@@ -329,6 +360,22 @@ export function VendorRequirementsTable({
     STORAGE_VERSION,
     DEFAULTS,
   );
+
+  // Selection is by JOB id — the bulk status action changes the job, and its
+  // requirement follows (syncRequirementsTx).
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const pageIds = rows.map((r) => r.job.id);
+  const allSelected =
+    pageIds.length > 0 && pageIds.every((id) => selected.has(id));
+  const toggle = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const checkboxClass =
+    "h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-2 focus:ring-indigo-200";
 
   const byKey = new Map(COLUMNS.map((c) => [c.key, c]));
   const orderedCols = prefs.order
@@ -352,6 +399,16 @@ export function VendorRequirementsTable({
         />
       </div>
 
+      {canBulk && selected.size > 0 && (
+        <JobBulkBar
+          selectedIds={[...selected]}
+          selectedStatuses={rows
+            .filter((r) => selected.has(r.job.id))
+            .map((r) => r.job.status)}
+          onDone={() => setSelected(new Set())}
+        />
+      )}
+
       <MobileSort
         options={visibleCols
           .filter((c) => c.sortKey)
@@ -365,6 +422,19 @@ export function VendorRequirementsTable({
       <Table>
         <thead className="border-b border-slate-200 bg-slate-50">
           <tr>
+            {canBulk && (
+              <Th className="w-8">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={() =>
+                    setSelected(allSelected ? new Set() : new Set(pageIds))
+                  }
+                  aria-label="Select all on this page"
+                  className={checkboxClass}
+                />
+              </Th>
+            )}
             {visibleCols.map((c) =>
               c.sortKey ? (
                 <SortableHeader
@@ -377,7 +447,13 @@ export function VendorRequirementsTable({
               ) : (
                 <Th
                   key={c.key}
-                  className={c.align === "right" ? "text-right" : ""}
+                  className={
+                    c.align === "right"
+                      ? "text-right"
+                      : c.align === "center"
+                        ? "text-center"
+                        : ""
+                  }
                 >
                   {c.label}
                 </Th>
@@ -388,6 +464,17 @@ export function VendorRequirementsTable({
         <tbody className="divide-y divide-slate-100">
           {rows.map((row, idx) => (
             <tr key={row.id} className="hover:bg-slate-50">
+              {canBulk && (
+                <Td className="w-8 max-md:hidden">
+                  <input
+                    type="checkbox"
+                    checked={selected.has(row.job.id)}
+                    onChange={() => toggle(row.job.id)}
+                    aria-label={`Select ${row.job.title}`}
+                    className={checkboxClass}
+                  />
+                </Td>
+              )}
               {visibleCols.map((c) => (
                 <RenderCell
                   key={c.key}

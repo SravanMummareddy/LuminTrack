@@ -4,7 +4,10 @@ import { revalidatePath } from "next/cache";
 import { getScopedPrisma, requireUser } from "@/lib/session";
 import { logActivity } from "@/server/activity";
 import { hashPair } from "@/server/submission-create";
-import { interviewRoundSchema, logResultSchema } from "@/lib/validation/interview";
+import {
+  interviewRoundSchema,
+  logResultSchema,
+} from "@/lib/validation/interview";
 import { toFieldErrors } from "@/lib/validation/common";
 import {
   applyResultCoupling,
@@ -22,7 +25,6 @@ import {
 import {
   stageForRoundType,
   isTerminal,
-  resumeFlag,
   statusForResult,
   advanceBlock,
 } from "@/lib/submission-flow";
@@ -107,20 +109,13 @@ function logResultToast(
   result: InterviewResult,
   outcome: CouplingOutcome,
 ): { title: string; description?: string } {
-  if (outcome.blockedNoResume)
-    return {
-      title: "Result logged — candidate not yet Selected",
-      description:
-        "Attach a résumé (or waive it) on the submission to mark the candidate Selected.",
-    };
   // Report what the coupling ACTUALLY did (outcome.coupled), not just the chosen
   // result — a decisive result that wasn't a valid move (terminal submission,
   // already past that stage, vendor round) falls through to a neutral notice.
   if (outcome.coupled === "SELECTED")
     return { title: "Candidate marked Selected" };
   if (outcome.coupled === "REJECTED") return { title: "Candidate rejected" };
-  if (outcome.coupled === "ON_HOLD")
-    return { title: "Submission put on hold" };
+  if (outcome.coupled === "ON_HOLD") return { title: "Submission put on hold" };
   // A decisive result whose forward move the pipeline gate refused — tell the
   // recruiter it saved but didn't advance, and why, instead of a silent "recorded".
   if (outcome.blockedAdvance)
@@ -130,7 +125,10 @@ function logResultToast(
     };
   switch (result) {
     case "NEED_ANOTHER_ROUND":
-      return { title: "Result logged", description: "Add the next round to continue." };
+      return {
+        title: "Result logged",
+        description: "Add the next round to continue.",
+      };
     case "WAITING":
       return { title: "Saved — still awaiting the decision" };
     case "NO_SHOW":
@@ -195,7 +193,7 @@ export async function logInterviewResult(
   // the Selected/Rejected timeline entry lines up with the round, not "now".
   const eventAt = couplingEventAt(round.scheduledAt);
 
-  let outcome: CouplingOutcome = { coupled: null, blockedNoResume: false };
+  let outcome: CouplingOutcome = { coupled: null };
 
   await db.$transaction(async (tx) => {
     await tx.interviewRound.update({
@@ -272,16 +270,13 @@ export async function createInterviewRound(
       error: `This submission is closed (${SUBMISSION_STATUS_LABEL[submission.status]}). Reopen it before adding interview rounds.`,
     };
 
-  // Set when the round is added but the status can't advance because no résumé is
-  // attached — surfaced as a notice so the recruiter isn't left guessing.
-  let advanceSkippedNoResume = false;
   // Set when the stage advance is refused by the pipeline gate — e.g. an earlier
   // stage's round is still WAITING. Adding a round must obey the SAME leave-gate
   // the manual advance does, so a later round can't skip an unresolved one.
   let advanceBlockedReason: string | null = null;
   // H2: a round added in "Already happened" mode may carry a decisive result;
   // captured out here so the return can report what the coupling did.
-  let couplingOutcome: CouplingOutcome = { coupled: null, blockedNoResume: false };
+  let couplingOutcome: CouplingOutcome = { coupled: null };
   let couplingResult: InterviewResult = "WAITING";
 
   await db.$transaction(async (tx) => {
@@ -314,7 +309,8 @@ export async function createInterviewRound(
         // Like interviewPlatform, a meeting link only belongs on a VIDEO round —
         // null it otherwise so a crafted post can't attach a join link to a
         // phone/in-person round (the UI already unmounts the field).
-        meetingLink: d.interviewMode === "VIDEO" ? (d.meetingLink ?? null) : null,
+        meetingLink:
+          d.interviewMode === "VIDEO" ? (d.meetingLink ?? null) : null,
         scheduledAt: d.scheduledAt ?? null,
         scheduledTimezone: d.scheduledTimezone ?? null,
         ...supportFields(d),
@@ -357,9 +353,7 @@ export async function createInterviewRound(
         select: { interviewType: true, result: true, roundOrder: true },
       });
       const blocked = advanceBlock(sub.status, target, roundsSoFar);
-      if (resumeFlag(sub) === "missing") {
-        advanceSkippedNoResume = true;
-      } else if (blocked) {
+      if (blocked) {
         advanceBlockedReason = blocked;
       } else {
         // Stamp the stage-entry time at the interview date for a round that
@@ -427,21 +421,8 @@ export async function createInterviewRound(
 
   // A decisive result on a just-added round reports what the coupling did,
   // taking precedence over the plain "round added" / résumé-skip notices.
-  if (
-    couplingOutcome.coupled ||
-    couplingOutcome.blockedNoResume ||
-    couplingOutcome.blockedAdvance
-  )
+  if (couplingOutcome.coupled || couplingOutcome.blockedAdvance)
     return { ok: true, toast: logResultToast(couplingResult, couplingOutcome) };
-  if (advanceSkippedNoResume)
-    return {
-      ok: true,
-      toast: {
-        title: "Round added — status not advanced",
-        description:
-          "Attach a résumé (or waive it) to move this submission into the interview stage.",
-      },
-    };
   if (advanceBlockedReason)
     return {
       ok: true,
@@ -498,7 +479,7 @@ export async function updateInterviewRound(
   // H2: editing a round's result to a decisive outcome drives the submission too,
   // so the full-edit path can't drift from the submission the way the old
   // record-in-two-places flow did.
-  let outcome: CouplingOutcome = { coupled: null, blockedNoResume: false };
+  let outcome: CouplingOutcome = { coupled: null };
 
   await db.$transaction(async (tx) => {
     await tx.interviewRound.update({
@@ -514,7 +495,8 @@ export async function updateInterviewRound(
         // Like interviewPlatform, a meeting link only belongs on a VIDEO round —
         // null it otherwise so a crafted post can't attach a join link to a
         // phone/in-person round (the UI already unmounts the field).
-        meetingLink: d.interviewMode === "VIDEO" ? (d.meetingLink ?? null) : null,
+        meetingLink:
+          d.interviewMode === "VIDEO" ? (d.meetingLink ?? null) : null,
         scheduledAt: d.scheduledAt ?? null,
         scheduledTimezone: d.scheduledTimezone ?? null,
         ...supportFields(d),
@@ -589,7 +571,7 @@ export async function updateInterviewRound(
   revalidatePath("/submissions");
   revalidatePath(`/jobs/${existing.submission.jobId}`);
   revalidatePath(`/candidates/${existing.submission.candidateId}`);
-  if (outcome.coupled || outcome.blockedNoResume)
+  if (outcome.coupled)
     return { ok: true, toast: logResultToast(d.result, outcome) };
   return { ok: true };
 }

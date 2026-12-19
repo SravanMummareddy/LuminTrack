@@ -19,7 +19,7 @@ import {
   formatVendorDisplayId,
   formatSourceDisplayId,
   formatReferrerDisplayId,
-  formatJobDisplayId,
+  formatJobRef,
   formatDate,
 } from "@/lib/format";
 import { JOB_STATUS_LABEL } from "@/lib/labels";
@@ -27,24 +27,65 @@ import type { ContactKind } from "@/lib/contact-kinds";
 
 const META: Record<
   OrgEntityKind,
-  { label: string; tab: string; displayId: (e: { seq: number }) => string; contactKind: ContactKind | null }
+  {
+    label: string;
+    tab: string;
+    displayId: (e: { seq: number }) => string;
+    contactKind: ContactKind | null;
+  }
 > = {
-  client: { label: "Client", tab: "clients", displayId: formatClientDisplayId, contactKind: "client" },
-  vendor: { label: "Vendor", tab: "vendors", displayId: formatVendorDisplayId, contactKind: "vendor" },
-  source: { label: "Source", tab: "sister-companies", displayId: formatSourceDisplayId, contactKind: "source" },
-  referrer: { label: "Referrer", tab: "referrers", displayId: formatReferrerDisplayId, contactKind: null },
+  client: {
+    label: "Client",
+    tab: "clients",
+    displayId: formatClientDisplayId,
+    contactKind: "client",
+  },
+  vendor: {
+    label: "Vendor",
+    tab: "vendors",
+    displayId: formatVendorDisplayId,
+    contactKind: "vendor",
+  },
+  source: {
+    label: "Source",
+    tab: "sister-companies",
+    displayId: formatSourceDisplayId,
+    contactKind: "source",
+  },
+  referrer: {
+    label: "Referrer",
+    tab: "referrers",
+    displayId: formatReferrerDisplayId,
+    contactKind: null,
+  },
 };
 
-function SummaryItem({ label, children }: { label: string; children: React.ReactNode }) {
+function SummaryItem({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
   return (
     <div>
-      <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">{label}</dt>
+      <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+        {label}
+      </dt>
       <dd className="mt-0.5 text-sm text-slate-800">{children}</dd>
     </div>
   );
 }
 
-function Card({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+function Card({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <section className="rounded-xl border border-slate-200 bg-white">
       <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
@@ -100,7 +141,9 @@ export default async function OrgEntityDetailPage({
             {detail.location ? ` · ${detail.location}` : ""}
           </p>
         </div>
-        <LinkButton href={`/settings?tab=${meta.tab}&edit=${detail.id}`}>Edit</LinkButton>
+        <LinkButton href={`/settings?tab=${meta.tab}&edit=${detail.id}`}>
+          Edit
+        </LinkButton>
       </div>
 
       <section className="rounded-xl border border-slate-200 bg-white p-5">
@@ -108,7 +151,9 @@ export default async function OrgEntityDetailPage({
           {detail.kind === "referrer" ? (
             <SummaryItem label="Company">{detail.company || "—"}</SummaryItem>
           ) : (
-            <SummaryItem label="Contact person">{detail.contactPerson || "—"}</SummaryItem>
+            <SummaryItem label="Contact person">
+              {detail.contactPerson || "—"}
+            </SummaryItem>
           )}
           <SummaryItem label="Email">{detail.email || "—"}</SummaryItem>
           <SummaryItem label="Phone">{detail.phone || "—"}</SummaryItem>
@@ -116,7 +161,9 @@ export default async function OrgEntityDetailPage({
             <SummaryItem label="Location">{detail.location || "—"}</SummaryItem>
           )}
           {detail.recruitedByLabel != null && (
-            <SummaryItem label="Recruited by">{detail.recruitedByLabel}</SummaryItem>
+            <SummaryItem label="Recruited by">
+              {detail.recruitedByLabel}
+            </SummaryItem>
           )}
           <SummaryItem label="Notes">{detail.notes || "—"}</SummaryItem>
           <SummaryItem label="Added by">
@@ -144,11 +191,16 @@ export default async function OrgEntityDetailPage({
             }
           >
             {detail.contacts.length === 0 ? (
-              <p className="px-4 py-6 text-center text-sm text-slate-400">No contacts yet.</p>
+              <p className="px-4 py-6 text-center text-sm text-slate-400">
+                No contacts yet.
+              </p>
             ) : (
               <ul className="divide-y divide-slate-100">
                 {detail.contacts.map((c) => (
-                  <li key={c.id} className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-sm">
+                  <li
+                    key={c.id}
+                    className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-sm"
+                  >
                     <span className="font-medium text-slate-800">{c.name}</span>
                     {c.isPrimary && (
                       <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-600">
@@ -156,7 +208,9 @@ export default async function OrgEntityDetailPage({
                       </span>
                     )}
                     {c.role && <span className="text-slate-500">{c.role}</span>}
-                    <span className="ml-auto text-slate-500">{c.email || c.phone || ""}</span>
+                    <span className="ml-auto text-slate-500">
+                      {c.email || c.phone || ""}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -164,19 +218,29 @@ export default async function OrgEntityDetailPage({
           </Card>
         )}
 
-        <Card title={`Jobs using this (${detail.jobs.length})`}>
+        <Card title={`Requirements using this (${detail.jobs.length})`}>
           {detail.jobs.length === 0 ? (
-            <p className="px-4 py-6 text-center text-sm text-slate-400">No jobs reference this yet.</p>
+            <p className="px-4 py-6 text-center text-sm text-slate-400">
+              No requirements reference this yet.
+            </p>
           ) : (
             <ul className="divide-y divide-slate-100">
               {detail.jobs.map((j) => (
-                <li key={j.id} className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-sm">
-                  <Link href={`/jobs/${j.id}`} className="font-mono text-xs font-semibold text-indigo-600 hover:underline">
-                    {formatJobDisplayId(j)}
+                <li
+                  key={j.id}
+                  className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-sm"
+                >
+                  <Link
+                    href={`/jobs/${j.id}`}
+                    className="font-mono text-xs font-semibold text-indigo-600 hover:underline"
+                  >
+                    {formatJobRef(j)}
                   </Link>
                   <span className="text-slate-700">{j.title}</span>
                   <span className="ml-auto text-xs text-slate-500">
-                    {JOB_STATUS_LABEL[j.status as keyof typeof JOB_STATUS_LABEL] ?? j.status}
+                    {JOB_STATUS_LABEL[
+                      j.status as keyof typeof JOB_STATUS_LABEL
+                    ] ?? j.status}
                   </span>
                 </li>
               ))}

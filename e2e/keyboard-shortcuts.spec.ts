@@ -33,14 +33,14 @@ test.describe("keyboard shortcuts (admin)", () => {
     ).toBeHidden();
   });
 
-  test("'g' then 'j' navigates to Jobs", async ({ page }) => {
+  test("'g' then 'j' navigates to Requirements", async ({ page }) => {
     await page.goto("/");
     await page.waitForTimeout(HYDRATE_MS);
     await page.keyboard.press("g");
     await page.keyboard.press("j");
-    await expect(page).toHaveURL(/\/jobs/);
+    await expect(page).toHaveURL(/\/vendor-portal/);
     await expect(
-      page.getByRole("heading", { name: "Jobs", level: 1 }),
+      page.getByRole("heading", { name: "Requirements", level: 1 }),
     ).toBeVisible();
   });
 

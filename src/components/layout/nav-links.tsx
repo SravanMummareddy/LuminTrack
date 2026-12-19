@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
-  Briefcase,
   ClipboardList,
   Users,
   Send,
@@ -36,12 +35,15 @@ type NavGroup = {
 // Grouped so the sidebar reads as a workflow: overview → requirements → people →
 // pipeline → insights → settings. Order is meaningful; keep groups intact.
 const NAV_GROUPS: NavGroup[] = [
-  { items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard, exact: true }] },
+  {
+    items: [
+      { href: "/", label: "Dashboard", icon: LayoutDashboard, exact: true },
+    ],
+  },
   {
     label: "Requirements",
     items: [
-      { href: "/jobs", label: "Jobs", icon: Briefcase },
-      { href: "/vendor-portal", label: "Vendor Portal Requirements", icon: ClipboardList },
+      { href: "/vendor-portal", label: "Requirements", icon: ClipboardList },
     ],
   },
   {
@@ -67,7 +69,10 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/org-chart", label: "Org chart", icon: Network },
     ],
   },
-  { divider: true, items: [{ href: "/settings", label: "Settings", icon: Settings }] },
+  {
+    divider: true,
+    items: [{ href: "/settings", label: "Settings", icon: Settings }],
+  },
 ];
 
 // The restricted tier (recruiter + team lead) sees the operational surface only:
@@ -76,10 +81,11 @@ const NAV_GROUPS: NavGroup[] = [
 // task view. Managers get the full NAV_GROUPS.
 function navGroupsFor(isManager: boolean): NavGroup[] {
   if (isManager) return NAV_GROUPS;
-  return NAV_GROUPS.filter((g) => g.label !== "Insights" && !g.divider).map((g) =>
-    g.items[0]?.href === "/"
-      ? { ...g, items: [{ ...g.items[0], label: "My Work" }] }
-      : g,
+  return NAV_GROUPS.filter((g) => g.label !== "Insights" && !g.divider).map(
+    (g) =>
+      g.items[0]?.href === "/"
+        ? { ...g, items: [{ ...g.items[0], label: "My Work" }] }
+        : g,
   );
 }
 

@@ -58,7 +58,8 @@ export function JobDangerZone({
               Download archive
             </div>
             <p className="text-xs text-slate-500">
-              Zip of the requisition + its submissions and requirements — to your device.
+              Zip of the requisition + its submissions and requirements — to
+              your device.
             </p>
           </div>
           <a href={archiveHref} className={buttonClass("secondary")}>
@@ -93,33 +94,31 @@ export function JobDangerZone({
           <input type="hidden" name="id" value={jobId} />
           {!retired && (
             <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-              This job is still open. Moving it to trash will{" "}
-              <strong>close</strong> it first, then hide it.
+              This is still open. Moving it to trash will <strong>close</strong>{" "}
+              it first, then hide it.
             </p>
           )}
           <p className="text-sm text-slate-600">
-            The job is hidden from lists, search, and reports. You can restore it
-            for{" "}
+            It&apos;s hidden from lists, search, and reports. You can restore it for{" "}
             <span className="font-medium text-slate-900">
               {retentionDays} days
             </span>
-            , after which it&apos;s permanently erased. Its open requirements are
-            cancelled; submissions are kept.
+            , after which it&apos;s permanently erased. Submissions are kept.
           </p>
 
           {blockedByPlacement ? (
             <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-              This job has{" "}
+              This has{" "}
               <strong>
                 {activePlacementCount} active placement
                 {activePlacementCount === 1 ? "" : "s"}
               </strong>{" "}
               — end{activePlacementCount === 1 ? " it" : " them"} before moving
-              the job to trash.
+              it to trash.
             </p>
           ) : hasLinks ? (
             <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-              Still linked to this job:
+              Still linked:
               <ul className="mt-1 list-disc pl-5">
                 {openVprCount > 0 && (
                   <li>
@@ -133,8 +132,8 @@ export function JobDangerZone({
                 {inFlightCount > 0 && (
                   <li>
                     <strong>
-                      {inFlightCount} candidate{inFlightCount === 1 ? "" : "s"} in
-                      the pipeline
+                      {inFlightCount} candidate{inFlightCount === 1 ? "" : "s"}{" "}
+                      in the pipeline
                     </strong>{" "}
                     — kept (their submissions stay)
                   </li>
