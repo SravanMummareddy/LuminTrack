@@ -44,6 +44,6 @@ test.describe("list tables — submissions (admin)", () => {
   test("a status filter is reflected as an active pill", async ({ page }) => {
     await page.goto("/submissions?status=ON_HOLD");
     // FilterBar renders the applied filter as "Status: On Hold".
-    await expect(page.getByText(/Status:\s*On Hold/)).toBeVisible();
+    await expect(page.getByText(/Status:\s*On hold/)).toBeVisible();
   });
 });

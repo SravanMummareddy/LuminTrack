@@ -48,7 +48,7 @@ test.describe("bulk multi-select across mixed states (admin)", () => {
     // ── Bulk HOLD ──────────────────────────────────────────────────────────
     await page.getByRole("button", { name: "Hold", exact: true }).click();
     // 2 moved (Submitted, Selected); 3 skipped (Offer accepted + 2 terminal).
-    await expect(page.getByText(/2 submissions? → On Hold/)).toBeVisible();
+    await expect(page.getByText(/2 submissions? → On hold/)).toBeVisible();
 
     let now = await getSubmissionStatuses(rows.map((r) => r.subId));
     expect(now[submitted.subId], "Submitted → On Hold").toBe("ON_HOLD");

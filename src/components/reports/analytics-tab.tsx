@@ -263,7 +263,7 @@ export async function AnalyticsTab({
 
       <Card
         title="Recruiter aging — stale submissions"
-        description="Submissions older than 14 days still in early pipeline stages (Submitted / Resume Picked / Vendor Screening / Client Interview)."
+        description="Submissions older than 14 days still in early pipeline stages (Submitted / Resume picked / Vendor screening / Client interview)."
       >
         {data.recruiterAging.total === 0 ? (
           <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">
