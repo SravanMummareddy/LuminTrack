@@ -71,7 +71,7 @@ function SummaryItem({
 }) {
   return (
     <div>
-      <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
         {label}
       </dt>
       <dd className="mt-0.5 min-w-0 text-sm text-slate-800 [overflow-wrap:anywhere]">{children}</dd>
@@ -193,7 +193,7 @@ export default async function OrgEntityDetailPage({
             }
           >
             {detail.contacts.length === 0 ? (
-              <p className="px-4 py-6 text-center text-sm text-slate-400">
+              <p className="px-4 py-6 text-center text-sm text-slate-500">
                 No contacts yet.
               </p>
             ) : (
@@ -222,7 +222,7 @@ export default async function OrgEntityDetailPage({
 
         <Card title={`Requirements using this (${detail.jobs.length})`}>
           {detail.jobs.length === 0 ? (
-            <p className="px-4 py-6 text-center text-sm text-slate-400">
+            <p className="px-4 py-6 text-center text-sm text-slate-500">
               No requirements reference this yet.
             </p>
           ) : (

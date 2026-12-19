@@ -41,7 +41,7 @@ export function AdminToolsDisclosure({
       >
         <span className="text-sm">
           <span className="font-semibold text-slate-700">Admin tools</span>
-          <span className="text-slate-400">
+          <span className="text-slate-500">
             {" "}
             — Audit log · Export data
           </span>

@@ -90,7 +90,7 @@ export function SavedViews({
       {open && (
         <div className="absolute right-0 top-full z-30 mt-1.5 min-w-56 rounded-lg border border-slate-200 bg-white p-1.5 text-sm shadow-lg">
           {views.length === 0 ? (
-            <p className="px-2.5 py-1.5 text-xs text-slate-400">
+            <p className="px-2.5 py-1.5 text-xs text-slate-500">
               No saved views yet.
             </p>
           ) : (
@@ -121,7 +121,7 @@ export function SavedViews({
                       type="button"
                       aria-label={`Remove view ${v.name}`}
                       onClick={() => deleteView(v.name)}
-                      className="shrink-0 rounded p-0.5 text-slate-400 opacity-0 transition hover:text-red-600 group-hover:opacity-100"
+                      className="shrink-0 rounded p-0.5 text-slate-500 opacity-0 transition hover:text-red-600 group-hover:opacity-100"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>

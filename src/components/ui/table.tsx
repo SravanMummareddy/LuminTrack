@@ -148,7 +148,7 @@ export function Td({
       )}
     >
       {label && (
-        <span className="w-28 shrink-0 text-left text-xs font-medium uppercase tracking-wide text-slate-400 md:hidden">
+        <span className="w-28 shrink-0 text-left text-xs font-medium uppercase tracking-wide text-slate-500 md:hidden">
           {label}
         </span>
       )}

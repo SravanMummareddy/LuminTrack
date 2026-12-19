@@ -153,7 +153,7 @@ export default async function BenchConsultantDetailPage({
             Linked to candidate {formatCandidateDisplayId(c.candidate)}
           </Link>
         ) : (
-          <span className="text-sm text-slate-400">No linked candidate</span>
+          <span className="text-sm text-slate-500">No linked candidate</span>
         )}
       </div>
 

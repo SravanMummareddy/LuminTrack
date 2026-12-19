@@ -176,7 +176,7 @@ const COLUMNS: Column[] = [
       return (
         <Td label="Candidates">
           {r._count.submissions === 0 ? (
-            <span className="whitespace-nowrap text-sm text-slate-400">
+            <span className="whitespace-nowrap text-sm text-slate-500">
               No candidates yet
             </span>
           ) : (
@@ -193,7 +193,7 @@ const COLUMNS: Column[] = [
                 </span>
               ))}
               {extra > 0 && (
-                <span className="text-xs text-slate-400">+{extra}</span>
+                <span className="text-xs text-slate-500">+{extra}</span>
               )}
             </Link>
           )}

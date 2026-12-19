@@ -202,7 +202,7 @@ function SectionHead({
       <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500">
         {label}
       </h2>
-      <span className="text-xs font-semibold text-slate-400">{count}</span>
+      <span className="text-xs font-semibold text-slate-500">{count}</span>
     </div>
   );
 }
@@ -256,7 +256,7 @@ function FullList({
 
 function Empty() {
   return (
-    <p className="rounded-md border border-dashed border-slate-200 px-3 py-10 text-center text-sm text-slate-400">
+    <p className="rounded-md border border-dashed border-slate-200 px-3 py-10 text-center text-sm text-slate-500">
       Nothing here — you&apos;re all clear. ✓
     </p>
   );

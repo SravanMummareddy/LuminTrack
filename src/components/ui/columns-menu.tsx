@@ -94,7 +94,7 @@ export function ColumnsMenu({
       >
         <SlidersHorizontal className="h-3.5 w-3.5" />
         Columns
-        <span className="tabular-nums text-slate-400" suppressHydrationWarning>
+        <span className="tabular-nums text-slate-500" suppressHydrationWarning>
           {columns.filter((c) => prefs.visible.includes(c.key)).length}/{columns.length}
         </span>
       </button>
@@ -154,7 +154,7 @@ export function ColumnsMenu({
                     onClick={() => moveBy(c.key, -1)}
                     disabled={isFirst}
                     aria-label={`Move ${c.label} up`}
-                    className="rounded p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-30 sm:p-1"
+                    className="rounded p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-30 sm:p-1"
                   >
                     <ArrowUp className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                   </button>
@@ -163,7 +163,7 @@ export function ColumnsMenu({
                     onClick={() => moveBy(c.key, 1)}
                     disabled={isLast}
                     aria-label={`Move ${c.label} down`}
-                    className="rounded p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-30 sm:p-1"
+                    className="rounded p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-30 sm:p-1"
                   >
                     <ArrowDown className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                   </button>

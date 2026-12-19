@@ -94,7 +94,7 @@ export function OnboardingChecklist({
             <div className="min-w-0 flex-1">
               <p
                 className={`text-sm font-medium ${
-                  step.done ? "text-slate-400 line-through" : "text-slate-800"
+                  step.done ? "text-slate-500 line-through" : "text-slate-800"
                 }`}
               >
                 {step.title}

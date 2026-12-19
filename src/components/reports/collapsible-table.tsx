@@ -28,7 +28,7 @@ export function CollapsibleTable({
     return (
       <>
         {emptyState ?? (
-          <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">
+          <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
             No data for the selected filters.
           </p>
         )}

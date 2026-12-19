@@ -144,7 +144,7 @@ export function DocumentsManager({
       )}
 
       {documents.length === 0 ? (
-        <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">
+        <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
           No documents yet. Add identity, work authorization, education, or
           employment records as needed.
         </p>
@@ -193,7 +193,7 @@ export function DocumentsManager({
                 {open && (
                   <div className="border-t border-slate-200 px-4 py-3">
                     {docs.length === 0 ? (
-                      <p className="py-2 text-xs text-slate-400">
+                      <p className="py-2 text-xs text-slate-500">
                         No {cat.title.toLowerCase()} documents yet.
                       </p>
                     ) : (

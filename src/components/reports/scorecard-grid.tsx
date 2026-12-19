@@ -154,7 +154,7 @@ export function ScorecardGrid({ scorecard }: { scorecard: MonthlyScorecard }) {
             <tr>
               <td
                 colSpan={1 + groupHeaders.length * metricsPerGroup}
-                className="px-3 py-8 text-center text-sm text-slate-400"
+                className="px-3 py-8 text-center text-sm text-slate-500"
               >
                 No active recruiters to score for this month.
               </td>
@@ -247,7 +247,7 @@ function TeamSection({
           <td className="sticky left-0 z-10 bg-white px-3 py-1.5 text-left">
             <span className="font-medium text-slate-800">{r.recruiterName}</span>
             {r.empId && (
-              <span className="ml-1 font-mono text-[11px] text-slate-400">
+              <span className="ml-1 font-mono text-[11px] text-slate-500">
                 {r.empId}
               </span>
             )}

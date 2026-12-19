@@ -110,7 +110,7 @@ export function Pagination({
               className="h-8 w-16 rounded-md border border-slate-300 bg-white px-2 text-center text-sm tabular-nums focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
               aria-label={`Go to page (1 to ${totalPages})`}
             />
-            <span className="whitespace-nowrap text-slate-400">of {totalPages}</span>
+            <span className="whitespace-nowrap text-slate-500">of {totalPages}</span>
           </form>
         ) : null}
 
@@ -129,7 +129,7 @@ export function Pagination({
 
         {pageItems(page, totalPages).map((item, i) =>
           item === "gap" ? (
-            <span key={`gap-${i}`} className="px-1 text-sm text-slate-400">
+            <span key={`gap-${i}`} className="px-1 text-sm text-slate-500">
               …
             </span>
           ) : item === page ? (

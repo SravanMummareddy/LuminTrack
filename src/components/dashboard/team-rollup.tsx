@@ -12,7 +12,7 @@ import type { TeamRollup } from "@/server/pending";
 export function TeamRollupCards({ teams }: { teams: TeamRollup[] }) {
   if (teams.length === 0)
     return (
-      <p className="rounded-md border border-dashed border-slate-200 px-3 py-6 text-center text-sm text-slate-400">
+      <p className="rounded-md border border-dashed border-slate-200 px-3 py-6 text-center text-sm text-slate-500">
         No teams yet.
       </p>
     );

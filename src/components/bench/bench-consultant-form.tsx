@@ -426,7 +426,7 @@ export function BenchConsultantForm({
           </Field>
           <NullableField label="A Visa" htmlFor="aVisa" name="aVisa" naLabel="N/A" na={aVisaNa} onToggleNa={(v) => { markDirty(); setAVisaNa(v); if (v) setFields((f) => ({ ...f, aVisa: "" })); }} error={errors.aVisa} hint="Additional / secondary visa.">
             {aVisaNa ? (
-              <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-400">N/A</div>
+              <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">N/A</div>
             ) : (
               <SuggestInput id="aVisa" name="aVisa" value={fields.aVisa} options={VISA_OPTIONS} maxResults={VISA_OPTIONS.length} onChange={set("aVisa")} placeholder="e.g. GC-EAD" />
             )}

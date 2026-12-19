@@ -395,7 +395,7 @@ export function CandidateForm({
               {parsedSkills.some((s) => !featured.includes(s)) && (
                 <>
                   <div className="mt-3 flex items-center gap-2">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
                       {featured.length === 0 ? "Tap to feature" : "More skills"}
                     </p>
                     <div className="h-px flex-1 bg-slate-200" />
@@ -415,7 +415,7 @@ export function CandidateForm({
                             className={
                               "inline-flex max-w-[14rem] items-center gap-1 rounded-md border px-2 py-1 text-xs transition " +
                               (disabled
-                                ? "cursor-not-allowed border-slate-200 bg-white text-slate-400"
+                                ? "cursor-not-allowed border-slate-200 bg-white text-slate-500"
                                 : "border-slate-300 bg-white text-slate-700 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-900")
                             }
                           >
@@ -593,7 +593,7 @@ function QuickAddReferrerDialog({
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <div className="flex items-center border-b border-slate-200 px-5 py-3">
           <h3 className="text-sm font-bold text-slate-800">New source</h3>
-          <button type="button" onClick={onClose} className="ml-auto rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close">✕</button>
+          <button type="button" onClick={onClose} className="ml-auto rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="Close">✕</button>
         </div>
         <form action={submit} className="space-y-3 px-5 py-4">
           <Field label="Name" htmlFor="qa-ref-name" required>

@@ -102,7 +102,7 @@ function ScheduleGroup({
         </span>
         <Link
           href={`/submissions/${first.submission.id}`}
-          className="font-mono text-[11px] text-slate-400 hover:underline"
+          className="font-mono text-[11px] text-slate-500 hover:underline"
         >
           {formatSubmissionDisplayId(first.submission)}
         </Link>
@@ -177,7 +177,7 @@ export function InterviewSchedule({
             <h3 className={`text-sm font-semibold ${BUCKET_ACCENT[b.key].header}`}>
               {b.label}
             </h3>
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-slate-500">
               {b.items.length}
               {b.hint ? ` · ${b.hint}` : ""}
             </span>

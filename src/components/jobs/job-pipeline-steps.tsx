@@ -77,7 +77,7 @@ export function JobPipelineSteps({
                       ? "bg-emerald-100 text-emerald-700"
                       : isNext
                         ? "bg-indigo-100 text-indigo-700 ring-2 ring-indigo-300"
-                        : "bg-slate-100 text-slate-400",
+                        : "bg-slate-100 text-slate-500",
                   )}
                 >
                   {s.done ? <Check className="h-4 w-4" aria-hidden /> : i + 1}

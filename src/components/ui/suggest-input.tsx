@@ -197,7 +197,7 @@ export function SuggestInput({
                 <li
                   key={`h-${o.group}`}
                   role="presentation"
-                  className="px-3 pb-0.5 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400"
+                  className="px-3 pb-0.5 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500"
                 >
                   {o.group}
                 </li>

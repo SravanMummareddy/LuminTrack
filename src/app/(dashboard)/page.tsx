@@ -381,7 +381,7 @@ export default async function DashboardPage({
       {scope === "org" ? (
         <Card title="Recruiter performance">
           {data.recruiterPerf.length === 0 ? (
-            <p className="py-8 text-center text-sm text-slate-400">
+            <p className="py-8 text-center text-sm text-slate-500">
               No recruiter submissions for the selected filters.
             </p>
           ) : (

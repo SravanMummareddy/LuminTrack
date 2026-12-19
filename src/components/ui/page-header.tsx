@@ -20,7 +20,7 @@ export function PageHeader({
             tabIndex={0}
             title={description}
             aria-label={description}
-            className="inline-flex shrink-0 cursor-help text-slate-400 transition hover:text-slate-600"
+            className="inline-flex shrink-0 cursor-help text-slate-500 transition hover:text-slate-600"
           >
             <Info className="h-4 w-4" />
           </span>

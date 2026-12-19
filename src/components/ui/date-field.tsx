@@ -150,7 +150,7 @@ function BaseDateField({
         )}
       >
         <CalendarIcon className="h-4 w-4 shrink-0 text-slate-400" />
-        <span className={cn("flex-1 truncate", !display && "text-slate-400")}>
+        <span className={cn("flex-1 truncate", !display && "text-slate-500")}>
           {display || placeholder || (withTime ? "Select date & time" : "Select date")}
         </span>
         <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
@@ -168,7 +168,7 @@ function BaseDateField({
             setOpen(false);
             emit("");
           }}
-          className="absolute right-8 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+          className="absolute right-8 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-500 hover:bg-slate-100 hover:text-slate-600"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -245,7 +245,7 @@ function TimeSelect({
           </option>
         ))}
       </select>
-      <span className="text-slate-400">:</span>
+      <span className="text-slate-500">:</span>
       <select
         aria-label="Minute"
         className={sel}

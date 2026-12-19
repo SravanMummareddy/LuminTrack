@@ -33,7 +33,7 @@ type Column = {
   cell: (row: BenchListRow, rowNumber: number) => React.ReactNode;
 };
 
-const muted = "text-slate-400";
+const muted = "text-slate-500";
 
 /** Text priority chip — label carries the meaning (never color alone); a small
  *  dot echoes the tier. Coral = High, gray = Second, via the theme tokens. */
@@ -483,7 +483,7 @@ function DataRow({
       className={cn(
         "border-t border-slate-100 transition-colors hover:bg-indigo-100",
         zebra ? "bg-slate-50" : "bg-white",
-        placeholder && "text-slate-400 opacity-60",
+        placeholder && "text-slate-500 opacity-60",
       )}
     >
       {cols.map((c) => (

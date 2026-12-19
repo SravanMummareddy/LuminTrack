@@ -394,7 +394,7 @@ export function FilterBar({
         <button
           type="button"
           onClick={() => go(basePath)}
-          className="px-1.5 py-1 text-sm text-slate-400 hover:text-slate-600"
+          className="px-1.5 py-1 text-sm text-slate-500 hover:text-slate-600"
         >
           Clear all
         </button>
@@ -536,12 +536,12 @@ function SelectPopover({
           );
         })}
         {hidden > 0 && (
-          <p className="px-2.5 pt-1 text-[11px] text-slate-400">
+          <p className="px-2.5 pt-1 text-[11px] text-slate-500">
             +{hidden} more — type to narrow
           </p>
         )}
         {rows.length === 0 && (
-          <p className="px-2.5 py-2 text-xs text-slate-400">No matches.</p>
+          <p className="px-2.5 py-2 text-xs text-slate-500">No matches.</p>
         )}
       </div>
       {def.multi && def.defaultValues?.length ? (

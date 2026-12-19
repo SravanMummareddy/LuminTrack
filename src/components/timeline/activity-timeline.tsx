@@ -74,7 +74,7 @@ export function ActivityTimeline({ entries }: { entries: Entry[] }) {
         Activity timeline
       </h2>
       {total === 0 ? (
-        <p className="text-sm text-slate-400">No activity recorded yet.</p>
+        <p className="text-sm text-slate-500">No activity recorded yet.</p>
       ) : (
         <>
           <ol className="relative space-y-4 before:absolute before:left-[5px] before:top-1.5 before:bottom-1.5 before:w-px before:bg-slate-200">
@@ -105,7 +105,7 @@ export function ActivityTimeline({ entries }: { entries: Entry[] }) {
                     server (UTC) and browser (viewer's TZ) render different text.
                     That's expected — suppress the false hydration mismatch and
                     keep the viewer's local time. */}
-                <p className="mt-0.5 text-xs text-slate-400" suppressHydrationWarning>
+                <p className="mt-0.5 text-xs text-slate-500" suppressHydrationWarning>
                   {entry.performedBy.fullName} ·{" "}
                   {entry.eventAt
                     ? `happened ${formatDateTime(entry.eventAt)} · recorded ${formatDateTime(entry.createdAt)}`

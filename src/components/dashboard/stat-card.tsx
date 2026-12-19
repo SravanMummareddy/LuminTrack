@@ -59,7 +59,7 @@ export function StatCard({
             <Info className="h-3 w-3 shrink-0 text-slate-400" aria-hidden />
           )}
         </div>
-        {hint && <div className="truncate text-xs text-slate-400">{hint}</div>}
+        {hint && <div className="truncate text-xs text-slate-500">{hint}</div>}
       </div>
     </div>
   );

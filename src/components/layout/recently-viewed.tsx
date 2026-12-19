@@ -149,7 +149,7 @@ function Section({
   if (entries.length === 0) return null;
   return (
     <div className="py-1">
-      <p className="px-2 pb-1 text-[10px] font-medium tracking-wide text-slate-400 uppercase">
+      <p className="px-2 pb-1 text-[10px] font-medium tracking-wide text-slate-500 uppercase">
         {title}
       </p>
       <ul>

@@ -139,7 +139,7 @@ export function SearchSelect({
       />
       <span
         aria-hidden
-        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500"
       >
         ▾
       </span>
@@ -180,7 +180,7 @@ export function SearchSelect({
               >
                 {opt.label}
                 {opt.hint ? (
-                  <span className="ml-1.5 text-xs text-slate-400">{opt.hint}</span>
+                  <span className="ml-1.5 text-xs text-slate-500">{opt.hint}</span>
                 ) : null}
               </li>
             );

@@ -532,7 +532,7 @@ export function JobForm({
             <label htmlFor="description" className="block text-sm font-medium text-slate-700">
               Job description
             </label>
-            <span className="text-xs text-slate-400">{words} word{words === 1 ? "" : "s"}</span>
+            <span className="text-xs text-slate-500">{words} word{words === 1 ? "" : "s"}</span>
           </div>
           <RichTextEditor id="description" name="description" value={description} onChange={setDescription} />
           {words > 0 && words < 40 && !errors.description && (
@@ -603,7 +603,7 @@ function QuickAddDialog({
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <div className="flex items-center border-b border-slate-200 px-5 py-3">
           <h3 className="text-sm font-bold text-slate-800">{title}</h3>
-          <button type="button" onClick={onClose} className="ml-auto rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close">✕</button>
+          <button type="button" onClick={onClose} className="ml-auto rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="Close">✕</button>
         </div>
         <form action={submit} className="space-y-3 px-5 py-4">
           <Field label="Name" htmlFor="qa-name" required>

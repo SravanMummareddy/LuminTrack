@@ -156,7 +156,7 @@ export function KeyboardShortcuts() {
     >
       <div className="grid gap-6 px-5 py-4 sm:grid-cols-2">
         <div>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
             General
           </h3>
           <ul className="space-y-1.5">
@@ -166,7 +166,7 @@ export function KeyboardShortcuts() {
           </ul>
         </div>
         <div>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
             Go to… (press g, then)
           </h3>
           <ul className="space-y-1.5">

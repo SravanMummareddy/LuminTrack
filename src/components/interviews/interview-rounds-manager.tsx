@@ -62,7 +62,7 @@ function SupportContact({
                   {provider.email}
                 </a>
               ) : (
-                <span className="text-slate-400">—</span>
+                <span className="text-slate-500">—</span>
               )}
             </span>
             <span className="flex justify-between gap-3">
@@ -72,7 +72,7 @@ function SupportContact({
                   {provider.phone}
                 </a>
               ) : (
-                <span className="text-slate-400">—</span>
+                <span className="text-slate-500">—</span>
               )}
             </span>
           </span>
@@ -91,7 +91,7 @@ function RoundItem({
 }) {
   return (
     <div>
-      <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
         {label}
       </dt>
       <dd className="mt-0.5 text-sm text-slate-800">{children}</dd>
@@ -147,7 +147,7 @@ export function InterviewRoundsManager({
       </div>
 
       {rounds.length === 0 ? (
-        <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">
+        <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
           No interview rounds yet. Add the first round to start tracking
           interviews.
         </p>
@@ -200,7 +200,7 @@ export function InterviewRoundsManager({
                     description={`Round ${r.roundOrder} · "${r.roundName}" will be removed. This can't be undone.`}
                     confirmLabel="Remove round"
                     trigger={<Trash2 className="h-4 w-4" aria-hidden />}
-                    triggerClassName="text-slate-400 hover:text-red-600"
+                    triggerClassName="text-slate-500 hover:text-red-600"
                     triggerTitle="Remove round"
                   />
                 </div>
@@ -267,7 +267,7 @@ export function InterviewRoundsManager({
 
               {r.feedback && (
                 <div className="mt-3">
-                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
                     Feedback
                   </dt>
                   <dd className="mt-0.5 whitespace-pre-wrap text-sm text-slate-800">
@@ -277,7 +277,7 @@ export function InterviewRoundsManager({
               )}
               {r.notes && (
                 <div className="mt-3">
-                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
                     Notes
                   </dt>
                   <dd className="mt-0.5 whitespace-pre-wrap text-sm text-slate-800">

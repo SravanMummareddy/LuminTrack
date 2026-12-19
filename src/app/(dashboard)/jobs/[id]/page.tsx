@@ -64,7 +64,7 @@ function SummaryItem({
 }) {
   return (
     <div>
-      <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
         {label}
       </dt>
       <dd className="mt-0.5 text-sm text-slate-800">{children}</dd>
@@ -192,7 +192,7 @@ export default async function JobDetailPage({
             </Badge>
           </div>
           <p className="mt-1 text-sm text-slate-500">
-            <span className="font-mono text-xs text-slate-400">
+            <span className="font-mono text-xs text-slate-500">
               {formatJobDisplayId(job)}
             </span>
             <span className="mx-1.5 text-slate-300">·</span>
@@ -374,7 +374,7 @@ export default async function JobDetailPage({
 
         <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
               Job description
             </dt>
             <dd className="mt-0.5 text-sm text-slate-800">
@@ -382,7 +382,7 @@ export default async function JobDetailPage({
             </dd>
           </div>
           <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
               Notes
             </dt>
             <dd className="mt-0.5 whitespace-pre-wrap text-sm text-slate-800">
@@ -408,7 +408,7 @@ export default async function JobDetailPage({
           )}
         </div>
         {requirements.length === 0 ? (
-          <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">
+          <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
             No planned requirements for this job yet.
           </p>
         ) : (
@@ -471,7 +471,7 @@ export default async function JobDetailPage({
           </LinkButton>
         </div>
         {submissionsTotal === 0 ? (
-          <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">
+          <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
             No candidates submitted to this job yet.
           </p>
         ) : (
