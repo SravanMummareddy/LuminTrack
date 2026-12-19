@@ -1,5 +1,6 @@
 "use server";
 
+import { safeNext } from "@/lib/safe-next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/server/db";
@@ -100,7 +101,7 @@ export async function loginAction(
   resetRateLimit(ipKey);
   resetRateLimit(acctKey);
   await createSession(user.id);
-  redirect("/");
+  redirect(safeNext(formData.get("next")));
 }
 
 export async function logoutAction(): Promise<void> {
