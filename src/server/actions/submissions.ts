@@ -7,7 +7,11 @@ import type {
   SubmissionStatus,
 } from "@/generated/prisma/enums";
 import { getScopedPrisma, requireUser } from "@/lib/session";
-import { hasFullAccess, isManagerTier, canReattributeSubmission } from "@/lib/permissions";
+import {
+  hasFullAccess,
+  isManagerTier,
+  canReattributeSubmission,
+} from "@/lib/permissions";
 import { logActivity } from "@/server/activity";
 import {
   submissionSchema,
@@ -34,8 +38,6 @@ import {
 import { missingCandidateDetails } from "@/lib/bench-readiness";
 import {
   branchActions,
-  resumeFlag,
-  isForwardAdvance,
   isBackwardCorrection,
   advanceBlock,
 } from "@/lib/submission-flow";
@@ -431,7 +433,11 @@ export async function updateSubmission(
     // the rate-override reason. Money fields mutating with no trail is exactly
     // what the audit log exists to prevent.
     compare("engagement", existing.engagement, d.engagement);
-    compare("vendor recruiter", existing.vendorRecruiterName, d.vendorRecruiterName);
+    compare(
+      "vendor recruiter",
+      existing.vendorRecruiterName,
+      d.vendorRecruiterName,
+    );
     compare("job duties", existing.jobDuties, d.jobDuties);
     compare("pay rate", existing.payRate, d.payRate);
     compare("bill rate", existing.billRate, d.billRate);
@@ -445,7 +451,8 @@ export async function updateSubmission(
     )
       changed.push("submitted date");
     if (
-      String(existing.candidateResumeId ?? "") !== String(candidateResumeId ?? "") ||
+      String(existing.candidateResumeId ?? "") !==
+        String(candidateResumeId ?? "") ||
       String(existing.resumeBlobUrl ?? "") !== String(blobSnapshot ?? "")
     )
       changed.push("resume");
@@ -460,7 +467,9 @@ export async function updateSubmission(
         // Snapshot the résumé's blob URL so it survives library edits/deletes.
         resumeBlobUrl: blobSnapshot,
         // Attaching a résumé clears any "not required" waiver (tidy state).
-        ...(candidateResumeId ? { resumeWaivedAt: null, resumeWaivedById: null } : {}),
+        ...(candidateResumeId
+          ? { resumeWaivedAt: null, resumeWaivedById: null }
+          : {}),
         engagement: d.engagement ?? null,
         vendorRecruiterName: d.vendorRecruiterName ?? null,
         jobDuties: d.jobDuties ?? null,
@@ -557,16 +566,8 @@ export async function changeSubmissionStatus(
   });
   if (block) return { error: block };
 
-  // SB-3: a résumé — or an explicit "not required" waiver — is required to
-  // advance a submission to a later pipeline stage. Branch outcomes (Hold /
-  // Reject / Backed out) and backward corrections are exempt; only a genuine
-  // forward move gates. The waiver on the detail page is the intentional escape
-  // hatch for legitimately résumé-less submissions.
-  if (isForwardAdvance(prev, next) && resumeFlag(submission) === "missing")
-    return {
-      error:
-        'This submission has no résumé. Attach one — or mark it "not required" — before advancing it.',
-    };
+  // Résumé is optional (owner 2026-12-18): a missing one is flagged as a to-do
+  // on the submission, never a block on advancing.
 
   // SB-6: a backward correction must carry a written reason — who/when/why then
   // lands on the activity timeline. Branch outcomes and the on-hold resume are
@@ -762,7 +763,11 @@ async function loadForResumeWaiver(submissionId: string) {
   return { user, submission };
 }
 
-function revalidateSubmission(submissionId: string, jobId: string, candidateId: string) {
+function revalidateSubmission(
+  submissionId: string,
+  jobId: string,
+  candidateId: string,
+) {
   revalidatePath("/submissions");
   revalidatePath(`/submissions/${submissionId}`);
   revalidatePath(`/jobs/${jobId}`);

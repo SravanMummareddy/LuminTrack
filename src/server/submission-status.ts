@@ -24,7 +24,6 @@ import { SUBMISSION_STATUS_LABEL, SUBMISSION_STAGE_INDEX } from "@/lib/labels";
 import {
   resolveCouplingTarget,
   advanceBlock,
-  resumeFlag,
   isForwardAdvance,
   highestSupportedStage,
   type RoundLite,
@@ -166,9 +165,6 @@ export async function applySubmissionStatus(
 export type CouplingOutcome = {
   /** The status the submission was driven to, or null when it stayed put. */
   coupled: SubmissionStatus | null;
-  /** SELECTED was blocked because the submission has no résumé (SB-3). The round
-   *  result is still recorded; the caller surfaces this as a notice. */
-  blockedNoResume: boolean;
   /** A decisive result resolved to a valid forward target but `advanceBlock`
    *  refused it (e.g. a later client round is still WAITING, so this isn't the
    *  latest passing round). The result is recorded but the submission stays put;
@@ -206,18 +202,16 @@ export async function applyResultCoupling(
   opts: { actorId: string; reasonNote?: string | null; eventAt?: Date | null },
 ): Promise<CouplingOutcome> {
   const target = resolveCouplingTarget(submission.status, result);
-  if (!target) return { coupled: null, blockedNoResume: false };
+  if (!target) return { coupled: null };
 
   // Only SELECTED is a forward advance (REJECTED / ON_HOLD are branch outcomes).
   if (isForwardAdvance(submission.status, target)) {
-    if (resumeFlag(submission) === "missing")
-      return { coupled: null, blockedNoResume: true };
     // SB-5: the same record/pass gate the manual advance enforces. The round
     // result just written is the passing evidence when it's a client-family
     // round; without one on file, stay put — but carry the reason so the caller
     // can tell the recruiter why the result didn't move the submission.
     const blocked = advanceBlock(submission.status, target, rounds);
-    if (blocked) return { coupled: null, blockedNoResume: false, blockedAdvance: blocked };
+    if (blocked) return { coupled: null, blockedAdvance: blocked };
   }
 
   await applySubmissionStatus(tx, submission, target, {
@@ -230,7 +224,7 @@ export async function applyResultCoupling(
         : null,
     eventAt: opts.eventAt ?? null,
   });
-  return { coupled: target, blockedNoResume: false };
+  return { coupled: target };
 }
 
 /** The stages whose validity is derived from interview rounds — the only ones a

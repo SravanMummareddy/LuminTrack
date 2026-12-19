@@ -3,11 +3,12 @@ import { RichText } from "@/components/ui/rich-text";
 import Link from "next/link";
 import { BackLink } from "@/components/ui/back-link";
 import { RecentlyViewedTracker } from "@/components/layout/recently-viewed";
-import { Pencil, Send, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { ConfirmSubmit } from "@/components/ui/confirm-dialog";
 import { EmailRecruiterButton } from "@/components/vendor-portal/email-recruiter-button";
+import { SubmitCandidateButton } from "@/components/vendor-portal/submit-candidate-button";
 import { ActivityTimeline } from "@/components/timeline/activity-timeline";
 import { getVendorRequirement } from "@/server/queries/requirements";
 import { deleteVendorRequirement } from "@/server/actions/requirements";
@@ -189,13 +190,12 @@ export default async function RequirementDetailPage({
             {JOB_STATUS_LABEL[job.status]}
           </Badge>
           {isLive && isOpen && jobAccepting && (
-            <Link
+            <SubmitCandidateButton
               href={`/vendor-portal/${requirement.id}/convert`}
-              className={buttonClass("primary", "sm")}
-            >
-              <Send className="h-4 w-4" />
-              Submit a candidate
-            </Link>
+              jobId={job.id}
+              onHold={job.status === "ON_HOLD"}
+              canChangeStatus={canManage}
+            />
           )}
           {isLive && canManage && (
             <>
