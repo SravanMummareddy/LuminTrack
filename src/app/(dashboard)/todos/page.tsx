@@ -11,7 +11,7 @@ import {
 } from "@/server/pending";
 import { BackLink } from "@/components/ui/back-link";
 
-export const metadata = { title: "To-dos · LuminTrack" };
+export const metadata = { title: "To-dos" };
 
 const TIER_META: Record<TodoUrgency, { label: string; dot: string }> = {
   overdue: { label: "Overdue", dot: "bg-[#d85a30]" },

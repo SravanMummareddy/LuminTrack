@@ -6,6 +6,8 @@ import { listReferrers } from "@/server/queries/org";
 import { getCurrentUser } from "@/lib/session";
 import { canQuickAddOrgEntities } from "@/lib/permissions";
 
+export const metadata = { title: "New candidate" };
+
 export default async function NewCandidatePage() {
   const [workingTypeOptions, referrers, user] = await Promise.all([
     listLookupValues("WORKING_TYPE"),

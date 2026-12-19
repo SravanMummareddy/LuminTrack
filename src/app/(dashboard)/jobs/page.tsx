@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 
+export const metadata = { title: "Jobs" };
+
 /**
  * Phase 4: the Jobs list is the Requirements list. Carry over the filters the
  * Requirements list understands; a sister-company link becomes the "Sister

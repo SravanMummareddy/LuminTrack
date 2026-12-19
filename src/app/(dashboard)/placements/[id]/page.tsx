@@ -29,6 +29,8 @@ import { requireUser } from "@/lib/session";
 import { hasFullAccess, isManagerTier } from "@/lib/permissions";
 import { OrgEntityLink } from "@/components/settings/org-entity-link";
 
+export const metadata = { title: "Placement" };
+
 function SummaryItem({
   label,
   children,

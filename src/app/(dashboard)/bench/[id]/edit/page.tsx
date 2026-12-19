@@ -12,6 +12,8 @@ import { listLookupValues } from "@/server/queries/lookups";
 import { requireUser } from "@/lib/session";
 import { canViewBenchCredentials } from "@/lib/permissions";
 
+export const metadata = { title: "Edit bench consultant" };
+
 function dec(value: { toString(): string } | null): string {
   return value === null ? "" : value.toString();
 }

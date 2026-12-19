@@ -15,6 +15,8 @@ import { requireUser } from "@/lib/session";
 import { isManagerTier } from "@/lib/permissions";
 import type { PlacementStatus } from "@/generated/prisma/enums";
 
+export const metadata = { title: "Placements" };
+
 function clean(value: string | string[] | undefined): string | undefined {
   const single = Array.isArray(value) ? value[0] : value;
   const trimmed = single?.trim();

@@ -46,6 +46,8 @@ import {
 import type { SubmissionStatus } from "@/generated/prisma/enums";
 import { formatDate } from "@/lib/format";
 
+export const metadata = { title: "Recruiter" };
+
 function Card({
   title,
   children,

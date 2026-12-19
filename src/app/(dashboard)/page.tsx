@@ -43,6 +43,8 @@ import { OnboardingChecklist } from "@/components/dashboard/onboarding-checklist
 import { RecentActivityCard } from "@/components/dashboard/recent-activity-card";
 import { Table, Th, Td, cardLink } from "@/components/ui/table";
 
+export const metadata = { title: "Dashboard" };
+
 function Card({
   title,
   children,

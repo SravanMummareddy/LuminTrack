@@ -53,6 +53,8 @@ import {
 } from "@/lib/format";
 import { RecentlyViewedTracker } from "@/components/layout/recently-viewed";
 
+export const metadata = { title: "Job" };
+
 function SummaryItem({
   label,
   children,

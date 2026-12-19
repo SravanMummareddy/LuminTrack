@@ -11,6 +11,8 @@ import { listReferrers } from "@/server/queries/org";
 import { getCurrentUser } from "@/lib/session";
 import { canQuickAddOrgEntities } from "@/lib/permissions";
 
+export const metadata = { title: "Edit candidate" };
+
 function toDateTimeLocal(value: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(

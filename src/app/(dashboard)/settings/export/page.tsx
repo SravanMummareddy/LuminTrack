@@ -6,6 +6,8 @@ import { getBackupPreflight } from "@/server/exporters/build-backup-json";
 import { ExportForm } from "@/components/settings/export-form";
 import { formatDateTime } from "@/lib/format";
 
+export const metadata = { title: "Export" };
+
 export default async function ExportPage() {
   const user = await getCurrentUser();
   if (!user) return <Forbidden message="Sign in required." />;

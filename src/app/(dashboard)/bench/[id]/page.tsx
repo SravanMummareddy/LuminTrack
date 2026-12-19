@@ -30,6 +30,8 @@ import {
   canManageRequirements,
 } from "@/lib/permissions";
 
+export const metadata = { title: "Bench consultant" };
+
 function years(n: { toString(): string } | null): string {
   return n === null ? "—" : `${n.toString()} yrs`;
 }

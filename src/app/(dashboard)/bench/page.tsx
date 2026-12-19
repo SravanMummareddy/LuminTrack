@@ -30,6 +30,8 @@ import type {
   Discipline,
 } from "@/generated/prisma/enums";
 
+export const metadata = { title: "Bench" };
+
 function clean(value: string | string[] | undefined): string | undefined {
   const single = Array.isArray(value) ? value[0] : value;
   const trimmed = single?.trim();

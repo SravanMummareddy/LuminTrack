@@ -25,6 +25,8 @@ import {
 import { JOB_STATUS_LABEL } from "@/lib/labels";
 import type { ContactKind } from "@/lib/contact-kinds";
 
+export const metadata = { title: "Settings record" };
+
 const META: Record<
   OrgEntityKind,
   {

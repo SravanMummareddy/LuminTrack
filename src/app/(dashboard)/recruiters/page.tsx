@@ -29,6 +29,8 @@ import {
   PAGE_SIZE,
 } from "@/lib/filters";
 
+export const metadata = { title: "Recruiters" };
+
 const PERFORMANCE_ROLE_VALUES = ["MANAGER", "TEAM_LEAD", "RECRUITER"] as const;
 
 export default async function RecruitersPage({

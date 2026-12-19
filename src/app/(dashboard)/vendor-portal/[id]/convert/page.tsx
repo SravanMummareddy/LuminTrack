@@ -13,6 +13,8 @@ import { requireUser } from "@/lib/session";
 import { canReattributeSubmission } from "@/lib/permissions";
 import { formatVendorRequirementDisplayId } from "@/lib/format";
 
+export const metadata = { title: "Submit candidate" };
+
 function rateStr(value: number | null): string {
   return value === null ? "" : String(value);
 }

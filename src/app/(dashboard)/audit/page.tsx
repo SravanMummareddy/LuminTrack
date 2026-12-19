@@ -11,6 +11,8 @@ import { isManagerTier } from "@/lib/permissions";
 import { formatDateTime, deletedSuffix } from "@/lib/format";
 import { ActivityAction } from "@/generated/prisma/enums";
 
+export const metadata = { title: "Audit log" };
+
 const PAGE_SIZE = 25;
 
 /**

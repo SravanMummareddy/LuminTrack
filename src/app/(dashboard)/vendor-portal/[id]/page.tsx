@@ -50,6 +50,8 @@ import { payRatesFor } from "@/lib/validation/requirement";
 import { getCurrentUser, getScopedPrisma } from "@/lib/session";
 import { canManageRequirements, hasFullAccess } from "@/lib/permissions";
 
+export const metadata = { title: "Requirement" };
+
 function SummaryItem({
   label,
   children,

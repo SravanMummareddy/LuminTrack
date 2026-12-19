@@ -26,6 +26,8 @@ import {
 } from "@/lib/labels";
 import { formatDate, formatRate, formatSubmissionDisplayId } from "@/lib/format";
 
+export const metadata = { title: "Submission" };
+
 function SummaryItem({
   label,
   children,

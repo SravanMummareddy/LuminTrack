@@ -29,6 +29,8 @@ import {
   PAGE_SIZE,
 } from "@/lib/filters";
 
+export const metadata = { title: "Submissions" };
+
 
 function clean(value: string | string[] | undefined): string | undefined {
   const single = Array.isArray(value) ? value[0] : value;

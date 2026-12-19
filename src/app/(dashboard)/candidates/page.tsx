@@ -26,6 +26,8 @@ import {
 } from "@/lib/filters";
 import { DISCIPLINES } from "@/lib/labels";
 
+export const metadata = { title: "Candidates" };
+
 function clean(value: string | string[] | undefined): string | undefined {
   const single = Array.isArray(value) ? value[0] : value;
   const trimmed = single?.trim();

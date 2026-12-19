@@ -9,6 +9,8 @@ import { getJobForEdit, toJobFormValues } from "@/server/queries/jobs";
 import { canManageRequirements } from "@/lib/permissions";
 import { loadRequirementFormData } from "../../form-data";
 
+export const metadata = { title: "Edit requirement" };
+
 const rateStr = (v: number | null) => (v === null ? "" : String(v));
 
 /** Phase 2: edit the job + its requirement in one form. */
