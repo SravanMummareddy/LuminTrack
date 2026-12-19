@@ -97,6 +97,9 @@ export async function syncBenchOnPlacement(
     select: { id: true, marketingStatus: true },
   });
   if (!bench || bench.marketingStatus === args.marketingStatus) return;
+  // PF-6: someone Off bench (INACTIVE) isn't being marketed — joining or a
+  // project ending must not put them back on the bench. Only "Add to bench" does.
+  if (bench.marketingStatus === "INACTIVE") return;
 
   await tx.benchConsultant.update({
     where: { id: bench.id },

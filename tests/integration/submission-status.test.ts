@@ -169,6 +169,18 @@ describe.skipIf(!dbReachable)("changeSubmissionStatus — real DB cascades", () 
     expect(after!.marketingStatus).toBe("ACTIVE");
   });
 
+  it("PF-6: an Off-bench (INACTIVE) person stays off the bench through JOIN and revert", async () => {
+    const bench = await putOnBench();
+    await testPrisma.benchConsultant.update({
+      where: { id: bench.id },
+      data: { marketingStatus: "INACTIVE" },
+    });
+    await changeSubmissionStatus(undefined as never, form({ id: ctx.submission.id, status: "JOINED", actualJoinDate: "2026-07-20" }));
+    expect((await testPrisma.benchConsultant.findUnique({ where: { id: bench.id } }))!.marketingStatus).toBe("INACTIVE");
+    await changeSubmissionStatus(undefined as never, form({ id: ctx.submission.id, status: "SELECTED", note: "correcting a mistaken join" }));
+    expect((await testPrisma.benchConsultant.findUnique({ where: { id: bench.id } }))!.marketingStatus).toBe("INACTIVE");
+  });
+
   it("a candidate with no bench record is unaffected by JOIN (no-op sync)", async () => {
     // ctx.candidate has no linked bench consultant here.
     const res = await changeSubmissionStatus(

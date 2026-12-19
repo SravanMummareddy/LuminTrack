@@ -5,7 +5,7 @@
  *
  * "Auto-created" = the bench entry's creation audit row says
  * `added (auto from candidate)`. An entry is only PROPOSED for removal when it
- * is still On bench / Paused AND nobody has touched it since: no manual bench
+ * is still On bench / Paused / Placed AND nobody has touched it since: no manual bench
  * edit, no bench notes, no marketing details (marketing start date / email /
  * number, rate, notes).
  *
@@ -43,7 +43,7 @@ async function main() {
   const ids = [...new Set(autoCreated.map((a) => a.benchConsultantId).filter(Boolean))] as string[];
 
   const rows = await prisma.benchConsultant.findMany({
-    where: { id: { in: ids }, marketingStatus: { in: ["ACTIVE", "PAUSED"] } },
+    where: { id: { in: ids }, marketingStatus: { in: ["ACTIVE", "PAUSED", "PLACED"] } },
     select: {
       id: true,
       seq: true,
@@ -76,7 +76,7 @@ async function main() {
   const proposed = rows.filter((r) => !touched(r));
   const kept = rows.filter(touched);
 
-  console.log(`Auto-created bench entries still on the bench: ${rows.length}`);
+  console.log(`Auto-created bench entries still live (On bench / Paused / Placed): ${rows.length}`);
   console.log(`Kept (someone worked on them): ${kept.length}`);
   for (const r of kept) console.log(`  keep   BC-${r.seq}  ${r.fullName}`);
   console.log(`Proposed to take off the bench: ${proposed.length}`);
