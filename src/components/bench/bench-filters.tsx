@@ -18,6 +18,7 @@ export function BenchFilters({
   recruiters: { id: string; fullName: string }[];
 }) {
   const filters: FilterDef[] = [
+    { kind: "date", label: "Added to bench", primary: true },
     {
       kind: "select",
       param: "priority",

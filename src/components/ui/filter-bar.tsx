@@ -523,7 +523,7 @@ function DatePopover({
   // While the custom calendar is open, highlight "Custom range" rather than the
   // still-applied preset (which only changes once the user hits Apply).
   const presets = (
-    <div className={cn("flex flex-col gap-0.5", custom && "w-36 shrink-0")}>
+    <div className={cn("flex flex-col gap-0.5", custom && "w-36 shrink-0 max-sm:w-full")}>
       {DATE_PRESETS.map((p) => {
         const sel = custom ? p.value === "custom" : current === p.value;
         return (
@@ -553,9 +553,16 @@ function DatePopover({
 
   // Custom: presets become a left rail, the calendar sits to their right.
   return (
-    <div className={cn(popoverCls, "flex gap-2 p-2")}>
+    // Narrow screens: a full-width panel with the calendar under the presets, so
+    // the calendar is never cut off by the right edge.
+    <div
+      className={cn(
+        popoverCls,
+        "flex gap-2 p-2 max-sm:fixed max-sm:inset-x-2 max-sm:top-20 max-sm:max-h-[80vh] max-sm:flex-col max-sm:overflow-y-auto",
+      )}
+    >
       {presets}
-      <div className="space-y-2 border-l border-slate-100 pl-2">
+      <div className="space-y-2 border-l border-slate-100 pl-2 max-sm:border-l-0 max-sm:border-t max-sm:pl-0 max-sm:pt-2">
         <RangeCalendar
           from={from || undefined}
           to={to || undefined}

@@ -5,7 +5,13 @@ import type {
   BenchMarketingStatus,
   Discipline,
 } from "@/generated/prisma/enums";
-import { PAGE_SIZE, searchTerms, type SortDir, type SortState } from "@/lib/filters";
+import {
+  PAGE_SIZE,
+  searchTerms,
+  type DateRange,
+  type SortDir,
+  type SortState,
+} from "@/lib/filters";
 import { missingCandidateDetails } from "@/lib/bench-readiness";
 
 export type BenchListFilters = {
@@ -16,6 +22,8 @@ export type BenchListFilters = {
   marketingStatuses?: BenchMarketingStatus[];
   recruiterId?: string[];
   discipline?: Discipline[];
+  /** When the person was added to the bench (createdAt). */
+  addedRange?: DateRange;
   sort?: SortState;
   page?: number;
 };
@@ -77,6 +85,8 @@ export async function listBenchConsultants(filters: BenchListFilters) {
   // through the relation.
   if (filters.discipline?.length)
     where.candidate = { discipline: { in: filters.discipline } };
+  if (filters.addedRange?.gte || filters.addedRange?.lte)
+    where.createdAt = filters.addedRange;
   const terms = searchTerms(filters.q);
   if (terms.length)
     where.AND = terms.map((t) => ({

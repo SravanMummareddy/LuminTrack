@@ -19,6 +19,7 @@ import {
   parseSort,
   parsePage,
   parseList,
+  parseDateRange,
   parseEnumList,
   PAGE_SIZE,
 } from "@/lib/filters";
@@ -83,6 +84,11 @@ export default async function BenchRosterPage({
     marketingStatuses,
     recruiterId: current.recruiterId,
     discipline: disciplineFilter,
+    addedRange: parseDateRange({
+      preset: clean(sp.preset),
+      from: clean(sp.from),
+      to: clean(sp.to),
+    }),
     sort,
   };
 
