@@ -51,10 +51,35 @@ describe("buildOrgLayout", () => {
     expect(pos.ceo.y).toBeLessThan(pos.m.y);
     expect(pos.m.y).toBeLessThan(pos.l1.y);
     expect(pos.l1.y).toBeLessThan(pos.r1.y);
-    // A parent sits above and between its children (dagre centers approximately).
-    const [lo, hi] = [Math.min(pos.r1.x, pos.r2.x), Math.max(pos.r1.x, pos.r2.x)];
-    expect(pos.l1.x).toBeGreaterThanOrEqual(lo);
-    expect(pos.l1.x).toBeLessThanOrEqual(hi);
+    // A parent of non-leaf reports sits above and between them (dagre centers).
+    const [lo, hi] = [Math.min(pos.l1.x, pos.l2.x), Math.max(pos.l1.x, pos.l2.x)];
+    expect(pos.m.x).toBeGreaterThanOrEqual(lo);
+    expect(pos.m.x).toBeLessThanOrEqual(hi);
+  });
+
+  it("stacks 2+ leaf reports in one column under their manager", () => {
+    const { nodes, edges } = buildOrgLayout(TREE);
+    const pos = Object.fromEntries(nodes.map((n) => [n.id, n.position]));
+    expect(pos.r1.x).toBe(pos.r2.x); // one column
+    expect(pos.r2.y).toBeGreaterThan(pos.r1.y);
+    expect(pos.r1.x).toBeGreaterThan(pos.l1.x); // indented right of the spine
+    expect(edges.find((e) => e.target === "r1")).toMatchObject({
+      sourceHandle: "stack",
+      targetHandle: "left",
+    });
+    // l1 has non-leaf siblings only via m, so m → l1 stays a normal edge.
+    expect(edges.find((e) => e.target === "l1")?.sourceHandle).toBeUndefined();
+  });
+
+  it("a team of 8 leaves stays narrow (no wide row)", () => {
+    const team = [u("lead", null, "TEAM_LEAD"), ...Array.from({ length: 8 }, (_, i) => u(`r${i}`, "lead"))];
+    const xs = buildOrgLayout(team).nodes.map((n) => n.position.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(100);
+  });
+
+  it("a single leaf report keeps the normal top-down layout", () => {
+    const { edges } = buildOrgLayout([u("lead", null), u("solo", "lead")]);
+    expect(edges[0].sourceHandle).toBeUndefined();
   });
 
   it("never collapses two nodes onto the same coordinate", () => {
