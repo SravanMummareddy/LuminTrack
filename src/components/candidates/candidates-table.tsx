@@ -33,7 +33,7 @@ const COLUMNS: Column[] = [
     key: "sno",
     label: "S.No",
     align: "right",
-    defaultVisible: true,
+    defaultVisible: false,
     render: (_r, n) => (
       <Td label="S.No" secondary className="text-right tabular-nums">
         {n}
@@ -375,7 +375,7 @@ export function CandidatesTable({
               key={row.id}
               className={selected.has(row.id) ? "bg-indigo-50/60" : "hover:bg-slate-50"}
             >
-              <td className="w-8 px-3 py-3 align-top max-md:hidden">
+              <td className="w-8 px-3 py-3 align-middle max-md:hidden">
                 <input
                   type="checkbox"
                   checked={selected.has(row.id)}

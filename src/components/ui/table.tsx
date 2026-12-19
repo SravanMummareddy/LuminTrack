@@ -114,7 +114,7 @@ export function Td({
       <td
         className={cn(
           "block px-3 py-2 pr-8 text-[15px] text-slate-700 max-md:order-first",
-          "md:table-cell md:px-4 md:py-3 md:align-top md:text-sm",
+          "md:table-cell md:whitespace-nowrap md:px-4 md:py-3 md:align-middle md:text-sm",
           className,
         )}
       >
@@ -131,7 +131,7 @@ export function Td({
     return (
       <td
         className={cn(
-          "hidden px-4 py-3 align-top text-slate-700 md:table-cell",
+          "hidden whitespace-nowrap px-4 py-3 align-middle text-slate-700 md:table-cell",
           className,
         )}
       >
@@ -143,7 +143,7 @@ export function Td({
   return (
     <td
       className={cn(
-        "flex gap-3 px-3 py-1.5 text-slate-700 max-md:text-left md:table-cell md:px-4 md:py-3 md:align-top",
+        "flex gap-3 px-3 py-1.5 text-slate-700 max-md:text-left md:table-cell md:whitespace-nowrap md:px-4 md:py-3 md:align-middle",
         className,
       )}
     >

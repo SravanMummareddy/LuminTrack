@@ -47,7 +47,7 @@ const COLUMNS: Column[] = [
     key: "sno",
     label: "S.No",
     align: "right",
-    defaultVisible: true,
+    defaultVisible: false,
     render: (_r, n) => (
       <Td label="S.No" secondary className="text-right tabular-nums">
         {n}
@@ -83,6 +83,19 @@ const COLUMNS: Column[] = [
           {p.candidate.fullName}
           {deletedSuffix(p.candidate)}
         </Link>
+      </Td>
+    ),
+  },
+  {
+    key: "status",
+    label: "Status",
+    sortKey: "status",
+    defaultVisible: true,
+    render: (p) => (
+      <Td label="Status">
+        <Badge tone={PLACEMENT_STATUS_TONE[p.status]}>
+          {PLACEMENT_STATUS_LABEL[p.status]}
+        </Badge>
       </Td>
     ),
   },
@@ -227,19 +240,6 @@ const COLUMNS: Column[] = [
         </Td>
       );
     },
-  },
-  {
-    key: "status",
-    label: "Status",
-    sortKey: "status",
-    defaultVisible: true,
-    render: (p) => (
-      <Td label="Status">
-        <Badge tone={PLACEMENT_STATUS_TONE[p.status]}>
-          {PLACEMENT_STATUS_LABEL[p.status]}
-        </Badge>
-      </Td>
-    ),
   },
   {
     key: "recruiter",

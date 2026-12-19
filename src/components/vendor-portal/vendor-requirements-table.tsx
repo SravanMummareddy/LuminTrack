@@ -48,7 +48,7 @@ const COLUMNS: Column[] = [
     key: "sno",
     label: "S.No",
     align: "right",
-    defaultVisible: true,
+    defaultVisible: false,
     render: (_r, n) => (
       <Td label="S.No" secondary className="text-right tabular-nums">
         {n}
@@ -172,7 +172,7 @@ const COLUMNS: Column[] = [
     label: "Candidates",
     defaultVisible: true,
     render: (r) => {
-      const extra = r._count.submissions - r.submissions.length;
+      const extra = r._count.submissions - Math.min(1, r.submissions.length);
       return (
         <Td label="Candidates">
           {r._count.submissions === 0 ? (
@@ -182,9 +182,9 @@ const COLUMNS: Column[] = [
           ) : (
             <Link
               href={`/vendor-portal/${r.id}`}
-              className="inline-flex flex-wrap items-center gap-1"
+              className="inline-flex items-center gap-1 whitespace-nowrap"
             >
-              {r.submissions.map((s) => (
+              {r.submissions.slice(0, 1).map((s) => (
                 <span
                   key={s.id}
                   className="whitespace-nowrap rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700"
@@ -251,7 +251,7 @@ const COLUMNS: Column[] = [
     key: "location",
     label: "Location",
     sortKey: "location",
-    defaultVisible: true,
+    defaultVisible: false,
     render: (r) => (
       <Td label="Location" secondary>
         {r.location ?? r.job.location ?? "—"}
