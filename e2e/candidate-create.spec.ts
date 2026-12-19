@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { uniqueSuffix } from "./helpers";
+import { hasBenchEntry, closeDb } from "./db";
 
 /**
  * A real browser-driven create: fill the new-candidate form, submit, and prove
@@ -8,6 +9,7 @@ import { uniqueSuffix } from "./helpers";
  * revalidate → redirect → re-render.
  */
 test.describe("candidate create (admin)", () => {
+  test.afterAll(closeDb);
   test("creating a candidate persists and appears in the list", async ({
     page,
   }) => {
@@ -40,6 +42,10 @@ test.describe("candidate create (admin)", () => {
     // Redirected to the new candidate's detail page (cuid id), which shows the name.
     await expect(page).toHaveURL(/\/candidates\/[a-z0-9]{16,}$/);
     await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+
+    // PF-6: a new (Available) candidate is NOT put on the bench automatically.
+    const id = page.url().split("/").pop()!;
+    expect(await hasBenchEntry(id)).toBe(false);
 
     // And it's findable in the list via the server-side name filter.
     await page.goto(`/candidates?q=${encodeURIComponent(name)}`);

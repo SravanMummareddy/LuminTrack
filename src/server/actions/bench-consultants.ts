@@ -17,7 +17,7 @@ import { toFieldErrors } from "@/lib/validation/common";
 import type { FormState } from "@/lib/form-state";
 import { Prisma } from "@/generated/prisma/client";
 
-/** Matches the bench form's "➕ Create new candidate" sentinel. */
+/** Matches the bench form's "➕ New person" sentinel. */
 const NEW_CANDIDATE = "__new__";
 
 function parseSkills(raw: FormDataEntryValue | null): string[] {
@@ -157,7 +157,7 @@ export async function createBenchConsultant(
   if (!canCreds) stripCredentials(data);
 
   // Every bench consultant IS a candidate. Either an existing candidate was
-  // picked (link it), or the "➕ Create new candidate" sentinel means we create
+  // picked (link it), or the "➕ New person" sentinel means we create
   // one from the shared fields. A candidate can be on the bench only once.
   const linkExisting = Boolean(d.candidateId) && d.candidateId !== NEW_CANDIDATE;
   // A brand-new candidate must be contactable (same rule the Candidate form

@@ -10,6 +10,18 @@ short instead of long.
 
 ---
 
+## 2026-12-19 · PF-6 — candidates and bench "mixing": a convenience rule that read as a bug
+
+**Situation.** Pilot feedback #3: people added as candidates to submit for a requirement showed up on the Bench, and bench consultants showed up in the Candidates list.
+
+**Diagnosis.** Working as designed, but the design no longer matched the users' model. Two lifecycle hooks auto-created a `BenchConsultant`: saving any Available candidate (`ensureBenchForCandidate` in `createCandidate`) and every submission (`activateBenchOnSubmission`, which also re-activated Off-bench rows). And the Candidates list had no notion of the bench, so every bench person (stored candidate-first) appeared there too. The team's model is three lists: Candidates = sourced for a requirement, Bench = people we chose to market, Placements = jobs started.
+
+**Fix.** Removed both auto-bench paths (the bench is now explicit: Bench → New, or "Add to bench" on a candidate); placement start/end still flips an existing bench row Placed ↔ On bench. The Candidates list hides people whose bench row is On bench / Paused / Placed, with a count and a "Show them" link (`?bench=1`). Bench form wording says "person", not "candidate". `prisma/pf6-bench-cleanup.ts` proposes (dry run) which existing bench rows were auto-created, keyed on the creation audit text `(auto from candidate)` and skipping anything someone worked on; `--apply` sets them Off bench with an audit row.
+
+**Lesson.** Audit descriptions double as a data-provenance marker: because the auto-create path logged a distinct description, the cleanup can tell machine-made rows from human ones years later. Write audit text that says *how* a row came to exist, not just that it did.
+
+---
+
 ## 2026-07-13 · "Attach résumé" dead-ended — two forms for one concept drifted apart
 
 **Situation.** On a submission with no résumé, the amber "No résumé attached" card offers an **Attach résumé** button. A recruiter clicked it, landed on the submission edit form, and — for a candidate with no uploaded résumés — had no way to attach one. The button promised an action the destination couldn't deliver ("went to a wrong page").

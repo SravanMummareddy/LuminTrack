@@ -277,6 +277,16 @@ export async function getCandidateErasedAt(id: string): Promise<string | null> {
   return v ? new Date(v).toISOString() : null;
 }
 
+/** Whether a candidate has a bench entry (PF-6: creating one must not add it). */
+export async function hasBenchEntry(candidateId: string): Promise<boolean> {
+  const c = await db();
+  const { rows } = await c.query(
+    `SELECT 1 FROM "BenchConsultant" WHERE "candidateId" = $1`,
+    [candidateId],
+  );
+  return rows.length > 0;
+}
+
 /** A candidate's lifecycle status. */
 export async function getCandidateStatus(candidateId: string): Promise<string> {
   const c = await db();

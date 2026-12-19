@@ -87,9 +87,20 @@ export default async function CandidatesPage({
     sort,
     page: parsePage(clean(sp.page)),
     trash: isTrashView,
+    hideBench: clean(sp.bench) !== "1",
   };
+  const showingBench = clean(sp.bench) === "1";
+  // Same URL with the bench toggle flipped (and back to page 1).
+  const benchToggleHref = (() => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(sp))
+      if (typeof v === "string" && k !== "bench" && k !== "page") p.set(k, v);
+    if (!showingBench) p.set("bench", "1");
+    const qs = p.toString();
+    return qs ? `/candidates?${qs}` : "/candidates";
+  })();
 
-  const [{ rows: candidates, total, page }, trashCount] = await Promise.all([
+  const [{ rows: candidates, total, page, hiddenBench }, trashCount] = await Promise.all([
     listCandidates(filters),
     isAdmin ? countTrashedCandidates() : Promise.resolve(0),
   ]);
@@ -158,6 +169,27 @@ export default async function CandidatesPage({
       </PageHeader>
 
       <CandidateFilters />
+
+      {(hiddenBench > 0 || showingBench) && (
+        <p className="text-sm text-slate-500">
+          {showingBench ? (
+            <>
+              Including bench consultants.{" "}
+              <Link href={benchToggleHref} className="font-medium text-indigo-600 hover:underline">
+                Hide them
+              </Link>
+            </>
+          ) : (
+            <>
+              {hiddenBench} bench consultant{hiddenBench === 1 ? "" : "s"} hidden — they live
+              on <Link href="/bench" className="font-medium text-indigo-600 hover:underline">Bench</Link>.{" "}
+              <Link href={benchToggleHref} className="font-medium text-indigo-600 hover:underline">
+                Show them
+              </Link>
+            </>
+          )}
+        </p>
+      )}
 
       {total === 0 ? (
         <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center">
