@@ -73,18 +73,12 @@ type Fields = {
   resumeSelection: string;
   submissionNotes: string;
   engagement: string;
-  engagementNa: boolean;
   vendorRecruiterName: string;
-  vendorRecruiterNameNa: boolean;
   jobDuties: string;
   payRate: string;
-  payRateNa: boolean;
   billRate: string;
-  billRateNa: boolean;
   clientRate: string;
-  clientRateNa: boolean;
   teamLead: string;
-  teamLeadNa: boolean;
   // Every gate reason is its own field, so the whole stack of warnings can be
   // filled at once and posts together via latched hidden inputs below. The
   // duplicate preset + note pair composes into one reason string.
@@ -161,18 +155,12 @@ export function SubmissionForm({
     resumeSelection: "",
     submissionNotes: "",
     engagement: "",
-    engagementNa: false,
     vendorRecruiterName: "",
-    vendorRecruiterNameNa: false,
     jobDuties: "",
     payRate: "",
-    payRateNa: false,
     billRate: "",
-    billRateNa: false,
     clientRate: "",
-    clientRateNa: false,
     teamLead: "",
-    teamLeadNa: false,
     rateReason: "",
     convertReason: "",
     candidateStatusReason: "",
@@ -194,10 +182,6 @@ export function SubmissionForm({
             payRate: vprPayRates?.payRate ?? "",
             payRateC2c: vprPayRates?.payRateC2c ?? "",
           }),
-          vendorRecruiterNameNa: !prefill?.vendorRecruiterName,
-          billRateNa: !prefill?.billRate,
-          clientRateNa: !prefill?.clientRate,
-          teamLeadNa: !prefill?.teamLead,
         }
       : {}),
   });
@@ -252,8 +236,6 @@ export function SubmissionForm({
 
   // Toggling N/A on clears the paired value (so it stores null); toggling off
   // leaves it for re-entry. The NullableField renders the hidden `{name}__na`.
-  // ponytail: *Na flags in Fields are now unused by the UI (terms optional, phase 1);
-  // drop them with termsFromRequirement when phase 2 reworks this form.
   // Inline "upload a new résumé" — uploads eagerly to private Blob (a separate
   // action call), then adds the created résumé to the picker and selects it, so
   // the submission itself just references an existing candidateResumeId. The
@@ -277,7 +259,7 @@ export function SubmissionForm({
     setFields((f) => {
       if (!vprPay || !engagement) return { ...f, engagement };
       const payRate = payRateForEngagement(engagement, vprPay);
-      return { ...f, engagement, payRate, payRateNa: payRate === "" };
+      return { ...f, engagement, payRate };
     });
   };
 
@@ -386,14 +368,10 @@ export function SubmissionForm({
       setFields((f) => ({
         ...f,
         billRate: p.billRate,
-        billRateNa: p.billRate === "",
         clientRate: p.clientRate,
-        clientRateNa: p.clientRate === "",
         ...termsFromRequirement(p),
         vendorRecruiterName: p.vendorRecruiterName,
-        vendorRecruiterNameNa: p.vendorRecruiterName === "",
         teamLead: p.teamLead,
-        teamLeadNa: p.teamLead === "",
         jobDuties: p.jobDuties,
         submissionNotes: p.submissionNotes,
       }));

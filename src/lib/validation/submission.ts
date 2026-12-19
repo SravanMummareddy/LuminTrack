@@ -22,23 +22,18 @@ export function payRateForEngagement(
   return vpr.payRate || vpr.payRateC2c;
 }
 
-/** Submission engagement + pay rate prefilled from a requirement. A blank value
- *  means the requirement marked it N/A. A "Both" requirement (PF-3) accepts
- *  either, so engagement and pay start empty but NOT N/A — the recruiter picks
- *  the candidate's real engagement and the matching pay rate fills in. */
+/** Submission engagement + pay rate prefilled from a requirement. A "Both"
+ *  requirement (PF-3) accepts either, so engagement and pay start empty — the
+ *  recruiter picks the candidate's real engagement and the matching pay fills in. */
 export function termsFromRequirement(vpr: {
   engagement: string;
   payRate: string;
   payRateC2c: string;
-}): { engagement: string; engagementNa: boolean; payRate: string; payRateNa: boolean } {
-  if (vpr.engagement === "BOTH")
-    return { engagement: "", engagementNa: false, payRate: "", payRateNa: false };
-  const payRate = payRateForEngagement(vpr.engagement, vpr);
+}): { engagement: string; payRate: string } {
+  if (vpr.engagement === "BOTH") return { engagement: "", payRate: "" };
   return {
     engagement: vpr.engagement,
-    engagementNa: vpr.engagement === "",
-    payRate,
-    payRateNa: payRate === "",
+    payRate: payRateForEngagement(vpr.engagement, vpr),
   };
 }
 

@@ -38,7 +38,14 @@ import {
   quickAddReferrer,
 } from "@/server/actions/org-quick-add";
 
-type Option = { id: string; name: string; isActive: boolean };
+type Option = {
+  id: string;
+  name: string;
+  isActive: boolean;
+  // Vendors only: "recruited by" (linked user, else free text).
+  recruitedBy?: { fullName: string } | null;
+  recruitedByName?: string | null;
+};
 type QuickKind = "client" | "vendor" | "referrer";
 const ADD = "__add__";
 
@@ -133,7 +140,7 @@ export function JobForm({
   const errors = state.fieldErrors ?? {};
   const editing = !!values;
   const cancelHref =
-    cancelHrefProp ?? (values ? `/jobs/${values.id}` : "/jobs");
+    cancelHrefProp ?? (values ? `/jobs/${values.id}` : "/vendor-portal");
 
   const [dirty, setDirty] = useState(false);
   const markDirty = () => setDirty((d) => (d ? d : true));
@@ -508,6 +515,10 @@ export function JobForm({
         {requirement && (
           <RequirementTermsFields
             {...requirement}
+            vendorRecruiter={(() => {
+              const v = vendorList.find((o) => o.id === vendorValue);
+              return v?.recruitedBy?.fullName ?? v?.recruitedByName ?? "";
+            })()}
             errors={errors}
             resetKey={state}
             markDirty={markDirty}

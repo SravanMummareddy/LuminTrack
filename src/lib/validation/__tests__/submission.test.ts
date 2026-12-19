@@ -122,17 +122,17 @@ describe("submissionSchema — commercial terms are optional (phase 1)", () => {
   it("prefill from a requirement picks the matching pay rate (PF-3/PF-4)", () => {
     const vpr = { payRate: "50", payRateC2c: "60" };
     expect(termsFromRequirement({ ...vpr, engagement: "BOTH" })).toEqual({
-      engagement: "", engagementNa: false, payRate: "", payRateNa: false,
+      engagement: "", payRate: "",
     });
     expect(termsFromRequirement({ ...vpr, engagement: "W2" })).toEqual({
-      engagement: "W2", engagementNa: false, payRate: "50", payRateNa: false,
+      engagement: "W2", payRate: "50",
     });
     expect(termsFromRequirement({ ...vpr, engagement: "C2C" })).toEqual({
-      engagement: "C2C", engagementNa: false, payRate: "60", payRateNa: false,
+      engagement: "C2C", payRate: "60",
     });
-    // A pending (blank) VPR pay rate carries over as N/A.
+    // A pending (blank) VPR pay rate carries over blank.
     expect(termsFromRequirement({ engagement: "C2C", payRate: "", payRateC2c: "" })).toEqual({
-      engagement: "C2C", engagementNa: false, payRate: "", payRateNa: true,
+      engagement: "C2C", payRate: "",
     });
     expect(payRateForEngagement("C2C", vpr)).toBe("60");
     expect(payRateForEngagement("W2", vpr)).toBe("50");
