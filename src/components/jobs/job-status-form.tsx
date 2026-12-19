@@ -129,7 +129,8 @@ export function JobStatusForm({
       )}
       <input type="hidden" name="status" value={target} />
       <div className="flex flex-wrap items-center gap-2">
-        {actions.map((a) => (
+        {/* "Mark filled" already sits in the all-seats-filled banner above. */}
+        {actions.filter((a) => !(seatsFilled && a.next === "FILLED")).map((a) => (
           <button
             key={a.next}
             type="button"
@@ -193,7 +194,7 @@ export function JobStatusForm({
             </button>
             <button
               type="button"
-              className={buttonClass("danger")}
+              className={buttonClass(confirming.tone === "danger" ? "danger" : "primary")}
               onClick={() => {
                 const next = confirming.next;
                 setConfirming(null);
