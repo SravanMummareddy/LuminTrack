@@ -35,7 +35,7 @@ export function AdminEntityDetailView({ detail }: { detail: AdminEntityDetail })
         <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
           {detail.summary.map((s, i) => (
             <div key={i} className={s.wide ? "col-span-2 sm:col-span-3" : ""}>
-              <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
                 {s.label}
               </dt>
               <dd className="mt-0.5 text-sm text-slate-800">
@@ -70,7 +70,7 @@ export function AdminEntityDetailView({ detail }: { detail: AdminEntityDetail })
                 )}
               </div>
               {card.items.length === 0 ? (
-                <p className="px-4 py-6 text-center text-sm text-slate-400">
+                <p className="px-4 py-6 text-center text-sm text-slate-500">
                   {card.emptyText}
                 </p>
               ) : (

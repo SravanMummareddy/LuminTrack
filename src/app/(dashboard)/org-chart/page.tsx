@@ -5,6 +5,8 @@ import { isManagerTier } from "@/lib/permissions";
 import { getOrgChart } from "@/server/queries/org-chart";
 import { OrgChartFlow } from "@/components/org-chart/org-chart-flow";
 
+export const metadata = { title: "Org chart" };
+
 export default async function OrgChartPage() {
   const user = await requireUser();
   if (!isManagerTier(user)) return <Forbidden message={MANAGER_ONLY_FORBIDDEN} />;

@@ -9,6 +9,8 @@ import { listUsers, listTeamLeadOptions } from "@/server/queries/org";
 import { getCurrentUser } from "@/lib/session";
 import { hasFullAccess } from "@/lib/permissions";
 
+export const metadata = { title: "Edit submission" };
+
 export default async function EditSubmissionPage({
   params,
 }: {

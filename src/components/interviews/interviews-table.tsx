@@ -179,10 +179,10 @@ const COLUMNS: Column[] = [
         >
           {r.roundName}
         </Link>
-        <span className="ml-1 text-xs text-slate-400">
+        <span className="ml-1 text-xs text-slate-500">
           · {INTERVIEW_TYPE_LABEL[r.interviewType]}
         </span>
-        <span className="mt-0.5 block font-mono text-[11px] text-slate-400">
+        <span className="mt-0.5 block font-mono text-[11px] text-slate-500">
           {formatSubmissionDisplayId(r.submission)} · R{r.roundOrder}
         </span>
       </Td>

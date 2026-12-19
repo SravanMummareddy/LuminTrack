@@ -210,7 +210,7 @@ export function ExportForm({ totals }: { totals: Record<string, number> }) {
             {preflightRows
               .map((r) => `${r.count.toLocaleString()} ${r.label.toLowerCase()}`)
               .join(" · ")}{" "}
-            <span className="text-slate-400">
+            <span className="text-slate-500">
               (~{Math.max(1, Math.ceil(rowSum / 1024))} MB estimated)
             </span>
           </>

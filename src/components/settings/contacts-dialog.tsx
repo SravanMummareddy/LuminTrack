@@ -140,7 +140,7 @@ export function ContactsDialog({
                       description={`"${c.name}" will be removed from ${parentName}.`}
                       confirmLabel="Remove contact"
                       trigger={<Trash2 className="h-4 w-4" aria-hidden />}
-                      triggerClassName="text-slate-400 hover:text-red-600"
+                      triggerClassName="text-slate-500 hover:text-red-600"
                       triggerTitle="Remove contact"
                     />
                   </div>
@@ -168,7 +168,7 @@ export function ContactsDialog({
         )}
 
         {readOnly && (
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-500">
             Only admins can add or edit contacts.
           </p>
         )}

@@ -1,8 +1,9 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { UserRole, Discipline } from "@/generated/prisma/enums";
-import { PAGE_SIZE, searchTerms, type DateRange, type SortDir, type SortState } from "@/lib/filters";
+import { searchTerms, type DateRange, type SortDir, type SortState } from "@/lib/filters";
 import { canViewSensitiveDocs } from "@/lib/permissions";
 import { getScopedPrisma } from "@/lib/session";
+import { listPageSize } from "@/server/page-size";
 
 export type CandidateListFilters = {
   q?: string;
@@ -64,6 +65,7 @@ const candidateListInclude = {
 } satisfies Prisma.CandidateInclude;
 
 export async function listCandidates(filters: CandidateListFilters) {
+  const PAGE_SIZE = await listPageSize();
   const db = await getScopedPrisma();
   // Default roster hides trashed + erased candidates (a trashed one is pending
   // deletion; an erased one is an anonymized tombstone). The trash view flips

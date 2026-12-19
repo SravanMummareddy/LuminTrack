@@ -11,7 +11,10 @@ import { isManagerTier } from "@/lib/permissions";
 import { formatDateTime, deletedSuffix } from "@/lib/format";
 import { ActivityAction } from "@/generated/prisma/enums";
 
-const PAGE_SIZE = 25;
+import { listPageSize } from "@/server/page-size";
+
+export const metadata = { title: "Audit log" };
+
 
 /**
  * §J2 — global admin audit log across all users + entities. The per-entity
@@ -23,6 +26,7 @@ export default async function AuditPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
+  const PAGE_SIZE = await listPageSize();
   const user = await requireUser();
   if (!isManagerTier(user)) return <Forbidden message={MANAGER_ONLY_FORBIDDEN} />;
 
@@ -276,7 +280,7 @@ export default async function AuditPage({
       </form>
 
       {rows.length === 0 ? (
-        <p className="rounded-md border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-400">
+        <p className="rounded-md border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500">
           No activity matches these filters.
         </p>
       ) : (

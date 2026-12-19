@@ -46,7 +46,7 @@ export function RolesSection({
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-sm font-semibold text-slate-700">
-            Roles <span className="font-normal text-slate-400">({roles.length})</span>
+            Roles <span className="font-normal text-slate-500">({roles.length})</span>
           </h2>
           <p className="text-xs text-slate-500">
             Compose what each role can do. Assign roles to people on the Users tab.
@@ -82,7 +82,7 @@ export function RolesSection({
                   {r.name}
                 </Link>
                 {r.description && (
-                  <div className="text-xs font-normal text-slate-400">
+                  <div className="text-xs font-normal text-slate-500">
                     {r.description}
                   </div>
                 )}
@@ -189,7 +189,7 @@ function RoleForm({
         <div className="space-y-3">
           {(Object.keys(GROUPED) as PermissionCategory[]).map((cat) => (
             <fieldset key={cat} className="rounded-md border border-slate-200 p-3">
-              <legend className="px-1 text-[11px] font-medium uppercase tracking-wide text-slate-400">
+              <legend className="px-1 text-[11px] font-medium uppercase tracking-wide text-slate-500">
                 {CATEGORY_LABEL[cat]}
               </legend>
               <div className="space-y-2">
@@ -209,7 +209,7 @@ function RoleForm({
                     />
                     <span>
                       {p.label}
-                      <span className="mt-0.5 block text-xs font-normal text-slate-400">
+                      <span className="mt-0.5 block text-xs font-normal text-slate-500">
                         {p.description}
                       </span>
                     </span>

@@ -28,8 +28,13 @@ const MONTHS = Array.from({ length: 12 }, (_, i) =>
 function toKey(d: Date): string {
   return format(d, "yyyy-MM-dd");
 }
+/** Parses a URL/stored ISO date. A malformed value (`from=garbage`,
+ *  `2026-02-31`) yields null instead of an Invalid Date that would make
+ *  `format()` throw and crash the whole list page. */
 function fromIso(s?: string): Date | null {
-  return s ? parseISO(s) : null;
+  if (!s) return null;
+  const d = parseISO(s);
+  return isValid(d) ? d : null;
 }
 /** The value shown in the typed fields. */
 function toInput(d: Date | null): string {
@@ -193,7 +198,7 @@ export function RangeCalendar({
           <span
             className={cn(
               "block text-sm",
-              fromD ? "text-slate-800" : "text-slate-400",
+              fromD ? "text-slate-800" : "text-slate-500",
             )}
           >
             {toChip(fromD, "Select start")}
@@ -215,7 +220,7 @@ export function RangeCalendar({
           <span
             className={cn(
               "block text-sm",
-              toD ? "text-slate-800" : "text-slate-400",
+              toD ? "text-slate-800" : "text-slate-500",
             )}
           >
             {toChip(toD, "Select end")}
@@ -289,7 +294,7 @@ export function RangeCalendar({
         {WEEKDAYS.map((w) => (
           <div
             key={w}
-            className="py-1 text-center text-[11px] font-medium text-slate-400"
+            className="py-1 text-center text-[11px] font-medium text-slate-500"
           >
             {w}
           </div>
@@ -333,7 +338,7 @@ export function RangeCalendar({
         <button
           type="button"
           onClick={() => setShowTyping((v) => !v)}
-          className="flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-600"
+          className="flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-600"
         >
           <Keyboard className="h-3.5 w-3.5" />
           {showTyping ? "Hide typing" : "Type dates instead"}

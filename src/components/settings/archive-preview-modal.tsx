@@ -26,7 +26,7 @@ function label(map: Record<string, string>, value: string | null): string {
 function Field({ term, children }: { term: string; children: React.ReactNode }) {
   return (
     <div>
-      <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
+      <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
         {term}
       </dt>
       <dd className="mt-0.5 text-sm text-slate-800">{children}</dd>
@@ -105,7 +105,7 @@ function CandidateBody({ s }: { s: CandidateArchiveSummary }) {
 
       {s.featuredSkills.length > 0 && (
         <div className="border-t border-slate-100 pt-3">
-          <dt className="mb-2 text-[11px] font-medium uppercase tracking-wide text-slate-400">
+          <dt className="mb-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
             Featured skills
           </dt>
           <div className="flex flex-wrap gap-1.5">
@@ -122,7 +122,7 @@ function CandidateBody({ s }: { s: CandidateArchiveSummary }) {
       )}
 
       <div className="border-t border-slate-100 pt-3">
-        <dt className="mb-2 text-[11px] font-medium uppercase tracking-wide text-slate-400">
+        <dt className="mb-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
           What&apos;s in this backup
         </dt>
         <div className="mb-3 flex flex-wrap gap-2">
@@ -158,7 +158,7 @@ function CandidateBody({ s }: { s: CandidateArchiveSummary }) {
               </li>
             ))}
             {s.submissionsCount > s.submissions.length && (
-              <li className="py-1.5 text-xs text-slate-400">
+              <li className="py-1.5 text-xs text-slate-500">
                 + {s.submissionsCount - s.submissions.length} more — download to
                 see all
               </li>
@@ -192,7 +192,7 @@ function JobBody({ s }: { s: JobArchiveSummary }) {
       </dl>
 
       <div className="border-t border-slate-100 pt-3">
-        <dt className="mb-2 text-[11px] font-medium uppercase tracking-wide text-slate-400">
+        <dt className="mb-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">
           What&apos;s in this backup
         </dt>
         <div className="mb-3 flex flex-wrap gap-2">
@@ -223,7 +223,7 @@ function JobBody({ s }: { s: JobArchiveSummary }) {
               </li>
             ))}
             {s.submissionsCount > s.submissions.length && (
-              <li className="py-1.5 text-xs text-slate-400">
+              <li className="py-1.5 text-xs text-slate-500">
                 + {s.submissionsCount - s.submissions.length} more — download to
                 see all
               </li>
@@ -308,7 +308,7 @@ export function ArchivePreviewModal({
               still download it to inspect the raw contents.
             </p>
           ) : !summary ? (
-            <p className="py-6 text-center text-sm text-slate-400">
+            <p className="py-6 text-center text-sm text-slate-500">
               Loading backup…
             </p>
           ) : summary.kind === "candidate" ? (

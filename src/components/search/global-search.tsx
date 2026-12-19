@@ -123,9 +123,9 @@ export function GlobalSearch() {
           className="absolute left-0 right-0 top-full z-20 mt-1 max-h-96 overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-lg"
         >
           {!ready ? (
-            <p className="px-3 py-3 text-sm text-slate-400">Searching…</p>
+            <p className="px-3 py-3 text-sm text-slate-500">Searching…</p>
           ) : results.length === 0 ? (
-            <p className="px-3 py-3 text-sm text-slate-400">
+            <p className="px-3 py-3 text-sm text-slate-500">
               No matches for “{trimmed}”.
             </p>
           ) : (
@@ -148,7 +148,7 @@ export function GlobalSearch() {
                     {r.label}
                   </span>
                   {r.sublabel && (
-                    <span className="block truncate text-xs text-slate-400">
+                    <span className="block truncate text-xs text-slate-500">
                       {r.sublabel}
                     </span>
                   )}

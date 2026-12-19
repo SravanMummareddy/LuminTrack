@@ -14,6 +14,8 @@ import {
 } from "@/server/queries/org";
 import { listLookupValues } from "@/server/queries/lookups";
 
+export const metadata = { title: "Edit job" };
+
 export default async function EditJobPage({
   params,
 }: {

@@ -20,13 +20,17 @@ export function PageHeader({
             tabIndex={0}
             title={description}
             aria-label={description}
-            className="inline-flex shrink-0 cursor-help text-slate-400 transition hover:text-slate-600"
+            className="inline-flex shrink-0 cursor-help text-slate-500 transition hover:text-slate-600"
           >
             <Info className="h-4 w-4" />
           </span>
         )}
       </div>
-      {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
+      {children && (
+        // Wraps (no shrink-0) so a long action row never pushes the page wider
+        // than the viewport on phones / half-screen windows (audit LT-05).
+        <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>
+      )}
     </div>
   );
 }

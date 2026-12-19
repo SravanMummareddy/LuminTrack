@@ -1,10 +1,18 @@
+import { safeNext } from "@/lib/safe-next";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/session";
 import { LoginForm } from "@/components/auth/login-form";
 
-export default async function LoginPage() {
+export const metadata = { title: "Sign in" };
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const next = safeNext((await searchParams).next);
   const user = await getCurrentUser();
-  if (user) redirect("/");
+  if (user) redirect(next);
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
@@ -23,7 +31,7 @@ export default async function LoginPage() {
           <h2 className="mb-5 text-sm font-medium text-slate-700">
             Sign in to your account
           </h2>
-          <LoginForm />
+          <LoginForm next={next === "/" ? undefined : next} />
         </div>
       </div>
     </main>

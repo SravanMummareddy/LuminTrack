@@ -32,7 +32,7 @@ function Card({
     <section className="rounded-lg border border-slate-200 bg-white p-5">
       <h2 className="text-sm font-semibold text-slate-700">{title}</h2>
       {description && (
-        <p className="mt-0.5 mb-3 text-xs text-slate-400">{description}</p>
+        <p className="mt-0.5 mb-3 text-xs text-slate-500">{description}</p>
       )}
       <div className={description ? "" : "mt-3"}>{children}</div>
     </section>
@@ -62,7 +62,7 @@ function SourceStatTable({
 }) {
   if (rows.length === 0)
     return (
-      <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">
+      <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
         {emptyLabel}
       </p>
     );
@@ -113,7 +113,7 @@ function ConversionCard({
 }) {
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-5">
-      <div className="text-xs font-medium uppercase tracking-wide text-slate-400">
+      <div className="text-xs font-medium uppercase tracking-wide text-slate-500">
         {label}
       </div>
       <div className="mt-1 text-3xl font-semibold tabular-nums text-slate-900">
@@ -229,7 +229,7 @@ export async function AnalyticsTab({
             </tr>
           ))}
           emptyState={
-            <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">
+            <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
               No recruiter submissions for the selected filters.
             </p>
           }
@@ -239,7 +239,7 @@ export async function AnalyticsTab({
       {/* SRC-2: which channels bring jobs that convert. */}
       <Card
         title="By source"
-        description="Jobs and their outcomes grouped by where the requisition came from. Fill rate = placements ÷ jobs."
+        description="Jobs and their outcomes grouped by where the requisition came from. Fill rate = share of jobs with at least one placement."
       >
         <SourceStatTable
           rows={data.bySource}
@@ -266,7 +266,7 @@ export async function AnalyticsTab({
         description="Submissions older than 14 days still in early pipeline stages (Submitted / Resume picked / Vendor screening / Client interview)."
       >
         {data.recruiterAging.total === 0 ? (
-          <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">
+          <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
             No stale submissions — nice work.
           </p>
         ) : (

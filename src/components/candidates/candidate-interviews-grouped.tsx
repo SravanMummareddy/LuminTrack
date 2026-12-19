@@ -149,7 +149,7 @@ export function CandidateInterviewsGrouped({
                     </dl>
                     {r.feedback && (
                       <div className="mt-3">
-                        <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                        <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
                           Feedback
                         </dt>
                         <dd className="mt-0.5 whitespace-pre-wrap text-sm text-slate-800">
@@ -217,7 +217,7 @@ function RoundItem({
 }) {
   return (
     <div>
-      <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
         {label}
       </dt>
       <dd className="mt-0.5 text-sm text-slate-800">{children}</dd>

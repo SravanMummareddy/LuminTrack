@@ -55,17 +55,17 @@ export async function MonthlyPerformanceTab({
         <h2 className="text-sm font-semibold text-slate-700">
           {scorecard.monthLabel}
           {teamName && (
-            <span className="ml-2 text-xs font-normal text-slate-400">· {teamName}</span>
+            <span className="ml-2 text-xs font-normal text-slate-500">· {teamName}</span>
           )}
         </h2>
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-500">
           Per recruiter, by week — {legend}
         </p>
       </div>
 
       <ScorecardGrid scorecard={scorecard} />
 
-      <p className="text-xs text-slate-400">
+      <p className="text-xs text-slate-500">
         Submissions are counted on the submission date; Interviews on the
         scheduled date; Backouts on the date the candidate backed out; Closures
         on the date the offer was accepted; New vendors when the company first

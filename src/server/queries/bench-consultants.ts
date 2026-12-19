@@ -6,13 +6,13 @@ import type {
   Discipline,
 } from "@/generated/prisma/enums";
 import {
-  PAGE_SIZE,
   searchTerms,
   type DateRange,
   type SortDir,
   type SortState,
 } from "@/lib/filters";
 import { missingCandidateDetails } from "@/lib/bench-readiness";
+import { listPageSize } from "@/server/page-size";
 
 export type BenchListFilters = {
   q?: string;
@@ -75,6 +75,7 @@ function flattenBench<
 }
 
 export async function listBenchConsultants(filters: BenchListFilters) {
+  const PAGE_SIZE = await listPageSize();
   const db = await getScopedPrisma();
   const where: Prisma.BenchConsultantWhereInput = {};
   if (filters.priority) where.priority = filters.priority;

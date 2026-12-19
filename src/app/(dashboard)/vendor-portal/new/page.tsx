@@ -10,6 +10,8 @@ import { loadRequirementFormData } from "../form-data";
 import { getScopedPrisma } from "@/lib/session";
 import { formatVendorRequirementDisplayId } from "@/lib/format";
 
+export const metadata = { title: "New requirement" };
+
 /** Phase 2: one form creates the job + its requirement together. */
 export default async function NewRequirementPage({
   searchParams,

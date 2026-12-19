@@ -36,7 +36,7 @@ export function OrganizationsSection({
         <div>
           <h2 className="text-sm font-semibold text-slate-700">
             Organizations{" "}
-            <span className="font-normal text-slate-400">
+            <span className="font-normal text-slate-500">
               ({organizations.length})
             </span>
           </h2>

@@ -60,7 +60,7 @@ export function StatusPipeline({
             ? SUBMISSION_STATUS_LABEL[status]
             : SUBMISSION_PIPELINE_SHORT[i];
 
-        let dotClass = "border-slate-300 bg-white text-slate-400";
+        let dotClass = "border-slate-300 bg-white text-slate-500";
         if (reached) dotClass = "border-indigo-600 bg-indigo-600 text-white";
         if (isNext)
           dotClass =
@@ -110,12 +110,12 @@ export function StatusPipeline({
                     ? "text-indigo-600"
                     : reached
                       ? "text-slate-600"
-                      : "text-slate-400",
+                      : "text-slate-500",
               )}
             >
               {label}
             </span>
-            <span className="text-center font-mono text-[10px] leading-tight text-slate-400">
+            <span className="text-center font-mono text-[10px] leading-tight text-slate-500">
               {when ?? " "}
             </span>
           </>

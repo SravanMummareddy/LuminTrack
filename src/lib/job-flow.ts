@@ -41,10 +41,13 @@ const CLOSE: JobStatusAction = {
   next: "CLOSED",
   label: "Close",
   tone: "secondary",
+  // Closing used to commit in one click (audit LT-18).
+  confirm: true,
 };
 const CANCEL: JobStatusAction = {
   next: "CANCELLED",
-  label: "Cancel",
+  // Not just "Cancel": next to Close it read like "dismiss" (audit LT-18).
+  label: "Cancel requirement",
   tone: "danger",
   confirm: true,
 };

@@ -9,11 +9,14 @@ import {
 } from "@/server/queries/placements";
 import { listClients, listUsers } from "@/server/queries/org";
 import { PlacementsFilters } from "@/components/placements/placements-filters";
-import { parseSort, parsePage, parseDateRange, parseList, PAGE_SIZE } from "@/lib/filters";
+import { parseSort, parsePage, parseDateRange, parseList } from "@/lib/filters";
 import { PLACEMENT_STATUSES } from "@/lib/labels";
 import { requireUser } from "@/lib/session";
 import { isManagerTier } from "@/lib/permissions";
 import type { PlacementStatus } from "@/generated/prisma/enums";
+import { listPageSize } from "@/server/page-size";
+
+export const metadata = { title: "Placements" };
 
 function clean(value: string | string[] | undefined): string | undefined {
   const single = Array.isArray(value) ? value[0] : value;
@@ -32,6 +35,7 @@ export default async function PlacementsPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
+  const PAGE_SIZE = await listPageSize();
   const user = await requireUser();
   const sp = await searchParams;
   const current = {
@@ -99,7 +103,7 @@ export default async function PlacementsPage({
             pageOffset={(page - 1) * PAGE_SIZE}
             viewer={{ userId: user.id, userRole: user.role, isManager: isManagerTier(user) }}
           />
-          <Pagination page={page} totalPages={totalPages} total={total} />
+          <Pagination pageSize={PAGE_SIZE} page={page} totalPages={totalPages} total={total} />
         </div>
       )}
     </div>

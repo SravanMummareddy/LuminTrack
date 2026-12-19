@@ -28,6 +28,8 @@ describe("job-flow — jobStatusActions", () => {
       expect(actions.every((a) => a.next !== s)).toBe(true);
       const cancel = actions.find((a) => a.next === "CANCELLED");
       if (cancel) expect(cancel.confirm).toBe(true);
+      const close = actions.find((a) => a.next === "CLOSED");
+      if (close) expect(close.confirm).toBe(true);
     }
   });
 });

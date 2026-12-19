@@ -42,6 +42,8 @@ import { listCandidateArchives } from "@/server/queries/candidate-archives";
 import { listJobArchives } from "@/server/queries/job-archives";
 import { getGlossaryWithNotes } from "@/server/queries/glossary";
 
+export const metadata = { title: "Settings" };
+
 const TABS = [
   { key: "sister-companies", label: "Sources" },
   { key: "clients", label: "Clients" },

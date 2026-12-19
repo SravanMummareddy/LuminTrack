@@ -29,6 +29,8 @@ import { requireUser } from "@/lib/session";
 import { hasFullAccess, isManagerTier } from "@/lib/permissions";
 import { OrgEntityLink } from "@/components/settings/org-entity-link";
 
+export const metadata = { title: "Placement" };
+
 function SummaryItem({
   label,
   children,
@@ -38,7 +40,7 @@ function SummaryItem({
 }) {
   return (
     <div>
-      <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
         {label}
       </dt>
       <dd className="mt-0.5 text-sm text-slate-800">{children}</dd>

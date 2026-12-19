@@ -50,6 +50,8 @@ import { payRatesFor } from "@/lib/validation/requirement";
 import { getCurrentUser, getScopedPrisma } from "@/lib/session";
 import { canManageRequirements, hasFullAccess } from "@/lib/permissions";
 
+export const metadata = { title: "Requirement" };
+
 function SummaryItem({
   label,
   children,
@@ -59,7 +61,7 @@ function SummaryItem({
 }) {
   return (
     <div>
-      <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
         {label}
       </dt>
       <dd className="mt-0.5 text-sm text-slate-800">{children}</dd>

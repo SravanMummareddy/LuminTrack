@@ -101,7 +101,7 @@ export function PendingTodos({
 
   if (tierTotal === 0 && docs.length === 0)
     return (
-      <p className="rounded-md border border-dashed border-slate-200 px-3 py-6 text-center text-sm text-slate-400">
+      <p className="rounded-md border border-dashed border-slate-200 px-3 py-6 text-center text-sm text-slate-500">
         You&apos;re all clear — nothing pending. ✓
       </p>
     );
@@ -151,7 +151,7 @@ export function PendingTodos({
               <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">
                 {t.label}
               </h3>
-              <span className="text-xs font-semibold text-slate-400">
+              <span className="text-xs font-semibold text-slate-500">
                 {items.length}
               </span>
             </div>
@@ -270,9 +270,9 @@ function DocsSection({
     <div className="rounded-md border border-dashed border-slate-300 bg-slate-50/60 p-2.5">
       <div className="mb-1.5 flex items-center gap-2 px-1">
         <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">
-          📄 Documents expiring
+          Documents expiring
         </h3>
-        <span className="text-xs font-semibold text-slate-400">{docs.length}</span>
+        <span className="text-xs font-semibold text-slate-500">{docs.length}</span>
       </div>
       <ul className="divide-y divide-slate-100 overflow-hidden rounded-md border border-slate-200 bg-white">
         {docs.slice(0, DOCS_CAP).map((it, i) => (
@@ -310,7 +310,7 @@ export function MemberCountStrip({
         >
           <span className="text-xs font-medium text-slate-700">
             {m.name}
-            {m.isSelf && <span className="text-slate-400"> (you)</span>}
+            {m.isSelf && <span className="text-slate-500"> (you)</span>}
           </span>
           <span
             className={`rounded-full px-1.5 text-xs font-bold ${

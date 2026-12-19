@@ -6,6 +6,8 @@ import { MonthlyPerformanceTab } from "@/components/reports/monthly-performance-
 import { requireUser } from "@/lib/session";
 import { isManagerTier } from "@/lib/permissions";
 
+export const metadata = { title: "Reports" };
+
 export default async function ReportsPage({
   searchParams,
 }: {
@@ -21,7 +23,7 @@ export default async function ReportsPage({
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Reports & Analytics"
+        title="Reports"
         description="Management analysis across jobs, submissions, recruiters, and outcomes."
       />
 

@@ -26,8 +26,10 @@ import {
   parsePage,
   parseList,
   parseEnumList,
-  PAGE_SIZE,
 } from "@/lib/filters";
+import { listPageSize } from "@/server/page-size";
+
+export const metadata = { title: "Submissions" };
 
 
 function clean(value: string | string[] | undefined): string | undefined {
@@ -41,6 +43,7 @@ export default async function SubmissionsPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
+  const PAGE_SIZE = await listPageSize();
   const [sp, user] = await Promise.all([searchParams, requireUser()]);
 
   const current = {
@@ -116,7 +119,7 @@ export default async function SubmissionsPage({
     <div className="space-y-5">
       <PageHeader
         title="Submissions"
-        description="Every candidate submitted against a vendor requirement. Submit from a requirement in the Vendor Portal."
+        description="Every candidate submitted against a vendor requirement. To submit someone, open a requirement and choose “Submit a candidate”."
       >
         <LinkButton href="/vendor-portal">
           <Plus className="h-4 w-4" />
@@ -163,7 +166,7 @@ export default async function SubmissionsPage({
             canBulk={isManagerTier(user)}
             isManager={isManagerTier(user)}
           />
-          <Pagination page={page} totalPages={totalPages} total={total} />
+          <Pagination pageSize={PAGE_SIZE} page={page} totalPages={totalPages} total={total} />
         </div>
       )}
     </div>

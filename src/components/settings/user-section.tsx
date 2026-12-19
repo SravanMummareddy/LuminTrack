@@ -85,7 +85,7 @@ export function UserSection({
     <section className="space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-slate-700">
-          Users <span className="font-normal text-slate-400">({items.length})</span>
+          Users <span className="font-normal text-slate-500">({items.length})</span>
         </h2>
         {canManage && (
           <Button size="sm" onClick={() => setEditing("new")}>
@@ -112,7 +112,7 @@ export function UserSection({
       )}
 
       {filtered.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-sm text-slate-400">
+        <p className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-sm text-slate-500">
           No users match these filters.
         </p>
       ) : (
@@ -343,7 +343,7 @@ function UserForm({
         />
         <span>
           Show in org chart
-          <span className="mt-0.5 block text-xs font-normal text-slate-400">
+          <span className="mt-0.5 block text-xs font-normal text-slate-500">
             Uncheck for owners/overseers who see everything but sit outside the
             reporting hierarchy.
           </span>

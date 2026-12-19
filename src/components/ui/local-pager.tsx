@@ -65,7 +65,7 @@ function LocalPager({
         >
           Prev
         </button>
-        <span className="text-slate-400">
+        <span className="text-slate-500">
           Page {page + 1} of {pageCount}
         </span>
         <button

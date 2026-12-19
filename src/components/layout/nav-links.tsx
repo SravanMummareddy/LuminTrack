@@ -113,7 +113,7 @@ export function NavLinks({
       nodes.push(
         <p
           key={`nav-label-${group.label}`}
-          className="px-3 pb-0.5 pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400"
+          className="px-3 pb-0.5 pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500"
         >
           {group.label}
         </p>,

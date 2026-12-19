@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { safeNext } from "@/lib/safe-next";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth-token";
 
 const PUBLIC_PATHS = ["/login"];
@@ -24,16 +25,20 @@ export async function proxy(request: NextRequest) {
 
   // Unauthenticated users may only see public pages.
   if (!userId && !isPublic(pathname)) {
+    // Keep where the user was going so login can send them back (digest-email
+    // links and expired sessions used to always land on the dashboard).
     const url = request.nextUrl.clone();
     url.pathname = "/login";
+    url.search = "";
+    if (pathname !== "/") url.searchParams.set("next", pathname + request.nextUrl.search);
     return NextResponse.redirect(url);
   }
 
   // Signed-in users have no reason to see the login page.
   if (userId && isPublic(pathname)) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/";
-    return NextResponse.redirect(url);
+    return NextResponse.redirect(
+      new URL(safeNext(request.nextUrl.searchParams.get("next")), request.url),
+    );
   }
 
   return NextResponse.next();

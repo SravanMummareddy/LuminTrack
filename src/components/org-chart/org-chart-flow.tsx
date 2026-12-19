@@ -38,7 +38,7 @@ function OrgNodeCard({ data }: NodeProps<OrgNode>) {
         {roleLabel(data.role)}
       </div>
       {data.team && (
-        <div className="mt-0.5 truncate text-[11px] text-slate-400">{data.team}</div>
+        <div className="mt-0.5 truncate text-[11px] text-slate-500">{data.team}</div>
       )}
       <Handle type="source" position={Position.Bottom} className="!bg-slate-400" />
       <Handle

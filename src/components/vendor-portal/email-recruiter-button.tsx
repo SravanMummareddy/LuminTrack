@@ -107,7 +107,7 @@ export function EmailRecruiterButton({
               className="mb-1.5 block text-xs font-semibold text-slate-600"
             >
               Add a message{" "}
-              <span className="font-normal text-slate-400">(optional)</span>
+              <span className="font-normal text-slate-500">(optional)</span>
             </label>
             <Textarea
               id="email-recruiter-note"
@@ -116,7 +116,7 @@ export function EmailRecruiterButton({
               rows={3}
               placeholder="e.g. Priority — client wants 2 submissions by Friday."
             />
-            <p className="mt-1.5 text-xs text-slate-400">
+            <p className="mt-1.5 text-xs text-slate-500">
               Your note is added to the templated assignment email.
             </p>
           </div>

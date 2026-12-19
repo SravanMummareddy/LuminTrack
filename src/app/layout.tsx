@@ -14,7 +14,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   applicationName: "LuminTrack",
-  title: "LuminTrack",
+  // Each page sets its own title; the template adds the app name (audit LT-10).
+  title: { default: "LuminTrack", template: "%s · LuminTrack" },
   description: "Internal recruitment tracking dashboard",
   appleWebApp: {
     capable: true,

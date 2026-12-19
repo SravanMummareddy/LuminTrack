@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { PAGE_SIZE } from "@/lib/filters";
+import { PAGE_SIZE, PAGE_SIZE_COOKIE, PAGE_SIZE_OPTIONS } from "@/lib/filters";
+import { Select } from "@/components/ui/select-menu";
 
 /** Page numbers to render, with "…" gaps for long ranges. */
 function pageItems(page: number, totalPages: number): (number | "gap")[] {
@@ -52,7 +53,21 @@ export function Pagination({
   const router = useRouter();
   const [jumpValue, setJumpValue] = useState(String(page));
 
-  if (totalPages <= 1) return null;
+  // "Rows per page" shows on main lists (25/50/100), not on detail-page
+  // sub-tables, which use their own smaller size.
+  const sizable = (PAGE_SIZE_OPTIONS as readonly number[]).includes(pageSize);
+  if (totalPages <= 1 && !(sizable && total > PAGE_SIZE_OPTIONS[0])) return null;
+
+  function setPageSize(size: string) {
+    // A cookie (not a URL param) so the choice sticks across every list and
+    // visit; the server reads it in listPageSize().
+    document.cookie = `${PAGE_SIZE_COOKIE}=${size}; path=/; max-age=31536000; samesite=lax`;
+    const next = new URLSearchParams(params.toString());
+    next.delete(paramKey);
+    const qs = next.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    router.refresh();
+  }
 
   const hrefFor = (p: number) => {
     const next = new URLSearchParams(params.toString());
@@ -81,6 +96,23 @@ export function Pagination({
       </p>
 
       <div className="flex flex-wrap items-center gap-3">
+        {sizable && (
+          <div className="flex items-center gap-1.5 text-xs text-slate-500">
+            <span className="whitespace-nowrap">Rows per page</span>
+            <Select
+              aria-label="Rows per page"
+              value={String(pageSize)}
+              onChange={(e) => setPageSize(e.target.value)}
+              className="h-8 w-20 py-1"
+            >
+              {PAGE_SIZE_OPTIONS.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
         {totalPages > 3 ? (
           <form
             onSubmit={(e) => {
@@ -110,11 +142,12 @@ export function Pagination({
               className="h-8 w-16 rounded-md border border-slate-300 bg-white px-2 text-center text-sm tabular-nums focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
               aria-label={`Go to page (1 to ${totalPages})`}
             />
-            <span className="whitespace-nowrap text-slate-400">of {totalPages}</span>
+            <span className="whitespace-nowrap text-slate-500">of {totalPages}</span>
           </form>
         ) : null}
 
-        <div className="flex items-center gap-1">
+        {totalPages > 1 && (
+        <div className="flex flex-wrap items-center gap-1">
         {page <= 1 ? (
           <span className={cn(cell, off)} aria-disabled="true">
             <ChevronLeft className="h-4 w-4" />
@@ -129,7 +162,7 @@ export function Pagination({
 
         {pageItems(page, totalPages).map((item, i) =>
           item === "gap" ? (
-            <span key={`gap-${i}`} className="px-1 text-sm text-slate-400">
+            <span key={`gap-${i}`} className="px-1 text-sm text-slate-500">
               …
             </span>
           ) : item === page ? (
@@ -167,6 +200,7 @@ export function Pagination({
           </Link>
         )}
         </div>
+        )}
       </div>
     </nav>
   );

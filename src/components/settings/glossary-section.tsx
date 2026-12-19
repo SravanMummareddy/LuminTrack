@@ -100,7 +100,7 @@ export function GlossarySection({
           if (items.length === 0) return null;
           return (
             <div key={cat} className="space-y-1.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 {cat}
               </p>
               <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
@@ -129,13 +129,13 @@ export function GlossarySection({
                           </span>
                         )}
                         {r.isCustom && r.customSeq != null && (
-                          <span className="font-mono text-[10px] text-slate-400">
+                          <span className="font-mono text-[10px] text-slate-500">
                             {formatGlossaryDisplayId({ seq: r.customSeq })}
                           </span>
                         )}
                       </div>
                       {r.isCustom && r.addedBy && (
-                        <div className="mt-0.5 text-[11px] text-slate-400">
+                        <div className="mt-0.5 text-[11px] text-slate-500">
                           added by {r.addedBy}
                           {r.addedAt ? ` · ${r.addedAt}` : ""}
                         </div>
@@ -152,7 +152,7 @@ export function GlossarySection({
                             title="Edit term"
                             aria-label="Edit term"
                             onClick={() => setEditing(r)}
-                            className="rounded p-1 text-slate-400 hover:bg-slate-50 hover:text-slate-700"
+                            className="rounded p-1 text-slate-500 hover:bg-slate-50 hover:text-slate-700"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
@@ -161,7 +161,7 @@ export function GlossarySection({
                             title="Remove term"
                             aria-label="Remove term"
                             onClick={() => setDeleting(r)}
-                            className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                            className="rounded p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>

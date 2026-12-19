@@ -445,7 +445,7 @@ function QuickAddUserDialog({
           <button
             type="button"
             onClick={onClose}
-            className="ml-auto rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="ml-auto rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
             aria-label="Close"
           >
             ✕

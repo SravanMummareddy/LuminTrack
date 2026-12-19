@@ -66,6 +66,8 @@ import {
 } from "@/lib/format";
 import { RecentlyViewedTracker } from "@/components/layout/recently-viewed";
 
+export const metadata = { title: "Candidate" };
+
 function DescItem({
   label,
   children,
@@ -75,7 +77,7 @@ function DescItem({
 }) {
   return (
     <div>
-      <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
         {label}
       </dt>
       <dd className="mt-0.5 text-sm text-slate-800">{children}</dd>
@@ -202,7 +204,7 @@ export default async function CandidateDetailPage({
             )}
           </div>
           <p className="mt-1 text-sm text-slate-500">
-            <span className="font-mono text-xs text-slate-400">
+            <span className="font-mono text-xs text-slate-500">
               {formatCandidateDisplayId(candidate)}
             </span>
             <span className="mx-1.5 text-slate-300">·</span>
@@ -210,7 +212,7 @@ export default async function CandidateDetailPage({
           </p>
         </div>
         {!isErased && !isTrashed && (
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <LinkButton href={`/vendor-portal?submitCandidateId=${candidate.id}`}>
               <Send className="h-4 w-4" />
               Submit to a requirement
@@ -391,7 +393,7 @@ export default async function CandidateDetailPage({
                   )}
               </span>
             ) : isTrashed || isErased ? (
-              <span className="text-slate-400">Not on bench</span>
+              <span className="text-slate-500">Not on bench</span>
             ) : (
               <form action={addCandidateToBench}>
                 <input type="hidden" name="candidateId" value={candidate.id} />
@@ -418,7 +420,7 @@ export default async function CandidateDetailPage({
 
         {(candidate.tags ?? []).length > 0 && (
           <div className="mt-5">
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
               Tags
             </dt>
             <dd className="mt-1.5 flex flex-wrap gap-1.5">
@@ -432,7 +434,7 @@ export default async function CandidateDetailPage({
         )}
 
         <div className="mt-5">
-          <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+          <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
             Skills
           </dt>
           <dd className="mt-1.5 flex flex-wrap gap-1.5">
@@ -460,7 +462,7 @@ export default async function CandidateDetailPage({
         </div>
 
         <div className="mt-5">
-          <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+          <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
             Notes
           </dt>
           <dd className="mt-0.5 whitespace-pre-wrap text-sm text-slate-800">
@@ -498,7 +500,7 @@ export default async function CandidateDetailPage({
 
       <Card title={`Job submissions (${submissionsTotal})`}>
         {submissionsTotal === 0 ? (
-          <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">
+          <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
             This candidate has not been submitted to any jobs yet.
           </p>
         ) : (
@@ -642,7 +644,7 @@ export default async function CandidateDetailPage({
 
       <Card title={`Interview history (${interviewsTotal})`}>
         {interviewsTotal === 0 ? (
-          <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">
+          <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
             No interviews recorded for this candidate yet.
           </p>
         ) : (

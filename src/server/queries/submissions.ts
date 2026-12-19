@@ -9,13 +9,13 @@ import {
   STATUS_TRANSITION_ACTIONS,
 } from "@/lib/analytics";
 import {
-  PAGE_SIZE,
   SUB_PAGE_SIZE,
   searchTerms,
   type DateRange,
   type SortDir,
   type SortState,
 } from "@/lib/filters";
+import { listPageSize } from "@/server/page-size";
 
 export type SubmissionListFilters = {
   q?: string;
@@ -133,6 +133,7 @@ async function attachDaysInStage<T extends { id: string; submittedAt: Date }>(
 }
 
 export async function listSubmissions(filters: SubmissionListFilters) {
+  const PAGE_SIZE = await listPageSize();
   const db = await getScopedPrisma();
   const where: Prisma.SubmissionWhereInput = {};
 

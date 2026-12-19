@@ -390,7 +390,7 @@ export function SubmissionStatusForm({
                     role="img"
                     aria-label="Defaults to now. Set this to when the change actually happened if it was earlier — it feeds the time-in-stage and time-to-fill reports."
                     title="Defaults to now. Set this to when the change actually happened if it was earlier — it feeds the time-in-stage and time-to-fill reports."
-                    className="cursor-help text-slate-400"
+                    className="cursor-help text-slate-500"
                   >
                     <Info className="h-3 w-3" aria-hidden />
                   </span>
@@ -443,7 +443,7 @@ export function SubmissionStatusForm({
         </p>
       )}
 
-      <p className="text-xs text-slate-400">
+      <p className="text-xs text-slate-500">
         To correct the original <strong>submitted date</strong> (not this change),
         use{" "}
         <a

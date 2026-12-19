@@ -85,7 +85,7 @@ export function SortableHeader({
             "h-3.5 w-3.5 shrink-0 transition-colors",
             isActive
               ? "text-indigo-600"
-              : "text-slate-400 group-hover:text-slate-500",
+              : "text-slate-500 group-hover:text-slate-500",
           )}
         />
       </Link>

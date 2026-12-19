@@ -28,7 +28,7 @@ export default function DashboardError({
         again, or head back to the dashboard.
       </p>
       {error.digest && (
-        <p className="font-mono text-xs text-slate-400">
+        <p className="font-mono text-xs text-slate-500">
           ref: {error.digest}
         </p>
       )}

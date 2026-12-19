@@ -26,6 +26,8 @@ import {
 } from "@/lib/labels";
 import { formatDate, formatRate, formatSubmissionDisplayId } from "@/lib/format";
 
+export const metadata = { title: "Submission" };
+
 function SummaryItem({
   label,
   children,
@@ -35,7 +37,7 @@ function SummaryItem({
 }) {
   return (
     <div>
-      <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+      <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
         {label}
       </dt>
       <dd className="mt-0.5 text-sm text-slate-800">{children}</dd>
@@ -116,7 +118,7 @@ export default async function SubmissionDetailPage({
             </Badge>
           </div>
           <p className="mt-1 text-sm text-slate-500">
-            <span className="font-mono text-xs text-slate-400">
+            <span className="font-mono text-xs text-slate-500">
               {formatSubmissionDisplayId(submission)}
             </span>
             <span className="mx-1.5 text-slate-300">·</span>
@@ -251,7 +253,7 @@ export default async function SubmissionDetailPage({
 
         {submission.jobDuties ? (
           <div className="mt-5">
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
               Job duties
             </dt>
             <dd className="mt-0.5 text-sm text-slate-800">
@@ -261,7 +263,7 @@ export default async function SubmissionDetailPage({
         ) : null}
 
         <div className="mt-5">
-          <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+          <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
             Submission notes
           </dt>
           <dd className="mt-0.5 whitespace-pre-wrap text-sm text-slate-800">
@@ -271,7 +273,7 @@ export default async function SubmissionDetailPage({
 
         {submission.duplicateReason && (
           <div className="mt-5">
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
               Duplicate override reason
             </dt>
             <dd className="mt-0.5 whitespace-pre-wrap text-sm text-slate-800">
@@ -282,7 +284,7 @@ export default async function SubmissionDetailPage({
 
         {submission.status === "REJECTED" && (
           <div className="mt-5">
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
               Rejection reason
             </dt>
             <dd className="mt-0.5 whitespace-pre-wrap text-sm text-slate-800">

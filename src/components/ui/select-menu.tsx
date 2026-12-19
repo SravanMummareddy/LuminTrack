@@ -6,6 +6,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useId,
   useState,
 } from "react";
 import { Check, ChevronDown } from "lucide-react";
@@ -58,6 +59,9 @@ export function Select({
 
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  // Expose the keyboard-highlighted option to screen readers (LT-06).
+  const listId = useId();
+  const optId = (i: number) => `${listId}-o${i}`;
   const rootRef = useRef<HTMLDivElement>(null);
   const hiddenRef = useRef<HTMLInputElement>(null);
   const typeahead = useRef({ buffer: "", at: 0 });
@@ -147,6 +151,8 @@ export function Select({
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        aria-activedescendant={open && active >= 0 ? optId(active) : undefined}
         aria-label={ariaLabel}
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={onKeyDown}
@@ -155,7 +161,7 @@ export function Select({
           className,
         )}
       >
-        <span className={cn("truncate", !selectedOpt && "text-slate-400")}>
+        <span className={cn("truncate", !selectedOpt && "text-slate-500")}>
           {selectedOpt?.label ?? "Select…"}
         </span>
         <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
@@ -163,12 +169,14 @@ export function Select({
 
       {open && options.length > 0 && (
         <ul
+          id={listId}
           role="listbox"
           className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-md border border-slate-200 bg-white py-1 text-sm shadow-lg"
         >
           {options.map((o, i) => (
             <li
               key={o.value || "__blank"}
+              id={optId(i)}
               role="option"
               aria-selected={o.value === selected}
               aria-disabled={o.disabled || undefined}

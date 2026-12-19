@@ -9,11 +9,11 @@ import {
 } from "@/lib/analytics";
 import { OTHER_SOURCE } from "@/lib/labels";
 import {
-  PAGE_SIZE,
   SUB_PAGE_SIZE,
   type SortDir,
   type SortState,
 } from "@/lib/filters";
+import { listPageSize } from "@/server/page-size";
 
 // Sortable columns for the recruiter-detail Submissions sub-table.
 const RECRUITER_SUB_SORTS: Record<
@@ -104,6 +104,7 @@ export async function listRecruiterPerformance(
   filters: AnalyticsFilters,
   opts: { sort?: SortState; page?: number; roles?: UserRole[] } = {},
 ) {
+  const PAGE_SIZE = await listPageSize();
   const db = await getScopedPrisma();
   const orgWhere = jobOrgWhere(filters);
   // Default to all three roles; the roster filter chip can narrow to a subset.

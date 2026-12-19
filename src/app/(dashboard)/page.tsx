@@ -43,6 +43,8 @@ import { OnboardingChecklist } from "@/components/dashboard/onboarding-checklist
 import { RecentActivityCard } from "@/components/dashboard/recent-activity-card";
 import { Table, Th, Td, cardLink } from "@/components/ui/table";
 
+export const metadata = { title: "Dashboard" };
+
 function Card({
   title,
   children,
@@ -237,9 +239,8 @@ export default async function DashboardPage({
             {isManager ? "Dashboard" : scope === "team" ? "My Team" : "My Work"}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Welcome back{user ? `, ${user.fullName}` : ""}.{" "}
             {scope === "me"
-              ? "Your work — only submissions and jobs you own."
+              ? "Only the submissions and requirements you own."
               : scope === "team"
                 ? "Your team's pending work, across everyone you lead."
                 : "Org-wide recruiting overview."}
@@ -308,7 +309,7 @@ export default async function DashboardPage({
           value={data.activeJobs}
           icon={Briefcase}
           tone="green"
-          hint={`${data.openJobs} open · ${data.onHoldJobs} on hold`}
+          hint={`Now · ${data.openJobs} open · ${data.onHoldJobs} on hold`}
           tooltip="Counts only OPEN/ON_HOLD jobs with at least one assigned recruiter. Unowned bulk-imported jobs are excluded. Honors the filters above."
         />
         <StatCard
@@ -317,6 +318,7 @@ export default async function DashboardPage({
           value={data.totalSubmissions}
           icon={Send}
           tone="indigo"
+          hint="In the period"
           tooltip="All submissions in the filter window, regardless of status."
         />
         <StatCard
@@ -325,6 +327,7 @@ export default async function DashboardPage({
           value={data.interviewCount}
           icon={CalendarCheck}
           tone="blue"
+          hint="In the period"
           tooltip="Total interview rounds across all in-window submissions. (Reports counts distinct candidates who reached an interview, so that figure is lower.)"
         />
         <StatCard
@@ -333,6 +336,7 @@ export default async function DashboardPage({
           value={data.selected}
           icon={CircleCheck}
           tone="green"
+          hint="Current stage"
           tooltip="Submissions whose current status is Selected."
         />
         <StatCard
@@ -341,6 +345,7 @@ export default async function DashboardPage({
           value={data.offerReleased}
           icon={FileText}
           tone="indigo"
+          hint="Current stage"
           tooltip="Submissions whose current status is Offer released."
         />
         <StatCard
@@ -349,6 +354,7 @@ export default async function DashboardPage({
           value={data.joined}
           icon={UserCheck}
           tone="green"
+          hint="Current stage"
           tooltip="Submissions whose current status is Joined."
         />
         <StatCard
@@ -357,6 +363,7 @@ export default async function DashboardPage({
           value={data.rejected}
           icon={CircleX}
           tone="red"
+          hint="Current stage"
           tooltip="Submissions whose current status is Rejected."
         />
         <StatCard
@@ -365,6 +372,7 @@ export default async function DashboardPage({
           value={data.onHold}
           icon={CirclePause}
           tone="amber"
+          hint="Current stage"
           tooltip="Submissions whose current status is On hold."
         />
       </div>
@@ -372,7 +380,7 @@ export default async function DashboardPage({
       {scope === "org" ? (
         <Card title="Recruiter performance">
           {data.recruiterPerf.length === 0 ? (
-            <p className="py-8 text-center text-sm text-slate-400">
+            <p className="py-8 text-center text-sm text-slate-500">
               No recruiter submissions for the selected filters.
             </p>
           ) : (

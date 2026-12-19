@@ -30,7 +30,7 @@ const ICONS: Record<string, { icon: LucideIcon; cls: string }> = {
 };
 
 function iconFor(action: string): { icon: LucideIcon; cls: string } {
-  return ICONS[action] ?? { icon: ActivityIcon, cls: "text-slate-400" };
+  return ICONS[action] ?? { icon: ActivityIcon, cls: "text-slate-500" };
 }
 
 /** "just now" / "3h ago" / "2d ago" / "Jul 6" — compact relative time. */
@@ -56,7 +56,7 @@ export function RecentActivityCard({ items }: { items: Row[] }) {
         Recent activity
       </h2>
       {items.length === 0 ? (
-        <p className="rounded-md border border-dashed border-slate-200 px-3 py-6 text-center text-sm text-slate-400">
+        <p className="rounded-md border border-dashed border-slate-200 px-3 py-6 text-center text-sm text-slate-500">
           Nothing yet — your recent actions will show up here.
         </p>
       ) : (
@@ -70,7 +70,7 @@ export function RecentActivityCard({ items }: { items: Row[] }) {
                   <span className="block truncate text-sm text-slate-800">
                     {it.description}
                   </span>
-                  <span className="block truncate text-xs text-slate-400">
+                  <span className="block truncate text-xs text-slate-500">
                     {it.entity ? `${it.entity} · ` : ""}
                     {relativeTime(it.createdAt)}
                   </span>

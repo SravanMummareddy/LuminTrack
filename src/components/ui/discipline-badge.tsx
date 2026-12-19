@@ -18,7 +18,7 @@ export function DisciplineBadge({
 }: {
   discipline: Discipline | null | undefined;
 }) {
-  if (!discipline) return <span className="text-slate-400">—</span>;
+  if (!discipline) return <span className="text-slate-500">—</span>;
   return (
     <span
       className={cn(

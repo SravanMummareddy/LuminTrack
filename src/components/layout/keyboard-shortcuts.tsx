@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { Dialog } from "@/components/ui/dialog";
+import { confirmDiscard } from "@/components/ui/unsaved-changes";
 
 /**
  * Global keyboard shortcuts, mounted once in the dashboard layout.
@@ -59,7 +60,7 @@ const SHORTCUTS: { keys: string; label: string }[] = [
 
 const GOTO_HELP: { keys: string; label: string }[] = [
   { keys: "g d", label: "Dashboard" },
-  { keys: "g j", label: "Jobs" },
+  { keys: "g j", label: "Requirements" },
   { keys: "g c", label: "Candidates" },
   { keys: "g s", label: "Submissions" },
   { keys: "g i", label: "Interviews" },
@@ -98,19 +99,26 @@ export function KeyboardShortcuts() {
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (isTypingTarget(e.target)) return;
+      // A menu, listbox or dialog owns the keyboard while it's open — letters
+      // typed there must not also fire the g/n navigation shortcuts (LT-24).
+      const overlayOpen = [
+        ...document.querySelectorAll(
+          'dialog[open], [role="dialog"], [role="menu"], [role="listbox"]',
+        ),
+      ].some((el) => el.checkVisibility());
 
       // Resolve a pending "g" prefix.
-      if (gotoArmed) {
+      if (gotoArmed && !overlayOpen) {
         const dest = GOTO[e.key.toLowerCase()];
         disarm();
         if (dest) {
           e.preventDefault();
-          router.push(dest);
+          if (confirmDiscard()) router.push(dest);
         }
         return;
       }
 
-      if (e.key === "g") {
+      if (e.key === "g" && !overlayOpen) {
         gotoArmed = true;
         gotoTimer = setTimeout(disarm, 1500);
         return;
@@ -129,13 +137,13 @@ export function KeyboardShortcuts() {
         setHelpOpen(false);
         return;
       }
-      if (e.key === "n") {
+      if (e.key === "n" && !overlayOpen) {
         const match = NEW_TARGET.find(
           (t) => pathname === t.prefix || pathname.startsWith(`${t.prefix}/`),
         );
         if (match) {
           e.preventDefault();
-          router.push(match.href);
+          if (confirmDiscard()) router.push(match.href);
         }
       }
     }
@@ -156,7 +164,7 @@ export function KeyboardShortcuts() {
     >
       <div className="grid gap-6 px-5 py-4 sm:grid-cols-2">
         <div>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
             General
           </h3>
           <ul className="space-y-1.5">
@@ -166,7 +174,7 @@ export function KeyboardShortcuts() {
           </ul>
         </div>
         <div>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
             Go to… (press g, then)
           </h3>
           <ul className="space-y-1.5">

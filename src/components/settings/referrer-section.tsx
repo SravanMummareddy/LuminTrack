@@ -65,7 +65,7 @@ export function ReferrerSection({
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-slate-700">
           Referrers{" "}
-          <span className="font-normal text-slate-400">({items.length})</span>
+          <span className="font-normal text-slate-500">({items.length})</span>
         </h2>
         {isAdmin && (
           <Button size="sm" onClick={() => setEditing("new")}>
@@ -90,11 +90,11 @@ export function ReferrerSection({
       )}
 
       {items.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-sm text-slate-400">
+        <p className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-sm text-slate-500">
           No referrers yet.
         </p>
       ) : filtered.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-sm text-slate-400">
+        <p className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-sm text-slate-500">
           No referrers match these filters.
         </p>
       ) : (

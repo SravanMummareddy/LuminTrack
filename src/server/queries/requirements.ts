@@ -10,11 +10,11 @@ import type {
   JobSourceType,
 } from "@/generated/prisma/enums";
 import {
-  PAGE_SIZE,
   searchTerms,
   type SortDir,
   type SortState,
 } from "@/lib/filters";
+import { listPageSize } from "@/server/page-size";
 
 export type VendorRequirementFilters = {
   q?: string;
@@ -45,7 +45,7 @@ const REQUIREMENT_SORTS: Record<
   updated: (d) => ({ updatedAt: d }),
   job: (d) => ({ job: { title: d } }),
   status: (d) => ({ job: { status: d } }),
-  submissions: (d) => ({ submissions: { _count: d } }),
+  submissions: (d) => ({ job: { submissions: { _count: d } } }),
   vendor: (d) => ({ job: { vendor: { name: d } } }),
   client: (d) => ({ job: { client: { name: d } } }),
   pay: (d) => ({ payRate: d }),
@@ -109,6 +109,20 @@ const REQUIREMENT_INCLUDE = {
   },
 } satisfies Prisma.VendorRequirementInclude;
 
+// The list counts every submission on the underlying job — the same number the
+// requirement detail page shows. Counting only submissions linked to this VPR
+// row made VPR-2534 read "3" in the list and "5" on its page (audit LT-01).
+const REQUIREMENT_LIST_INCLUDE = {
+  ...REQUIREMENT_INCLUDE,
+  job: {
+    select: {
+      ...REQUIREMENT_INCLUDE.job.select,
+      _count: { select: { submissions: true } },
+      submissions: REQUIREMENT_INCLUDE.submissions,
+    },
+  },
+} satisfies Prisma.VendorRequirementInclude;
+
 // Decimal → number across the RSC→Client boundary.
 function flatten<
   T extends {
@@ -130,6 +144,7 @@ function flatten<
 export async function listVendorRequirements(
   filters: VendorRequirementFilters,
 ) {
+  const PAGE_SIZE = await listPageSize();
   const db = await getScopedPrisma();
   const where: Prisma.VendorRequirementWhereInput = {};
   if (filters.status) where.status = filters.status;
@@ -170,13 +185,15 @@ export async function listVendorRequirements(
     where.AND = terms.map((t) => ({
       OR: [
         { job: { title: { contains: t, mode: "insensitive" } } },
-        // Match the candidates actually SUBMITTED against this VPR (shown in the
-        // "Candidates" column). The legacy VendorRequirement.candidate is never
-        // set by the current flow, so searching it returned nothing.
+        // Match the candidates submitted on this requirement's job — the ones the
+        // "Candidates" column shows. The legacy VendorRequirement.candidate is
+        // never set by the current flow, so searching it returned nothing.
         {
-          submissions: {
-            some: {
-              candidate: { fullName: { contains: t, mode: "insensitive" } },
+          job: {
+            submissions: {
+              some: {
+                candidate: { fullName: { contains: t, mode: "insensitive" } },
+              },
             },
           },
         },
@@ -212,10 +229,19 @@ export async function listVendorRequirements(
     orderBy,
     skip: (page - 1) * PAGE_SIZE,
     take: PAGE_SIZE,
-    include: REQUIREMENT_INCLUDE,
+    include: REQUIREMENT_LIST_INCLUDE,
   });
 
-  return { rows: rows.map(flatten), total, page, statusCounts };
+  return {
+    rows: rows.map((r) => ({
+      ...flatten(r),
+      _count: r.job._count,
+      submissions: r.job.submissions,
+    })),
+    total,
+    page,
+    statusCounts,
+  };
 }
 
 export type VendorRequirementRow = Awaited<

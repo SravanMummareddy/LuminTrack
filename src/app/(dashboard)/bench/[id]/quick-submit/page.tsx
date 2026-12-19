@@ -7,6 +7,8 @@ import { canManageRequirements } from "@/lib/permissions";
 import { listClients, listVendors } from "@/server/queries/org";
 import { formatVendorRequirementDisplayId } from "@/lib/format";
 
+export const metadata = { title: "Quick submit" };
+
 /** PF-5: submit a bench person to a new requirement in one step. */
 export default async function QuickSubmitPage({
   params,

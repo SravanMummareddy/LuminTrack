@@ -45,7 +45,7 @@ export function ExtensionHistory({
         )}
       </div>
       {extensions.length === 0 ? (
-        <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">
+        <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
           No extensions yet. The original placement term still applies.
         </p>
       ) : (

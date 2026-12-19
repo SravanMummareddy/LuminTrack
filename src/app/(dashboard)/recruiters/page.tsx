@@ -26,8 +26,10 @@ import {
   parsePage,
   parseList,
   parseEnumList,
-  PAGE_SIZE,
 } from "@/lib/filters";
+import { listPageSize } from "@/server/page-size";
+
+export const metadata = { title: "Recruiters" };
 
 const PERFORMANCE_ROLE_VALUES = ["MANAGER", "TEAM_LEAD", "RECRUITER"] as const;
 
@@ -36,6 +38,7 @@ export default async function RecruitersPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
+  const PAGE_SIZE = await listPageSize();
   const user = await requireUser();
   if (!isManagerTier(user)) return <Forbidden message={MANAGER_ONLY_FORBIDDEN} />;
 
@@ -208,7 +211,7 @@ export default async function RecruitersPage({
               ))}
             </tbody>
           </Table>
-          <Pagination page={perf.page} totalPages={totalPages} total={total} />
+          <Pagination pageSize={PAGE_SIZE} page={perf.page} totalPages={totalPages} total={total} />
         </div>
       )}
     </div>

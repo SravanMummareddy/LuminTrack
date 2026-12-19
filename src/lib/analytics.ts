@@ -131,7 +131,10 @@ export type SourceStatRow = {
   jobs: number;
   submissions: number;
   placements: number;
-  /** placements ÷ jobs, 0..1 (can exceed 1 for multi-hire jobs). */
+  /** Jobs with at least one placement. */
+  filledJobs: number;
+  /** filledJobs ÷ jobs, always 0..1. A multi-hire job counts once, so the rate
+   *  can never read above 100% (audit LT-01: "378%" eroded trust). */
   fillRate: number;
 };
 
@@ -139,7 +142,8 @@ export type SourceStatRow = {
  * SRC-2: roll jobs up by where the requisition came from. Each job contributes
  * its submission count and its placements (submissions that reached JOINED).
  * `bySource` groups by `sourceType`; `byJobBoard` drills the job-board channel
- * by the specific board (the spend-decision view). Fill rate = placements ÷ jobs.
+ * by the specific board (the spend-decision view). Fill rate = jobs with a
+ * placement ÷ jobs (bounded 0..1); `placements` still counts every hire.
  * Pure so the aggregation is unit-tested apart from the query.
  */
 export function sourceBreakdown(
@@ -151,10 +155,13 @@ export function sourceBreakdown(
 ): { bySource: SourceStatRow[]; byJobBoard: SourceStatRow[] } {
   const add = (m: Map<string, SourceStatRow>, key: string, job: (typeof jobs)[number]) => {
     const r =
-      m.get(key) ?? { key, jobs: 0, submissions: 0, placements: 0, fillRate: 0 };
+      m.get(key) ??
+      { key, jobs: 0, submissions: 0, placements: 0, filledJobs: 0, fillRate: 0 };
+    const joined = job.submissions.filter((s) => s.status === "JOINED").length;
     r.jobs += 1;
     r.submissions += job.submissions.length;
-    r.placements += job.submissions.filter((s) => s.status === "JOINED").length;
+    r.placements += joined;
+    if (joined > 0) r.filledJobs += 1;
     m.set(key, r);
   };
   const bySrc = new Map<string, SourceStatRow>();
@@ -166,7 +173,7 @@ export function sourceBreakdown(
   }
   const finalize = (m: Map<string, SourceStatRow>) =>
     [...m.values()]
-      .map((r) => ({ ...r, fillRate: r.jobs ? r.placements / r.jobs : 0 }))
+      .map((r) => ({ ...r, fillRate: r.jobs ? r.filledJobs / r.jobs : 0 }))
       .sort((a, b) => b.jobs - a.jobs || b.placements - a.placements);
   return { bySource: finalize(bySrc), byJobBoard: finalize(byBoard) };
 }

@@ -24,7 +24,6 @@ import {
   parsePage,
   parseList,
   parseDateRange,
-  PAGE_SIZE,
 } from "@/lib/filters";
 import {
   JOB_STATUSES,
@@ -38,6 +37,9 @@ import type {
   Discipline,
   JobSourceType,
 } from "@/generated/prisma/enums";
+import { listPageSize } from "@/server/page-size";
+
+export const metadata = { title: "Requirements" };
 
 function clean(value: string | string[] | undefined): string | undefined {
   const single = Array.isArray(value) ? value[0] : value;
@@ -57,6 +59,7 @@ export default async function VendorPortalPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
+  const PAGE_SIZE = await listPageSize();
   const db = await getScopedPrisma();
   const sp = await searchParams;
   const current = {
@@ -232,7 +235,7 @@ export default async function VendorPortalPage({
             submitCandidateId={submitCandidate ? submitCandidateId : undefined}
             canBulk={isAdmin && !isTrashView}
           />
-          <Pagination page={page} totalPages={totalPages} total={total} />
+          <Pagination pageSize={PAGE_SIZE} page={page} totalPages={totalPages} total={total} />
         </div>
       )}
     </div>

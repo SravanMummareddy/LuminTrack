@@ -22,7 +22,7 @@ function allZero(data: ChartDatum[]): boolean {
 function EmptyChart({ height }: { height: number }) {
   return (
     <div
-      className="flex items-center justify-center text-sm text-slate-400"
+      className="flex items-center justify-center text-sm text-slate-500"
       style={{ height }}
     >
       No data for the selected filters.

@@ -50,7 +50,7 @@ export function BenchMarketingDetails({
                 </button>
               </>
             ) : (
-              <span className="text-slate-400">—</span>
+              <span className="text-slate-500">—</span>
             )}
           </dd>
         </div>
@@ -65,7 +65,7 @@ function Row({ label, value }: { label: string; value: string | null }) {
     <div>
       <dt className="text-xs uppercase tracking-wide text-slate-500">{label}</dt>
       <dd className="mt-0.5 text-sm text-slate-800">
-        {value || <span className="text-slate-400">—</span>}
+        {value || <span className="text-slate-500">—</span>}
       </dd>
     </div>
   );
