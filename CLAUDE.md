@@ -82,7 +82,7 @@ from all code. Do not reintroduce it.
 **Source of truth:** the header comment + `rateChainWarnings()` in `src/lib/rates.ts` (chain
 = Client ≥ Bill ≥ Pay); the live chain warning is `src/components/ui/rate-chain-warning.tsx`.
 
-## Current state (2026-12-18)
+## Current state (2026-12-19)
 
 - **Requirement merge ✅ LIVE** (#136 + leftovers #137; migration `20261217160000_job_source_not_set`
   on dev+PROD). Owner rules in it:
@@ -99,7 +99,18 @@ from all code. Do not reintroduce it.
   - **PF-5** bench quick submit (W2 / C2C / both).
   - Earlier pilot-feedback PRs: #133 Source by + JPG/PNG uploads · #134 "Both (W2 + C2C)"
     engagement · #135 Bill + Pay (W2) / Pay (C2C) rates.
-- **Parked (pilot feedback):** PF-6, PF-7 (placement before start date), the prod "Source by" backfill.
+- **PF-6 ✅ LIVE** (#138): candidates and bench are separate — no auto-benching; bench people are
+  hidden from Candidates behind a Show/Hide toggle. `syncBenchOnPlacement` skips INACTIVE entries
+  (off-bench people stay off through placements). Prod cleanup (`prisma/pf6-bench-cleanup.ts --apply`)
+  APPLIED 2026-12-19 after a snapshot: 95 auto-created entries → Off bench (prod bench = 4 On bench
+  + 5 Placed). When a placement ends, a bench consultant returns to the bench; a sourced candidate
+  stays in Candidates.
+- **PF-7 ✅ LIVE** (#139): Offer accepted → popup offers "Mark filled" with an *estimated* start date
+  (`startGate` allows estimated once a submission is OFFER_ACCEPTED/JOINED, `hasAcceptedOfferTx`).
+  Offer accepted also moves the bench entry to PLACED. Offer falling through reopens a Filled
+  requirement + bench back to ACTIVE (`syncOfferSideEffects` in `submission-status.ts`, also on bulk).
+  #139 also carried a demo table cleanup (single-line centred cells, status next to name, S.No hidden).
+- **Parked:** the prod "Source by" backfill; org chart readability.
 - **E2E:** 52/52 green. `E2E_RECRUITER_EMAIL` overrides the seeded recruiter. Dev has a dev-only
   `qa-recruiter@lumintrack.test` (seed password), because pilot passwords differ from the seed.
 
