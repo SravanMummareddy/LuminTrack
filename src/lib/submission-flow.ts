@@ -6,10 +6,12 @@ import type {
 import { SUBMISSION_STAGE_INDEX, SUBMISSION_STATUS_LABEL } from "@/lib/labels";
 
 /** Reverse of SUBMISSION_STATUS_LABEL — status labels back to their status, so
- *  the activity log's `newValue` (a label string) can be mapped to a stage. */
+ *  the activity log's `newValue` (a label string) can be mapped to a stage.
+ *  Keyed lower-case: rows written before 2026-12-19 carry the old Title Case
+ *  labels ("Resume Picked"), newer ones sentence case ("Resume picked"). */
 const LABEL_TO_STATUS = new Map(
   (Object.entries(SUBMISSION_STATUS_LABEL) as [SubmissionStatus, string][]).map(
-    ([status, label]) => [label, status],
+    ([status, label]) => [label.toLowerCase(), status],
   ),
 );
 
@@ -29,7 +31,7 @@ export function deriveStageDates(
   const dates: Record<number, Date> = { 0: submittedAt };
   for (const e of entries) {
     if (!e.newValue) continue;
-    const status = LABEL_TO_STATUS.get(e.newValue);
+    const status = LABEL_TO_STATUS.get(e.newValue.toLowerCase());
     if (!status) continue;
     const idx = SUBMISSION_STAGE_INDEX[status];
     const when = e.eventAt ?? e.createdAt;

@@ -46,7 +46,7 @@ test.describe("submissions bulk status (admin)", () => {
     // On Hold, or "Nothing changed" if the row was already closed/joined.
     const toast = page.getByRole("status");
     await expect(toast).toBeVisible();
-    await expect(toast).toContainText(/On Hold|Nothing changed/);
+    await expect(toast).toContainText(/On hold|Nothing changed/);
 
     // Selection is cleared afterward (bulk bar gone).
     await expect(page.getByText(/\d+ selected/)).toHaveCount(0);

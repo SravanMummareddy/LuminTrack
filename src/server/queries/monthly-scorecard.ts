@@ -130,9 +130,11 @@ export async function getMonthlyScorecard({
     ...(teamId ? { teamId } : {}),
   };
 
-  // Status-change audit rows carry the human status LABEL in `newValue`.
-  const BACKED_OUT_LABEL = SUBMISSION_STATUS_LABEL.BACKED_OUT;
-  const OFFER_ACCEPTED_LABEL = SUBMISSION_STATUS_LABEL.OFFER_ACCEPTED;
+  // Status-change audit rows carry the human status LABEL in `newValue`. Match
+  // case-insensitively: rows before 2026-12-19 say "Backed Out" / "Offer
+  // Accepted", newer ones "Backed out" / "Offer accepted".
+  const BACKED_OUT_LABEL = SUBMISSION_STATUS_LABEL.BACKED_OUT.toLowerCase();
+  const OFFER_ACCEPTED_LABEL = SUBMISSION_STATUS_LABEL.OFFER_ACCEPTED.toLowerCase();
 
   const [recruiters, submissions, rounds, statusEvents, vendorHistory] =
     await Promise.all([
@@ -178,7 +180,11 @@ export async function getMonthlyScorecard({
       // filter on whichever applies so an event lands in the month it occurred.
       db.activity.findMany({
         where: {
-          newValue: { in: [BACKED_OUT_LABEL, OFFER_ACCEPTED_LABEL] },
+          AND: {
+            OR: [BACKED_OUT_LABEL, OFFER_ACCEPTED_LABEL].map((v) => ({
+              newValue: { equals: v, mode: "insensitive" as const },
+            })),
+          },
           submission: {
             is: {
               submittedBy: recruiterWhere,
@@ -258,8 +264,9 @@ export async function getMonthlyScorecard({
     const rid = a.submission?.submittedById;
     if (!rid) continue;
     const when = a.eventAt ?? a.createdAt;
-    if (a.newValue === BACKED_OUT_LABEL) bump(rid, when, "backouts");
-    else if (a.newValue === OFFER_ACCEPTED_LABEL) bump(rid, when, "closures");
+    const v = a.newValue?.toLowerCase();
+    if (v === BACKED_OUT_LABEL) bump(rid, when, "backouts");
+    else if (v === OFFER_ACCEPTED_LABEL) bump(rid, when, "closures");
   }
 
   // Company-first use per vendor across all history; if that first-ever submit

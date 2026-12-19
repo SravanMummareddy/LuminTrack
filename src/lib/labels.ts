@@ -26,7 +26,7 @@ export const JOB_STATUSES: JobStatus[] = [
 
 export const JOB_STATUS_LABEL: Record<JobStatus, string> = {
   OPEN: "Open",
-  ON_HOLD: "On Hold",
+  ON_HOLD: "On hold",
   CLOSED: "Closed",
   FILLED: "Filled",
   CANCELLED: "Cancelled",
@@ -115,16 +115,16 @@ export const SUBMISSION_STATUSES: SubmissionStatus[] = [
 
 export const SUBMISSION_STATUS_LABEL: Record<SubmissionStatus, string> = {
   SUBMITTED: "Submitted",
-  RESUME_PICKED: "Resume Picked",
-  VENDOR_SCREENING_CALL: "Vendor Screening Call",
-  CLIENT_INTERVIEW: "Client Interview",
+  RESUME_PICKED: "Resume picked",
+  VENDOR_SCREENING_CALL: "Vendor screening call",
+  CLIENT_INTERVIEW: "Client interview",
   SELECTED: "Selected",
   REJECTED: "Rejected",
-  ON_HOLD: "On Hold",
-  OFFER_RELEASED: "Offer Released",
-  OFFER_ACCEPTED: "Offer Accepted",
+  ON_HOLD: "On hold",
+  OFFER_RELEASED: "Offer released",
+  OFFER_ACCEPTED: "Offer accepted",
   JOINED: "Joined",
-  BACKED_OUT: "Backed Out",
+  BACKED_OUT: "Backed out",
 };
 
 export const SUBMISSION_STATUS_TONE: Record<SubmissionStatus, BadgeTone> = {
@@ -148,12 +148,12 @@ export const SUBMISSION_STATUS_TONE: Record<SubmissionStatus, BadgeTone> = {
  */
 export const SUBMISSION_PIPELINE: string[] = [
   "Submitted",
-  "Resume Picked",
-  "Vendor Screening Call",
-  "Client Interview",
+  "Resume picked",
+  "Vendor screening call",
+  "Client interview",
   "Decision",
-  "Offer Released",
-  "Offer Accepted",
+  "Offer released",
+  "Offer accepted",
   "Joined",
 ];
 
@@ -294,11 +294,11 @@ export const INTERVIEW_TYPES: InterviewType[] = [
 ];
 
 export const INTERVIEW_TYPE_LABEL: Record<InterviewType, string> = {
-  VENDOR_SCREENING: "Vendor Screening",
-  CLIENT_INTERVIEW: "Client Interview",
-  MANAGER_ROUND: "Manager Round",
+  VENDOR_SCREENING: "Vendor screening",
+  CLIENT_INTERVIEW: "Client interview",
+  MANAGER_ROUND: "Manager round",
   HR_ROUND: "HR Round",
-  FINAL_ROUND: "Final Round",
+  FINAL_ROUND: "Final round",
   OTHER: "Other",
 };
 
@@ -321,7 +321,7 @@ export const INTERVIEW_RESULT_LABEL: Record<InterviewResult, string> = {
   NEED_ANOTHER_ROUND: "Passed · next round",
   SELECTED: "Selected",
   REJECTED: "Rejected",
-  ON_HOLD: "On Hold",
+  ON_HOLD: "On hold",
   COMPLETED: "Completed",
   NO_SHOW: "Didn't happen — no-show",
   CANCELLED: "Didn't happen — cancelled",
@@ -434,8 +434,8 @@ export const MARGIN_AMBER_THRESHOLD_PCT = 15;
 
 export const BENCH_PRIORITIES: BenchPriority[] = ["HIGH", "SECOND"];
 export const BENCH_PRIORITY_LABEL: Record<BenchPriority, string> = {
-  HIGH: "High Priority",
-  SECOND: "Second Priority",
+  HIGH: "High priority",
+  SECOND: "Second priority",
 };
 export const BENCH_PRIORITY_TONE: Record<BenchPriority, BadgeTone> = {
   HIGH: "red",

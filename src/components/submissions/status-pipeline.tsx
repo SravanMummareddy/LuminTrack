@@ -158,7 +158,7 @@ export function StatusPipeline({
                 className="flex w-16 shrink-0 flex-col items-center gap-1.5"
                 title={
                   i === 4
-                    ? "Decision: Selected, Rejected, or On Hold"
+                    ? "Decision: Selected, Rejected, or On hold"
                     : fullLabel
                 }
               >

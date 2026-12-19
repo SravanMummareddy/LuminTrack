@@ -341,7 +341,7 @@ export default async function DashboardPage({
           value={data.offerReleased}
           icon={FileText}
           tone="indigo"
-          tooltip="Submissions whose current status is Offer Released."
+          tooltip="Submissions whose current status is Offer released."
         />
         <StatCard
           label="Joined"
@@ -365,7 +365,7 @@ export default async function DashboardPage({
           value={data.onHold}
           icon={CirclePause}
           tone="amber"
-          tooltip="Submissions whose current status is On Hold."
+          tooltip="Submissions whose current status is On hold."
         />
       </div>
 

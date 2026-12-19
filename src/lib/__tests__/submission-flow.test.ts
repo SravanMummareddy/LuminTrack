@@ -188,6 +188,18 @@ describe("deriveStageDates", () => {
     expect(dates[1]).toEqual(new Date("2026-06-26T11:00:00Z"));
     expect(Object.keys(dates)).toEqual(["0", "1"]);
   });
+
+  it("reads both old Title Case and current sentence-case audit labels", () => {
+    const dates = deriveStageDates(
+      [
+        { newValue: "Resume Picked", eventAt: null, createdAt: new Date("2026-06-26T11:00:00Z") }, // pre-2026-12-19 row
+        { newValue: "Client interview", eventAt: null, createdAt: new Date("2026-07-08T10:00:00Z") }, // current label
+      ],
+      submittedAt,
+    );
+    expect(dates[1]).toEqual(new Date("2026-06-26T11:00:00Z"));
+    expect(dates[3]).toEqual(new Date("2026-07-08T10:00:00Z"));
+  });
 });
 
 describe("previousStage", () => {
