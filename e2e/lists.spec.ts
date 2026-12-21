@@ -47,3 +47,28 @@ test.describe("list tables — submissions (admin)", () => {
     await expect(page.getByText(/Status:\s*On hold/)).toBeVisible();
   });
 });
+
+test("an open filter dropdown sits above the table's sticky header", async ({
+  page,
+}) => {
+  await page.goto("/settings?tab=users");
+  await page
+    .locator('button[aria-haspopup="listbox"]', { hasText: "All statuses" })
+    .click();
+  const options = page.getByRole("option");
+  await expect(options.first()).toBeVisible();
+  // The topmost element at each option's centre must be the option itself.
+  const covered = await options.evaluateAll((els) =>
+    els
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        const top = document.elementFromPoint(
+          r.x + r.width / 2,
+          r.y + r.height / 2,
+        );
+        return !el.contains(top);
+      })
+      .map((el) => el.textContent),
+  );
+  expect(covered).toEqual([]);
+});
