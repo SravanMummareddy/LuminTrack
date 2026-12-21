@@ -8,6 +8,15 @@ import { AUTH_FILES } from "./helpers";
  * button isn't the only thing stopping a recruiter). Requests carry the stored
  * session cookie automatically via `page.request`.
  */
+test.describe("server enforcement — team lead", () => {
+  test.use({ storageState: AUTH_FILES.teamLead });
+
+  test("both data exports are forbidden (403)", async ({ page }) => {
+    for (const path of ["/api/export/full", "/api/export/excel"])
+      expect((await page.request.post(path)).status()).toBe(403);
+  });
+});
+
 test.describe("server enforcement — recruiter", () => {
   test.use({ storageState: AUTH_FILES.recruiter });
 

@@ -1,4 +1,5 @@
 import { getScopedPrisma } from "@/lib/session";
+import { deriveEnumTier } from "@/lib/permission-catalog";
 
 export type RoleRow = {
   id: string;
@@ -38,8 +39,8 @@ export async function listRoles(): Promise<RoleRow[]> {
 
 export type RoleOption = { id: string; name: string; isManagerTier: boolean };
 
-/** Roles for the user-form "Role" picker. `isManagerTier` flags roles that grant
- *  the manager tier, so only a user with grant-manager rights can assign them. */
+/** Roles for the user-form "Role" picker. `isManagerTier` flags Manager-level
+ *  roles, so only a user with grant-manager rights can assign them. */
 export async function listRoleOptions(): Promise<RoleOption[]> {
   const db = await getScopedPrisma();
   const roles = await db.role.findMany({
@@ -47,12 +48,13 @@ export async function listRoleOptions(): Promise<RoleOption[]> {
     select: {
       id: true,
       name: true,
-      permissions: { where: { permissionKey: "tier:manager" }, select: { permissionKey: true } },
+      permissions: { select: { permissionKey: true } },
     },
   });
   return roles.map((r) => ({
     id: r.id,
     name: r.name,
-    isManagerTier: r.permissions.length > 0,
+    isManagerTier:
+      deriveEnumTier(r.permissions.map((p) => p.permissionKey)) === "MANAGER",
   }));
 }

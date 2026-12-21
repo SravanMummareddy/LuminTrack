@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ScrollText, FileDown } from "lucide-react";
 import { getCurrentUser } from "@/lib/session";
 import {
+  canExportData,
   isManagerTier,
   canGrantManagerRole,
   canManageRoles,
@@ -70,6 +71,7 @@ export default async function SettingsPage({
   const user = await getCurrentUser();
   const isAdmin = isManagerTier(user);
   const canGrantManager = canGrantManagerRole(user);
+  const canExport = canExportData(user);
   const isSuperAdmin = canManageOrganizations(user);
 
   const rawTab = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab;
@@ -239,19 +241,21 @@ export default async function SettingsPage({
       />
 
       {isAdmin && (
-        <AdminToolsDisclosure>
+        <AdminToolsDisclosure canExport={canExport}>
           <p className="mb-3 text-xs text-slate-500">
-            The org-wide audit log and data export.
+            {canExport ? "The org-wide audit log and data export." : "The org-wide audit log."}
           </p>
           <div className="flex flex-wrap gap-2">
             <LinkButton href="/audit" variant="secondary">
               <ScrollText className="h-4 w-4" />
               Audit log
             </LinkButton>
-            <LinkButton href="/settings/export" variant="secondary">
-              <FileDown className="h-4 w-4" />
-              Export data
-            </LinkButton>
+            {canExport && (
+              <LinkButton href="/settings/export" variant="secondary">
+                <FileDown className="h-4 w-4" />
+                Export data
+              </LinkButton>
+            )}
           </div>
         </AdminToolsDisclosure>
       )}

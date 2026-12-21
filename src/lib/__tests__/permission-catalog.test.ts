@@ -14,7 +14,7 @@ describe("permission catalog + templates", () => {
     expect(new Set(SYSTEM_ROLE_GRANTS.MANAGER)).toEqual(new Set(PERMISSION_KEYS));
   });
 
-  it("Recruiter grants the operational capabilities + VPR + sensitive-doc management", () => {
+  it("Recruiter grants day-to-day work + oversight, minus bulk/erase and re-attribution", () => {
     expect(SYSTEM_ROLE_GRANTS.RECRUITER.sort()).toEqual(
       [
         "bench:view_credentials",
@@ -22,20 +22,19 @@ describe("permission catalog + templates", () => {
         "requirement:manage",
         "document:view_sensitive",
         "document:manage_sensitive",
+        "record:trash",
+        "job:edit_rates",
+        "submission:submit_for_others",
+        "financials:view",
       ].sort(),
     );
   });
 
-  it("Team Lead is recruiter + the full-tier cluster, but not the manager tier", () => {
-    const tl = new Set(SYSTEM_ROLE_GRANTS.TEAM_LEAD);
-    expect(tl.has("tier:full")).toBe(true);
-    expect(tl.has("requirement:manage")).toBe(true);
-    expect(tl.has("document:view_sensitive")).toBe(true);
-    expect(tl.has("tier:manager")).toBe(false);
-    expect(tl.has("user:manage")).toBe(false);
-    expect(tl.has("role:manage")).toBe(false);
-    // Everything the recruiter has, a team lead also has.
-    for (const k of SYSTEM_ROLE_GRANTS.RECRUITER) expect(tl.has(k)).toBe(true);
+  it("Team Lead holds everything except export, granting Manager, and editing roles", () => {
+    const managerOnly = ["data:export", "user:grant_manager", "role:manage"];
+    expect(new Set(SYSTEM_ROLE_GRANTS.TEAM_LEAD)).toEqual(
+      new Set(PERMISSION_KEYS.filter((k) => !managerOnly.includes(k))),
+    );
   });
 });
 
@@ -50,7 +49,8 @@ describe("can() bridge", () => {
   it("falls back to the enum template when no permission set is hydrated", () => {
     expect(can({ role: "MANAGER" }, "tier:manager")).toBe(true);
     expect(can({ role: "TEAM_LEAD" }, "tier:full")).toBe(true);
-    expect(can({ role: "TEAM_LEAD" }, "tier:manager")).toBe(false);
+    expect(can({ role: "TEAM_LEAD" }, "tier:manager")).toBe(true);
+    expect(can({ role: "TEAM_LEAD" }, "role:manage")).toBe(false);
     expect(can({ role: "RECRUITER" }, "tier:full")).toBe(false);
   });
 
@@ -78,8 +78,12 @@ describe("deriveEnumTier — legacy enum from a role's permissions", () => {
     expect(deriveEnumTier(SYSTEM_ROLE_GRANTS.RECRUITER)).toBe("RECRUITER");
   });
 
-  it("classifies a custom role by its highest tier", () => {
-    expect(deriveEnumTier(["tier:manager", "job:edit_rates"])).toBe("MANAGER");
+  it("classifies a custom role by its highest power", () => {
+    // Anything that can hand out access is manager-level (governance keys off it).
+    expect(deriveEnumTier(["user:grant_manager"])).toBe("MANAGER");
+    expect(deriveEnumTier(["role:manage"])).toBe("MANAGER");
+    // Seeing analytics alone must not drop someone from the rankings.
+    expect(deriveEnumTier(["tier:manager", "job:edit_rates"])).toBe("TEAM_LEAD");
     expect(deriveEnumTier(["tier:full", "requirement:manage"])).toBe("TEAM_LEAD");
     expect(deriveEnumTier(["orgentity:quickadd"])).toBe("RECRUITER");
     expect(deriveEnumTier([])).toBe("RECRUITER");

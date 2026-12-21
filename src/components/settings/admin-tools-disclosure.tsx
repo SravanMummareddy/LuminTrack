@@ -13,8 +13,10 @@ const STORAGE_KEY = "lumintrack.settings.adminTools";
  */
 export function AdminToolsDisclosure({
   children,
+  canExport,
 }: {
   children: React.ReactNode;
+  canExport: boolean;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -43,7 +45,7 @@ export function AdminToolsDisclosure({
           <span className="font-semibold text-slate-700">Admin tools</span>
           <span className="text-slate-500">
             {" "}
-            — Audit log · Export data
+            — {canExport ? "Audit log · Export data" : "Audit log"}
           </span>
         </span>
         <ChevronDown

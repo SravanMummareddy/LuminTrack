@@ -12,7 +12,7 @@ import {
   CirclePause,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Forbidden, MANAGER_ONLY_FORBIDDEN } from "@/components/ui/forbidden";
+import { Forbidden } from "@/components/ui/forbidden";
 import { requireUser } from "@/lib/session";
 import { isManagerTier, roleLabel } from "@/lib/permissions";
 import { Table, Th, Td } from "@/components/ui/table";
@@ -97,7 +97,7 @@ export default async function RecruiterDetailPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const viewer = await requireUser();
-  if (!isManagerTier(viewer)) return <Forbidden message={MANAGER_ONLY_FORBIDDEN} />;
+  if (!isManagerTier(viewer)) return <Forbidden />;
 
   const { id } = await params;
   const sp = await searchParams;

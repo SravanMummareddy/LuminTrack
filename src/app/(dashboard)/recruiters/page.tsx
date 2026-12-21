@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
-import { Forbidden, MANAGER_ONLY_FORBIDDEN } from "@/components/ui/forbidden";
+import { Forbidden } from "@/components/ui/forbidden";
 import { Badge } from "@/components/ui/badge";
 import { requireUser } from "@/lib/session";
 import { isManagerTier, roleLabel } from "@/lib/permissions";
@@ -40,7 +40,7 @@ export default async function RecruitersPage({
 }) {
   const PAGE_SIZE = await listPageSize();
   const user = await requireUser();
-  if (!isManagerTier(user)) return <Forbidden message={MANAGER_ONLY_FORBIDDEN} />;
+  if (!isManagerTier(user)) return <Forbidden />;
 
   const sp = await searchParams;
   const { filters } = parseAnalyticsParams(sp);

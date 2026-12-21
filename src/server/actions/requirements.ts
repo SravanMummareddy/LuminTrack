@@ -3,7 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getScopedPrisma, requireUser } from "@/lib/session";
-import { canManageRequirements, hasFullAccess } from "@/lib/permissions";
+import {
+  canManageRequirements,
+  canSubmitForOthers,
+  hasFullAccess,
+} from "@/lib/permissions";
 import { logActivity } from "@/server/activity";
 import { deriveTeamLead } from "@/server/team-lead";
 import { notifyRecruiterAssigned } from "@/server/notify";
@@ -439,6 +443,19 @@ export async function convertRequirementToSubmission(
         "This requirement is closed or cancelled and no longer accepts submissions.",
     };
 
+  // Crediting someone else: the target must be a real user in this org.
+  if (canSubmitForOthers(user) && d.submittedById !== user.id) {
+    const target = await db.user.findUnique({
+      where: { id: d.submittedById },
+      select: { id: true },
+    });
+    if (!target)
+      return {
+        error: "Please fix the highlighted fields.",
+        fieldErrors: { submittedById: "Pick a valid recruiter." },
+      };
+  }
+
   const [job, candidate] = await Promise.all([
     db.job.findUnique({
       where: { id: d.jobId },
@@ -614,6 +631,7 @@ export async function convertRequirementToSubmission(
           id: user.id,
           fullName: user.fullName,
           isAdmin: hasFullAccess(user),
+          canSubmitForOthers: canSubmitForOthers(user),
         },
       });
       // A shared gate fired — abort so nothing partial is written.
@@ -821,6 +839,8 @@ export async function quickSubmit(
         id: user.id,
         fullName: user.fullName,
         isAdmin: hasFullAccess(user),
+        // Quick submit always credits the submitter.
+        canSubmitForOthers: false,
       },
     });
     // A brand-new job can't already have this candidate — anything else is a bug.

@@ -17,7 +17,12 @@ import {
 import { getTimelineFor } from "@/server/queries/timeline";
 import { getNotesFor } from "@/server/queries/notes";
 import { getCurrentUser, getScopedPrisma } from "@/lib/session";
-import { canManageRequirements, isManagerTier } from "@/lib/permissions";
+import {
+  canManageRequirements,
+  canTrashRecords,
+  hasFullAccess,
+  isManagerTier,
+} from "@/lib/permissions";
 import { OrgEntityLink } from "@/components/settings/org-entity-link";
 import { DisciplineBadge } from "@/components/ui/discipline-badge";
 import { JobStatusForm } from "@/components/jobs/job-status-form";
@@ -152,6 +157,8 @@ export default async function JobDetailPage({
   ]);
   if (!job) notFound();
   const canManageReq = canManageRequirements(currentUser ?? undefined);
+  const canTrash = canTrashRecords(currentUser);
+  const canErase = hasFullAccess(currentUser);
   const canLinkOrg = isManagerTier(currentUser);
   const isErased = Boolean(job.erasedAt);
   const isTrashed = Boolean(job.deletedAt) && !isErased;
@@ -213,7 +220,8 @@ export default async function JobDetailPage({
           jobTitle={job.title}
           deletedAt={job.deletedAt.toISOString()}
           retentionDays={JOB_TRASH_RETENTION_DAYS}
-          canManage={canManageReq}
+          canRestore={canTrash}
+          canErase={canErase}
         />
       )}
 
@@ -550,11 +558,12 @@ export default async function JobDetailPage({
 
       <ActivityTimeline entries={timeline} />
 
-      {canManageReq && isLive && (
+      {canTrash && isLive && (
         <JobDangerZone
           jobId={job.id}
           jobTitle={job.title}
           retentionDays={JOB_TRASH_RETENTION_DAYS}
+          canArchive={canErase}
           status={job.status}
           openVprCount={openRequirements.length}
           inFlightCount={localActiveCount}

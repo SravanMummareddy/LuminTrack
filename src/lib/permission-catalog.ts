@@ -26,11 +26,13 @@ export type PermissionCategory =
 
 export type PermissionKey =
   // Coarse tiers (the two broad gates used across many heterogeneous sites).
-  | "tier:full" //     hasFullAccess — archive/erase, export, edit others' work
+  | "tier:full" //     hasFullAccess — erase, bulk actions, edit others' work
   | "tier:manager" //  isManagerTier — analytics, reports, recruiters, settings
   // Fine-grained capabilities (each had a named predicate today).
   | "requirement:manage"
+  | "record:trash"
   | "job:edit_rates"
+  | "submission:submit_for_others"
   | "submission:reattribute"
   | "financials:view"
   | "document:view_sensitive"
@@ -39,6 +41,7 @@ export type PermissionKey =
   | "orgentity:quickadd"
   | "orgentity:manage"
   | "user:manage"
+  | "data:export"
   | "user:grant_manager"
   | "role:manage";
 
@@ -62,8 +65,15 @@ export const PERMISSION_CATALOG: readonly PermissionDef[] = [
     key: "tier:full",
     label: "Full management access",
     description:
-      "Archive/erase candidates & jobs, export data, and edit or bulk-act on work that isn't their own.",
+      "Permanently erase candidates & jobs, and edit or bulk-act on work that isn't their own.",
     category: "tier",
+  },
+  {
+    key: "record:trash",
+    label: "Trash & restore",
+    description:
+      "Move a candidate or requirement to trash, and restore it. Permanent erase needs full management access.",
+    category: "jobs",
   },
   {
     key: "job:edit_rates",
@@ -82,6 +92,13 @@ export const PERMISSION_CATALOG: readonly PermissionDef[] = [
     label: "Quick-add client / vendor",
     description: "Create a client or vendor inline while working (not curate them).",
     category: "jobs",
+  },
+  {
+    key: "submission:submit_for_others",
+    label: "Submit for someone else",
+    description:
+      "Credit a new submission to another recruiter. Changing it afterwards is a separate permission.",
+    category: "submissions",
   },
   {
     key: "submission:reattribute",
@@ -126,6 +143,12 @@ export const PERMISSION_CATALOG: readonly PermissionDef[] = [
     category: "administration",
   },
   {
+    key: "data:export",
+    label: "Export all data",
+    description: "Download the whole database, including candidates' personal details.",
+    category: "administration",
+  },
+  {
     key: "user:grant_manager",
     label: "Grant the Manager role",
     description:
@@ -153,12 +176,12 @@ export const CATEGORY_LABEL: Record<PermissionCategory, string> = {
   administration: "Org & administration",
 };
 
-// System-role grant templates — reproduce TODAY's behavior exactly so the seed
-// and the enum→permission fallback are identical on day one. Editing a system
-// role's permissions later happens in the DB (the template is only the default).
+// System-role grant templates — the defaults for a new org and the
+// enum→permission fallback. Existing orgs read their grants from the DB, so a
+// change here also needs a data migration (see 20261221170000_role_access).
 //
-//   Recruiter  → the two "any signed-in user" capabilities only.
-//   Team Lead  → recruiter + the hasFullAccess (tier:full) capability cluster.
+//   Recruiter  → day-to-day work + oversight, minus bulk, erase, re-attribution.
+//   Team Lead  → everything except export, granting Manager, and editing roles.
 //   Manager    → everything.
 const RECRUITER_GRANTS: PermissionKey[] = [
   "orgentity:quickadd",
@@ -175,14 +198,21 @@ const RECRUITER_GRANTS: PermissionKey[] = [
   // for recruiter-owned candidates.
   "document:view_sensitive",
   "document:manage_sensitive",
+  // Owner decision 2026-12-21. Deliberately NOT included: `tier:full` (erase,
+  // bulk) and `submission:reattribute` (it decides ranking credit).
+  "record:trash",
+  "job:edit_rates",
+  "submission:submit_for_others",
+  "financials:view",
 ];
 
 const TEAM_LEAD_GRANTS: PermissionKey[] = [
   ...RECRUITER_GRANTS,
   "tier:full",
-  "job:edit_rates",
+  "tier:manager",
   "submission:reattribute",
-  "financials:view",
+  "orgentity:manage",
+  "user:manage",
 ];
 
 const MANAGER_GRANTS: PermissionKey[] = [...PERMISSION_KEYS];
@@ -196,16 +226,18 @@ export const SYSTEM_ROLE_GRANTS: Record<UserRole, PermissionKey[]> = {
 /**
  * The enum tier a role maps to, derived from its permissions. Keeps the legacy
  * `UserRole` enum (still used by data-classification: PERFORMANCE_ROLES, badge
- * tints, recruiter/team-lead pickers) meaningful for a custom role — a role with
- * the manager tier reads as MANAGER, one with full access as TEAM_LEAD, else
- * RECRUITER. For the three system roles this reproduces their `systemRole`.
+ * tints, recruiter/team-lead pickers) meaningful for a custom role — a role that
+ * can grant access (make Managers, edit roles) reads as MANAGER, one with either
+ * tier as TEAM_LEAD, else RECRUITER. `tier:manager` alone is not enough: team
+ * leads hold it, and reading them as MANAGER would drop them from the rankings.
+ * For the three system roles this reproduces their `systemRole`.
  */
 export function deriveEnumTier(
   permissionKeys: Iterable<string>,
 ): UserRole {
   const s = new Set(permissionKeys);
-  if (s.has("tier:manager")) return "MANAGER";
-  if (s.has("tier:full")) return "TEAM_LEAD";
+  if (s.has("user:grant_manager") || s.has("role:manage")) return "MANAGER";
+  if (s.has("tier:manager") || s.has("tier:full")) return "TEAM_LEAD";
   return "RECRUITER";
 }
 
@@ -237,12 +269,12 @@ export const SYSTEM_ROLES: {
     role: "TEAM_LEAD",
     name: "Team Lead",
     label: "Team Lead",
-    description: "Operational surface plus VPR, sensitive docs, and rates — no analytics.",
+    description: "Runs the team — users, settings, and reports. Can't export data or change roles.",
   },
   {
     role: "RECRUITER",
     name: "Recruiter",
     label: "Recruiter",
-    description: "The operational surface — their own pipeline.",
+    description: "Day-to-day recruiting — requirements, candidates, and submissions.",
   },
 ];

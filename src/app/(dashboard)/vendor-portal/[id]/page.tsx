@@ -48,7 +48,7 @@ import {
 } from "@/lib/format";
 import { payRatesFor } from "@/lib/validation/requirement";
 import { getCurrentUser, getScopedPrisma } from "@/lib/session";
-import { canManageRequirements, hasFullAccess } from "@/lib/permissions";
+import { canManageRequirements, hasFullAccess, canTrashRecords } from "@/lib/permissions";
 
 export const metadata = { title: "Requirement" };
 
@@ -136,8 +136,9 @@ export default async function RequirementDetailPage({
   if (!job) notFound();
 
   const canManage = canManageRequirements(user ?? undefined);
-  // Trash / restore / erase are manager + team-lead only (server enforces it too).
-  const canTrash = hasFullAccess(user ?? undefined);
+  // Trash/restore and erase are separate permissions (server enforces both).
+  const canTrash = canTrashRecords(user);
+  const canErase = hasFullAccess(user);
   const isErased = Boolean(job.erasedAt);
   const isTrashed = Boolean(job.deletedAt) && !isErased;
   const isLive = !isTrashed && !isErased;
@@ -242,7 +243,8 @@ export default async function RequirementDetailPage({
           jobTitle={job.title}
           deletedAt={job.deletedAt.toISOString()}
           retentionDays={JOB_TRASH_RETENTION_DAYS}
-          canManage={canTrash}
+          canRestore={canTrash}
+          canErase={canErase}
         />
       )}
 
@@ -559,6 +561,7 @@ export default async function RequirementDetailPage({
           jobId={job.id}
           jobTitle={job.title}
           retentionDays={JOB_TRASH_RETENTION_DAYS}
+          canArchive={canErase}
           status={job.status}
           openVprCount={0}
           inFlightCount={inFlightCount}

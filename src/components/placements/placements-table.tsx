@@ -16,7 +16,7 @@ import { useColumnPrefs, type ColumnPrefs } from "@/lib/use-column-prefs";
 import type { PlacementListRow } from "@/server/queries/placements";
 import { OrgEntityLink } from "@/components/settings/org-entity-link";
 
-type ViewerContext = { userId: string; userRole: string; isManager: boolean };
+type ViewerContext = { userId: string; canViewFinancials: boolean; isManager: boolean };
 
 type Column = {
   key: string;
@@ -29,10 +29,10 @@ type Column = {
 };
 
 function canSeeRates(row: PlacementListRow, ctx: ViewerContext): boolean {
-  // Managers / team leads see all rates; a recruiter sees rates only on their
-  // own placements (matches the server-side masking in listPlacements — rows the
+  // Without `financials:view`, rates show only on the viewer's own placements
+  // (matches the server-side masking in listPlacements — rows the
   // viewer can't see arrive with null rates, so this is now defence-in-depth).
-  return ctx.userRole !== "RECRUITER" || row.submission.submittedBy.id === ctx.userId;
+  return ctx.canViewFinancials || row.submission.submittedBy.id === ctx.userId;
 }
 
 // value is null when the server masked this row's rates for the viewer.

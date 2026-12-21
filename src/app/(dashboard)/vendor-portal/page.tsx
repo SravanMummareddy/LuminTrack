@@ -7,7 +7,7 @@ import { VendorRequirementsTable } from "@/components/vendor-portal/vendor-requi
 import { FilterBar, type FilterDef } from "@/components/ui/filter-bar";
 import { StatusTabs } from "@/components/ui/status-tabs";
 import { getCurrentUser, getScopedPrisma } from "@/lib/session";
-import { canManageRequirements, hasFullAccess } from "@/lib/permissions";
+import { canManageRequirements, hasFullAccess, canTrashRecords } from "@/lib/permissions";
 import {
   listVendorRequirements,
   REQUIREMENT_SORT_KEYS,
@@ -82,8 +82,8 @@ export default async function VendorPortalPage({
   );
 
   const user = await getCurrentUser();
-  const isAdmin = hasFullAccess(user);
-  const isTrashView = isAdmin && clean(sp.trash) === "1";
+  const canTrash = canTrashRecords(user);
+  const isTrashView = canTrash && clean(sp.trash) === "1";
   const filters: VendorRequirementFilters = {
     q: current.q,
     jobStatus: isTrashView
@@ -114,7 +114,7 @@ export default async function VendorPortalPage({
       listClients(),
       listVendors(),
       listActiveRecruiterOptions(),
-      isAdmin
+      canTrash
         ? db.vendorRequirement.count({
             where: { job: { deletedAt: { not: null }, erasedAt: null } },
           })
@@ -156,7 +156,7 @@ export default async function VendorPortalPage({
           }
         />
         <div className="flex gap-2">
-          {!isTrashView && isAdmin && (
+          {!isTrashView && canTrash && (
             <Link
               href="/vendor-portal?trash=1"
               className={buttonClass("secondary")}
@@ -233,7 +233,7 @@ export default async function VendorPortalPage({
             countLabel={`${total} requirement${total === 1 ? "" : "s"}`}
             pageOffset={(page - 1) * PAGE_SIZE}
             submitCandidateId={submitCandidate ? submitCandidateId : undefined}
-            canBulk={isAdmin && !isTrashView}
+            canBulk={hasFullAccess(user) && !isTrashView}
           />
           <Pagination pageSize={PAGE_SIZE} page={page} totalPages={totalPages} total={total} />
         </div>

@@ -12,7 +12,7 @@ import { PlacementsFilters } from "@/components/placements/placements-filters";
 import { parseSort, parsePage, parseDateRange, parseList } from "@/lib/filters";
 import { PLACEMENT_STATUSES } from "@/lib/labels";
 import { requireUser } from "@/lib/session";
-import { isManagerTier } from "@/lib/permissions";
+import { isManagerTier, canViewFinancials } from "@/lib/permissions";
 import type { PlacementStatus } from "@/generated/prisma/enums";
 import { listPageSize } from "@/server/page-size";
 
@@ -72,7 +72,7 @@ export default async function PlacementsPage({
   };
 
   const [{ rows, total, page }, clients, recruiters] = await Promise.all([
-    listPlacements(filters, { id: user.id, role: user.role }),
+    listPlacements(filters, user),
     listClients(),
     listUsers(),
   ]);
@@ -101,7 +101,11 @@ export default async function PlacementsPage({
             rows={rows}
             countLabel={`${total} placement${total === 1 ? "" : "s"}`}
             pageOffset={(page - 1) * PAGE_SIZE}
-            viewer={{ userId: user.id, userRole: user.role, isManager: isManagerTier(user) }}
+            viewer={{
+              userId: user.id,
+              canViewFinancials: canViewFinancials(user),
+              isManager: isManagerTier(user),
+            }}
           />
           <Pagination pageSize={PAGE_SIZE} page={page} totalPages={totalPages} total={total} />
         </div>

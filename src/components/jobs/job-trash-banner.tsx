@@ -15,13 +15,16 @@ export function JobTrashBanner({
   jobTitle,
   deletedAt,
   retentionDays,
-  canManage,
+  canRestore,
+  canErase,
 }: {
   jobId: string;
   jobTitle: string;
   deletedAt: string;
   retentionDays: number;
-  canManage: boolean;
+  canRestore: boolean;
+  /** Permanent erase + the download-everything archive. */
+  canErase: boolean;
 }) {
   const purgeMs = new Date(deletedAt).getTime() + retentionDays * 86_400_000;
   const purgeLabel = new Date(purgeMs).toLocaleDateString(undefined, {
@@ -49,12 +52,14 @@ export function JobTrashBanner({
             </p>
           </div>
         </div>
-        {canManage && (
+        {canRestore && (
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <a href={archiveHref} className={buttonClass("secondary")}>
-              <Download className="h-4 w-4" aria-hidden />
-              Download archive
-            </a>
+            {canErase && (
+              <a href={archiveHref} className={buttonClass("secondary")}>
+                <Download className="h-4 w-4" aria-hidden />
+                Download archive
+              </a>
+            )}
             <form action={restoreJobFromTrash}>
               <input type="hidden" name="id" value={jobId} />
               <SubmitButton pendingLabel="Restoring…">
@@ -62,7 +67,9 @@ export function JobTrashBanner({
                 Restore
               </SubmitButton>
             </form>
-            <JobEraseButton jobId={jobId} jobTitle={jobTitle} />
+            {canErase && (
+              <JobEraseButton jobId={jobId} jobTitle={jobTitle} />
+            )}
           </div>
         )}
       </div>

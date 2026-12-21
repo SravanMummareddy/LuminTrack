@@ -1,5 +1,5 @@
 import { PageHeader } from "@/components/ui/page-header";
-import { Forbidden, MANAGER_ONLY_FORBIDDEN } from "@/components/ui/forbidden";
+import { Forbidden } from "@/components/ui/forbidden";
 import { requireUser } from "@/lib/session";
 import { isManagerTier } from "@/lib/permissions";
 import { getOrgChart } from "@/server/queries/org-chart";
@@ -9,7 +9,7 @@ export const metadata = { title: "Org chart" };
 
 export default async function OrgChartPage() {
   const user = await requireUser();
-  if (!isManagerTier(user)) return <Forbidden message={MANAGER_ONLY_FORBIDDEN} />;
+  if (!isManagerTier(user)) return <Forbidden />;
 
   const chart = await getOrgChart();
 

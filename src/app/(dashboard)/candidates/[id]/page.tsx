@@ -20,7 +20,7 @@ import {
   getCandidateDocuments,
 } from "@/server/queries/candidates";
 import { requireUser } from "@/lib/session";
-import { canManageSensitiveDocs, hasFullAccess, isManagerTier } from "@/lib/permissions";
+import { canManageSensitiveDocs, hasFullAccess, isManagerTier, canTrashRecords } from "@/lib/permissions";
 import { OrgEntityLink } from "@/components/settings/org-entity-link";
 import { CandidateDangerZone } from "@/components/candidates/candidate-danger-zone";
 import { CandidateTrashBanner } from "@/components/candidates/candidate-trash-banner";
@@ -155,7 +155,8 @@ export default async function CandidateDetailPage({
     getBenchLinkForCandidate(id),
   ]);
   if (!candidate) notFound();
-  const isAdmin = hasFullAccess(user);
+  const canTrash = canTrashRecords(user);
+  const canFull = hasFullAccess(user);
   const isManager = isManagerTier(user);
   const isErased = Boolean(candidate.erasedAt);
   const isTrashed = Boolean(candidate.deletedAt) && !isErased;
@@ -255,7 +256,8 @@ export default async function CandidateDetailPage({
           candidateName={candidate.fullName}
           deletedAt={candidate.deletedAt.toISOString()}
           retentionDays={CANDIDATE_TRASH_RETENTION_DAYS}
-          canManage={isAdmin}
+          canRestore={canTrash}
+          canErase={canFull}
         />
       )}
 
@@ -671,11 +673,12 @@ export default async function CandidateDetailPage({
 
       <ActivityTimeline entries={timeline} />
 
-      {isAdmin && !isErased && !isTrashed && (
+      {canTrash && !isErased && !isTrashed && (
         <CandidateDangerZone
           candidateId={candidate.id}
           candidateName={candidate.fullName}
           retentionDays={CANDIDATE_TRASH_RETENTION_DAYS}
+          canArchive={canFull}
           isActive={candidate.isActive}
           hasActivePlacement={Boolean(activePlacement)}
           inFlightCount={inFlightSubmissionCount}

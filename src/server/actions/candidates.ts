@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { del } from "@vercel/blob";
 import { getScopedPrisma, requireUser } from "@/lib/session";
-import { hasFullAccess } from "@/lib/permissions";
+import { canTrashRecords, hasFullAccess } from "@/lib/permissions";
 import { logActivity } from "@/server/activity";
 import {
   hardEraseCandidate,
@@ -354,8 +354,8 @@ export async function trashCandidate(
 ): Promise<FormState> {
   const db = await getScopedPrisma();
   const user = await requireUser();
-  if (!hasFullAccess(user))
-    return { error: "Only managers and team leads can trash a candidate." };
+  if (!canTrashRecords(user))
+    return { error: "You don't have permission to trash a candidate." };
 
   const candidateId = String(formData.get("id") ?? "").trim();
   const candidate = await db.candidate.findUnique({
@@ -417,7 +417,7 @@ export async function restoreCandidateFromTrash(
 ): Promise<void> {
   const db = await getScopedPrisma();
   const user = await requireUser();
-  if (!hasFullAccess(user)) return;
+  if (!canTrashRecords(user)) return;
   const candidateId = String(formData.get("id") ?? "").trim();
   if (!candidateId) return;
   await db.$transaction(async (tx) => {

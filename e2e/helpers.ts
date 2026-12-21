@@ -9,6 +9,7 @@ export const CREDENTIALS = {
     email: process.env.E2E_RECRUITER_EMAIL ?? "hrishikesh@lumintrack.com",
     name: "Hrishikesh Batta",
   },
+  teamLead: { email: "vikram@lumintrack.com", name: "Vikram Reddy" },
   password: "LuminTrack2026!",
 };
 
@@ -16,6 +17,7 @@ export const CREDENTIALS = {
 export const AUTH_FILES = {
   admin: "e2e/.auth/admin.json",
   recruiter: "e2e/.auth/recruiter.json",
+  teamLead: "e2e/.auth/team-lead.json",
 } as const;
 
 /** An explicitly anonymous storage state for tests of the auth gate. */

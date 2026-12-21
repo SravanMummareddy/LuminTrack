@@ -8,6 +8,7 @@ import type {
 } from "@/generated/prisma/enums";
 import { getScopedPrisma, requireUser } from "@/lib/session";
 import {
+  canSubmitForOthers,
   hasFullAccess,
   isManagerTier,
   canReattributeSubmission,
@@ -145,12 +146,13 @@ export async function createSubmission(
   // supplied; only when the stack is empty do we create.
   const claim = String(formData.get("claim") ?? "") === "1";
   const isAdmin = hasFullAccess(user);
+  const forOthers = canSubmitForOthers(user);
 
-  // Attribution: only privileged users may credit a submission to someone else
-  // (createSubmissionRecord forces non-admins to themselves regardless). When an
-  // admin does pick a target, validate it exists so a crafted id returns a clean
-  // field error instead of an unhandled Prisma FK violation.
-  if (isAdmin && d.submittedById && d.submittedById !== user.id) {
+  // Attribution: crediting someone else needs `submission:submit_for_others`
+  // (createSubmissionRecord forces everyone else to themselves regardless).
+  // Validate the target so a crafted id returns a clean field error instead of an
+  // unhandled Prisma FK violation.
+  if (forOthers && d.submittedById && d.submittedById !== user.id) {
     const target = await db.user.findUnique({
       where: { id: d.submittedById },
       select: { id: true },
@@ -165,7 +167,10 @@ export async function createSubmission(
   let hasAssignment = false;
   if (!isAdmin) {
     const assignment = await db.jobAssignment.findFirst({
-      where: { jobId: d.jobId, recruiterId: user.id },
+      where: {
+        jobId: d.jobId,
+        recruiterId: forOthers ? d.submittedById : user.id,
+      },
       select: { id: true },
     });
     hasAssignment = Boolean(assignment);
@@ -290,7 +295,12 @@ export async function createSubmission(
       incompleteProfileOverrideReason,
       job,
       candidateFullName: candidate.fullName,
-      actor: { id: user.id, fullName: user.fullName, isAdmin },
+      actor: {
+        id: user.id,
+        fullName: user.fullName,
+        isAdmin,
+        canSubmitForOthers: forOthers,
+      },
     }),
   );
   if (result.kind !== "created")

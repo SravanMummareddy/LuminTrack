@@ -6,7 +6,9 @@ import { isUniqueConstraintError } from "@/server/db";
 import { getScopedPrisma, requireUser } from "@/lib/session";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import {
+  can,
   canManageUsers,
+  type Viewer,
   hasFullAccess,
   canGrantManagerRole,
 } from "@/lib/permissions";
@@ -19,10 +21,16 @@ import {
   profileSchema,
 } from "@/lib/validation/user";
 import { toFieldErrors } from "@/lib/validation/common";
-import { deriveEnumTier } from "@/lib/permission-catalog";
+import { deriveEnumTier, type PermissionKey } from "@/lib/permission-catalog";
 import { reportsToCreatesCycle } from "@/server/queries/org-chart";
 import { rateLimit, resetRateLimit } from "@/lib/rate-limit";
 import type { FormState } from "@/lib/form-state";
+
+/** Whether the viewer already has every one of these permissions — nobody without
+ *  grant-manager rights may hand out, or take over, access they lack. */
+function holdsAll(viewer: Viewer, keys: string[]): boolean {
+  return keys.every((k) => can(viewer, k as PermissionKey));
+}
 
 export async function saveUser(
   _prev: FormState,
@@ -66,13 +74,22 @@ export async function saveUser(
   if (!actorCanGrantManager) {
     if (derivedRole === "MANAGER")
       return { error: "Only managers can assign a manager-tier role." };
+    if (!holdsAll(actor, rolePerms))
+      return { error: "You can't assign a role with more access than your own." };
     if (id) {
       const target = await db.user.findUnique({
         where: { id },
-        select: { role: true },
+        select: {
+          role: true,
+          isPlatformAdmin: true,
+          assignedRole: { select: { permissions: { select: { permissionKey: true } } } },
+        },
       });
-      if (target?.role === "MANAGER")
+      if (target?.role === "MANAGER" || target?.isPlatformAdmin)
         return { error: "Only managers can edit a manager's account." };
+      // Editing includes resetting the password, i.e. taking the account over.
+      if (!holdsAll(actor, target?.assignedRole?.permissions.map((p) => p.permissionKey) ?? []))
+        return { error: "You can't edit someone with more access than you." };
     }
   }
 
@@ -203,9 +220,14 @@ export async function quickAddUser(fd: FormData): Promise<QuickAddUserResult> {
     select: { name: true, permissions: { select: { permissionKey: true } } },
   });
   if (!role) return { ok: false, error: "Pick a valid role." };
-  const derivedRole = deriveEnumTier(role.permissions.map((p) => p.permissionKey));
-  if (derivedRole === "MANAGER" && !canGrantManagerRole(actor))
-    return { ok: false, error: "Only managers can add a manager-tier user." };
+  const rolePerms = role.permissions.map((p) => p.permissionKey);
+  const derivedRole = deriveEnumTier(rolePerms);
+  if (!canGrantManagerRole(actor)) {
+    if (derivedRole === "MANAGER")
+      return { ok: false, error: "Only managers can add a manager-tier user." };
+    if (!holdsAll(actor, rolePerms))
+      return { ok: false, error: "You can't assign a role with more access than your own." };
+  }
 
   // Random temp password — the account can't be signed into until a manager
   // sets a real one in Settings. bcrypt hashing reused from saveUser.
