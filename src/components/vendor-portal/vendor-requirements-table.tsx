@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Send } from "lucide-react";
-import { Table, Th, Td, cardLinkRaise } from "@/components/ui/table";
+import { Table, Th, Td, cardLinkRaise, titleClamp } from "@/components/ui/table";
 import { SortableHeader } from "@/components/ui/sortable-header";
 import { MobileSort } from "@/components/ui/mobile-sort";
 import { Badge } from "@/components/ui/badge";
@@ -112,20 +112,23 @@ const COLUMNS: Column[] = [
       });
       return (
         <Td heading className="min-w-[13rem]">
-          <Link
-            href={`/vendor-portal/${r.id}`}
-            className={`${cardLinkRaise} font-medium text-slate-800 hover:underline`}
-          >
-            {r.job.title}
-          </Link>
-          {missing.length > 0 && (
-            <span
-              title={`Missing: ${missing.map((m) => m.label).join(", ")}`}
-              className="ml-2 inline-block whitespace-nowrap rounded-full bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200"
+          <span className="md:flex md:items-center">
+            <Link
+              href={`/vendor-portal/${r.id}`}
+              title={r.job.title}
+              className={`${cardLinkRaise} ${titleClamp} font-medium text-slate-800 hover:underline`}
             >
-              {missing.length} missing
-            </span>
-          )}
+              {r.job.title}
+            </Link>
+            {missing.length > 0 && (
+              <span
+                title={`Missing: ${missing.map((m) => m.label).join(", ")}`}
+                className="ml-2 inline-block shrink-0 whitespace-nowrap rounded-full bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200"
+              >
+                {missing.length} missing
+              </span>
+            )}
+          </span>
         </Td>
       );
     },

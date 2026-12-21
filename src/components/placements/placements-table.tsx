@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Table, Th, Td, cardLink, cardLinkRaise } from "@/components/ui/table";
+import { Table, Th, Td, cardLink, cardLinkRaise, titleClamp } from "@/components/ui/table";
 import { SortableHeader } from "@/components/ui/sortable-header";
 import { MobileSort } from "@/components/ui/mobile-sort";
 import { Badge } from "@/components/ui/badge";
@@ -108,7 +108,8 @@ const COLUMNS: Column[] = [
       <Td label="Job">
         <Link
           href={`/jobs/${p.job.id}`}
-          className={`${cardLinkRaise} text-slate-700 hover:underline`}
+          title={p.job.title}
+          className={`${cardLinkRaise} ${titleClamp} text-slate-700 hover:underline`}
         >
           {p.job.title}
           {deletedSuffix(p.job)}
