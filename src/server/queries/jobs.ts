@@ -1,4 +1,5 @@
 import { getScopedPrisma } from "@/lib/session";
+import { startGate } from "@/server/job-write";
 import type { JobFormValues } from "@/components/jobs/job-form";
 
 export async function getJobDetail(id: string) {
@@ -23,6 +24,38 @@ export async function getJobDetail(id: string) {
       },
     },
   });
+}
+
+/** What "Mark filled" still needs: null when the saved start date is enough,
+ *  else a date to suggest (the placement's, or the accepted offer's). */
+export async function getFillStart(jobId: string) {
+  const db = await getScopedPrisma();
+  const [job, offer, placement] = await Promise.all([
+    db.job.findUnique({
+      where: { id: jobId },
+      select: { startDate: true, startDateEstimated: true },
+    }),
+    db.submission.findFirst({
+      where: { jobId, status: { in: ["OFFER_ACCEPTED", "JOINED"] } },
+      orderBy: { expectedJoinDate: { sort: "asc", nulls: "last" } },
+      select: { expectedJoinDate: true },
+    }),
+    db.placement.findFirst({
+      where: { jobId, status: { in: ["ACTIVE", "EXTENDED"] } },
+      orderBy: { startDate: "asc" },
+      select: { startDate: true },
+    }),
+  ]);
+  if (!job || !startGate("FILLED", job.startDate, job.startDateEstimated, !!offer))
+    return null;
+  const suggested = placement?.startDate ?? offer?.expectedJoinDate ?? job.startDate;
+  return {
+    suggested: suggested?.toISOString().slice(0, 10) ?? "",
+    /** Someone is already working, so the date is a fact. */
+    known: !!placement,
+    /** An accepted offer may close on a rough date (PF-7). */
+    canEstimate: !!offer,
+  };
 }
 
 /** Minimal job shape for the edit form — includes assigned recruiter IDs. */

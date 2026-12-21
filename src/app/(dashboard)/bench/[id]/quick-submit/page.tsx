@@ -44,7 +44,7 @@ export default async function QuickSubmitPage({
     listClients(),
     listVendors(),
     db.vendorRequirement.findMany({
-      where: { status: "OPEN", job: { deletedAt: null } },
+      where: { job: { deletedAt: null, status: { in: ["OPEN", "ON_HOLD"] } } },
       select: {
         id: true,
         seq: true,

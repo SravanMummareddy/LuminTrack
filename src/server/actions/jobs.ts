@@ -38,6 +38,8 @@ export async function updateJob(
 ): Promise<FormState> {
   const db = await getScopedPrisma();
   const user = await requireUser();
+  if (!canManageRequirements(user))
+    return { error: "You don't have permission to edit requirements." };
   const jobId = String(formData.get("id") ?? "").trim();
   if (!jobId) return { error: "Missing job reference." };
 
@@ -56,7 +58,11 @@ export async function updateJob(
     await hasAcceptedOfferTx(db as unknown as Tx, jobId),
   );
   if (gate) return { error: gate, fieldErrors: { startDate: gate } };
-  const res = await db.$transaction((tx) => updateJobTx(tx, user, jobId, d));
+  const res = await db.$transaction(async (tx) => {
+    const err = await updateJobTx(tx, user, jobId, d);
+    if (!err) await syncRequirementsTx(tx, jobId, d.status);
+    return err;
+  });
   if (res) return { error: res };
 
   revalidatePath("/jobs");

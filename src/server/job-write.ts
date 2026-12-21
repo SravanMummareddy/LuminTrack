@@ -158,6 +158,9 @@ export async function updateJobTx(
   user: Actor,
   jobId: string,
   d: JobInput,
+  /** Requirement edits: the status buttons own the status, so a form opened
+   *  before someone closed it can't reopen it. */
+  keepStatus = false,
 ): Promise<string | null> {
   const existing = await tx.job.findUnique({ where: { id: jobId } });
   if (!existing) return "This job no longer exists.";
@@ -201,7 +204,7 @@ export async function updateJobTx(
       src.sisterCompanySourceId ??
       src.sourceOther,
   );
-  compare("status", existing.status, d.status);
+  if (!keepStatus) compare("status", existing.status, d.status);
   compare("location", existing.location, d.location);
   // Compare as numbers — existing.*Rate is a Prisma Decimal whose toString()
   // ("100.00") never string-equals the numeric form (100), so the old compare
@@ -250,7 +253,7 @@ export async function updateJobTx(
       clientId: d.clientId,
       vendorId: d.vendorId,
       ...src,
-      status: d.status,
+      ...(keepStatus ? {} : { status: d.status }),
       location: d.location ?? null,
       clientRate: effClientRate,
       vendorRate: effVendorRate,

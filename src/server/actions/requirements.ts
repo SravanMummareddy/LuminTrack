@@ -40,6 +40,9 @@ import {
   createJobTx,
   updateJobTx,
 } from "@/server/job-write";
+import { EDIT_FIELD_LABEL, loadRequirementEdit } from "@/server/requirement-edit";
+import { mergeEdit } from "@/lib/edit-merge";
+import type { JobStatus } from "@/generated/prisma/enums";
 import type { Tx } from "@/server/db";
 import { JOB_STATUS_LABEL, CANDIDATE_STATUS_LABEL } from "@/lib/labels";
 import type { FormState } from "@/lib/form-state";
@@ -105,6 +108,31 @@ async function assignRecruiterTx(
   });
 }
 
+/** Both people changed the same field: say who and what, and let this one decide.
+ *  No fieldErrors: those move focus to the field, away from the choice. */
+async function editConflict(
+  db: Awaited<ReturnType<typeof getScopedPrisma>>,
+  jobId: string,
+  requirementId: string,
+  fields: string[],
+): Promise<FormState> {
+  const last = await db.activity.findFirst({
+    where: {
+      OR: [
+        { jobId, action: "JOB_UPDATED" },
+        { requirementId, action: "REQUIREMENT_UPDATED" },
+      ],
+    },
+    orderBy: { createdAt: "desc" },
+    select: { performedBy: { select: { fullName: true } } },
+  });
+  const who = last?.performedBy?.fullName ?? "Someone";
+  return {
+    error: `${who} changed this requirement while you were editing.`,
+    editConflict: fields.map((f) => EDIT_FIELD_LABEL[f] ?? f),
+  };
+}
+
 /**
  * Phase 2 (requirement merge): ONE form saves the Job and its requirement
  * together. Create when no `requirementId` is posted, else edit both rows. The
@@ -127,6 +155,29 @@ export async function saveRequirement(
   const existingJobId = requirementId
     ? ""
     : String(formData.get("id") ?? "").trim();
+  // The saved record as it is now. An edit keeps its status, and keeps what
+  // someone else changed since this form was opened.
+  let savedJob: { id: string; status: JobStatus } | null = null;
+  if (requirementId) {
+    const latest = await loadRequirementEdit(requirementId);
+    if (!latest)
+      return { error: "This requirement was deleted or is in trash, so it can't be edited." };
+    savedJob = { id: latest.jobId, status: latest.status };
+    const conflicts = mergeEdit(
+      formData,
+      String(formData.get("baseline") ?? ""),
+      latest.editable,
+    );
+    if (conflicts.length && formData.get("overwrite") !== "1")
+      return editConflict(db, latest.jobId, requirementId, conflicts);
+  } else if (existingJobId) {
+    savedJob = await db.job.findFirst({
+      where: { id: existingJobId, deletedAt: null },
+      select: { id: true, status: true },
+    });
+    if (!savedJob) return { error: "That job no longer exists." };
+  }
+
   const jobParsed = readJob(formData);
   const reqParsed = requirementEditSchema.safeParse(readRequirement(formData));
   if (!jobParsed.success || !reqParsed.success)
@@ -140,19 +191,11 @@ export async function saveRequirement(
   const j = jobParsed.data;
   const d = reqParsed.data;
   const estimated = j.startDate ? j.startDateEstimated : false;
-  const gateJobId = requirementId
-    ? (
-        await db.vendorRequirement.findUnique({
-          where: { id: requirementId },
-          select: { jobId: true },
-        })
-      )?.jobId
-    : existingJobId;
   const gate = startGate(
-    j.status,
+    savedJob?.status ?? j.status,
     j.startDate ?? null,
     estimated,
-    gateJobId ? await hasAcceptedOfferTx(db as unknown as Tx, gateJobId) : false,
+    savedJob ? await hasAcceptedOfferTx(db as unknown as Tx, savedJob.id) : false,
   );
   if (gate) return { error: gate, fieldErrors: { startDate: gate } };
 
@@ -169,22 +212,13 @@ export async function saveRequirement(
     submissionNotes: d.submissionNotes ?? null,
   };
 
-  if (
-    existingJobId &&
-    !(await db.job.findUnique({
-      where: { id: existingJobId },
-      select: { id: true },
-    }))
-  )
-    return { error: "That job no longer exists." };
-
   let id = requirementId;
-  let jobId = "";
+  let jobId = savedJob?.id ?? "";
   if (!requirementId) {
     const r = await db.$transaction(async (tx) => {
       let job: { id: string; title: string };
       if (existingJobId) {
-        const e = await updateJobTx(tx, user, existingJobId, j);
+        const e = await updateJobTx(tx, user, existingJobId, j, true);
         if (e) throw new Error(e);
         job = { id: existingJobId, title: j.title };
       } else job = await createJobTx(tx, user, j);
@@ -204,14 +238,8 @@ export async function saveRequirement(
     id = r.id;
     jobId = r.jobId;
   } else {
-    const existing = await db.vendorRequirement.findUnique({
-      where: { id: requirementId },
-      select: { jobId: true },
-    });
-    if (!existing) return { error: "This requirement no longer exists." };
-    jobId = existing.jobId;
     const err = await db.$transaction(async (tx) => {
-      const e = await updateJobTx(tx, user, jobId, j);
+      const e = await updateJobTx(tx, user, jobId, j, true);
       if (e) return e;
       await tx.vendorRequirement.update({
         where: { id: requirementId },
@@ -434,14 +462,11 @@ export async function convertRequirementToSubmission(
 
   const requirement = await db.vendorRequirement.findUnique({
     where: { id: requirementId },
-    select: { id: true, status: true },
+    select: { id: true, job: { select: { deletedAt: true } } },
   });
-  if (!requirement) return { error: "This requirement no longer exists." };
-  if (requirement.status !== "OPEN")
-    return {
-      error:
-        "This requirement is closed or cancelled and no longer accepts submissions.",
-    };
+  // Whether it still accepts submissions is the job's status, checked below.
+  if (!requirement || requirement.job.deletedAt)
+    return { error: "This requirement no longer exists." };
 
   // Crediting someone else: the target must be a real user in this org.
   if (canSubmitForOthers(user) && d.submittedById !== user.id) {

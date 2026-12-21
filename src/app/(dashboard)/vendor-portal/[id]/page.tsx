@@ -12,7 +12,7 @@ import { SubmitCandidateButton } from "@/components/vendor-portal/submit-candida
 import { ActivityTimeline } from "@/components/timeline/activity-timeline";
 import { getVendorRequirement } from "@/server/queries/requirements";
 import { deleteVendorRequirement } from "@/server/actions/requirements";
-import { getJobDetail } from "@/server/queries/jobs";
+import { getFillStart, getJobDetail } from "@/server/queries/jobs";
 import { getJobSubmissions } from "@/server/queries/submissions";
 import { getNotesFor } from "@/server/queries/notes";
 import { NotesSection } from "@/components/notes/notes-section";
@@ -24,6 +24,7 @@ import { Table, Th, Td } from "@/components/ui/table";
 import { Pagination } from "@/components/ui/pagination";
 import { DisciplineBadge } from "@/components/ui/discipline-badge";
 import { SUB_PAGE_SIZE as PAGE_SIZE, parsePage } from "@/lib/filters";
+import { isTerminalJobStatus } from "@/lib/job-flow";
 import { missingRequirementDetails } from "@/lib/requirement-missing";
 import { getTimelineFor } from "@/server/queries/timeline";
 import {
@@ -106,7 +107,7 @@ export default async function RequirementDetailPage({
   if (!requirement) notFound();
   const jobId = requirement.job.id;
   const db = await getScopedPrisma();
-  const [job, subs, timeline, notes, inFlightCount, activePlacementCount] =
+  const [job, subs, timeline, notes, inFlightCount, activePlacementCount, fillStart] =
     await Promise.all([
       getJobDetail(jobId),
       getJobSubmissions(jobId, { page: subsPage }),
@@ -132,6 +133,7 @@ export default async function RequirementDetailPage({
       db.placement.count({
         where: { jobId, status: { in: ["ACTIVE", "EXTENDED"] } },
       }),
+      getFillStart(jobId),
     ]);
   if (!job) notFound();
 
@@ -142,8 +144,7 @@ export default async function RequirementDetailPage({
   const isErased = Boolean(job.erasedAt);
   const isTrashed = Boolean(job.deletedAt) && !isErased;
   const isLive = !isTrashed && !isErased;
-  const isOpen = requirement.status === "OPEN";
-  const jobAccepting = !["CLOSED", "FILLED", "CANCELLED"].includes(job.status);
+  const accepting = isLive && !isTerminalJobStatus(job.status);
   const submissions = requirement.submissions;
   const missing = missingRequirementDetails({
     description: job.description ?? requirement.jobDuties,
@@ -192,7 +193,7 @@ export default async function RequirementDetailPage({
           <Badge tone={JOB_STATUS_TONE[job.status]}>
             {JOB_STATUS_LABEL[job.status]}
           </Badge>
-          {isLive && isOpen && jobAccepting && (
+          {accepting && (
             <SubmitCandidateButton
               href={`/vendor-portal/${requirement.id}/convert`}
               jobId={job.id}
@@ -257,6 +258,7 @@ export default async function RequirementDetailPage({
             inFlightCount={inFlightCount}
             positions={job.positions}
             activePlacementCount={activePlacementCount}
+            fillStart={fillStart}
           />
         </Card>
       )}
@@ -288,13 +290,11 @@ export default async function RequirementDetailPage({
       {/* V-6: soft per-requirement coverage nudge — an open requirement with a
           single candidate is one short of the 2-submission target. Fires at
           exactly one (zero already has the empty-state CTA); never blocks. */}
-      {isLive && isOpen && submissions.length === 1 && (
+      {accepting && submissions.length === 1 && (
         <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           <strong>Only 1 candidate submitted against this requirement.</strong>{" "}
           Aim for at least 2 to give the client a real choice
-          {jobAccepting
-            ? ' — use "Submit a candidate" above to add another.'
-            : "."}
+          — use &ldquo;Submit a candidate&rdquo; above to add another.
         </div>
       )}
 
@@ -302,7 +302,7 @@ export default async function RequirementDetailPage({
         {subs.total === 0 ? (
           <p className="text-sm text-slate-500">
             No candidates submitted yet.
-            {isLive && isOpen && jobAccepting
+            {accepting
               ? ' Use "Submit a candidate" above to add one.'
               : ""}
           </p>

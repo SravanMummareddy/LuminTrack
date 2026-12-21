@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, Th, Td } from "@/components/ui/table";
 import { ActivityTimeline } from "@/components/timeline/activity-timeline";
 import { NotesSection } from "@/components/notes/notes-section";
-import { getJobDetail } from "@/server/queries/jobs";
+import { getFillStart, getJobDetail } from "@/server/queries/jobs";
 import { getJobSubmissions } from "@/server/queries/submissions";
 import {
   getRequirementsForJob,
@@ -243,6 +243,7 @@ export default async function JobDetailPage({
               inFlightCount={localActiveCount}
               positions={job.positions}
               activePlacementCount={activePlacementCount}
+              fillStart={await getFillStart(job.id)}
             />
           </Card>
         </>

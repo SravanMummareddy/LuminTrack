@@ -30,7 +30,7 @@ export default async function NewRequirementPage({
   const values = jobRow ? toJobFormValues(jobRow) : undefined;
   const db = await getScopedPrisma();
   const open = await db.vendorRequirement.findMany({
-    where: { status: "OPEN", job: { deletedAt: null } },
+    where: { job: { deletedAt: null, status: { in: ["OPEN", "ON_HOLD"] } } },
     select: {
       id: true,
       seq: true,

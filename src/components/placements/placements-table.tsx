@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Table, Th, Td, cardLink, cardLinkRaise, pinnedActions, titleClamp } from "@/components/ui/table";
+import { Table, Th, Td, cardLink, cardLinkRaise, titleClamp } from "@/components/ui/table";
 import { SortableHeader } from "@/components/ui/sortable-header";
 import { MobileSort } from "@/components/ui/mobile-sort";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +14,6 @@ import {
 import { formatDate, formatPlacementDisplayId, deletedSuffix } from "@/lib/format";
 import { useColumnPrefs, type ColumnPrefs } from "@/lib/use-column-prefs";
 import type { PlacementListRow } from "@/server/queries/placements";
-import { BackoutButton } from "@/components/placements/backout-dialog";
 import { OrgEntityLink } from "@/components/settings/org-entity-link";
 
 type ViewerContext = { userId: string; canViewFinancials: boolean; isManager: boolean };
@@ -294,11 +293,8 @@ export function PlacementsTable({
   pageOffset = 0,
   countLabel,
   viewer,
-  showActions = false,
 }: {
   rows: PlacementListRow[];
-  /** Adds the per-row "Backed out" button (the Active view). */
-  showActions?: boolean;
   pageOffset?: number;
   /** e.g. "12 placements" — shown before the column count. */
   countLabel?: string;
@@ -363,11 +359,6 @@ export function PlacementsTable({
                 </Th>
               ),
             )}
-            {showActions && (
-              <Th className={pinnedActions}>
-                <span className="sr-only">Actions</span>
-              </Th>
-            )}
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -382,20 +373,6 @@ export function PlacementsTable({
                   viewer={viewer}
                 />
               ))}
-              {showActions && (
-                <Td className={pinnedActions}>
-                  {/* Extended means they've been working: End placement only. */}
-                  {row.status === "ACTIVE" && (
-                    <span className={cardLinkRaise}>
-                      <BackoutButton
-                        submissionId={row.submission.id}
-                        name={row.candidate.fullName}
-                        dueDate={row.startDate}
-                      />
-                    </span>
-                  )}
-                </Td>
-              )}
             </tr>
           ))}
         </tbody>
