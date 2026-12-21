@@ -15,7 +15,7 @@ const base = {
   interviewMode: "PHONE",
   interviewerName: "Meghan Carter",
   scheduledAt: "2026-07-15T10:00",
-  scheduledTimezoneNa: "1",
+  scheduledTimezone: "America/Chicago",
   feedbackNa: "1",
   supportProviderIdNa: "1",
   supportMethodNa: "1",
@@ -75,18 +75,12 @@ describe("interviewRoundSchema — hard-required fields (no N/A escape)", () => 
 });
 
 describe("interviewRoundSchema — required-or-N/A fields", () => {
-  it("blank time zone without its N/A flag fails", () => {
-    expect(interviewRoundSchema.safeParse({ ...base, scheduledTimezoneNa: "" }).success).toBe(false);
+  it("a time zone is always required", () => {
+    expect(interviewRoundSchema.safeParse({ ...base, scheduledTimezone: "" }).success).toBe(false);
   });
 
-  it("a real time-zone value satisfies it without the flag", () => {
-    expect(
-      interviewRoundSchema.safeParse({
-        ...base,
-        scheduledTimezoneNa: "",
-        scheduledTimezone: "America/Chicago",
-      }).success,
-    ).toBe(true);
+  it("the base round (zone set) passes", () => {
+    expect(interviewRoundSchema.safeParse(base).success).toBe(true);
   });
 });
 

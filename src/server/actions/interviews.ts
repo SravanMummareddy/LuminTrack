@@ -15,7 +15,7 @@ import {
   type CouplingOutcome,
   type SubmissionForStatus,
 } from "@/server/submission-status";
-import type { InterviewResult } from "@/generated/prisma/enums";
+import type { InterviewResult, SubmissionStatus } from "@/generated/prisma/enums";
 import {
   INTERVIEW_TYPE_LABEL,
   INTERVIEW_RESULT_LABEL,
@@ -27,8 +27,17 @@ import {
   isTerminal,
   statusForResult,
   advanceBlock,
+  resolveCouplingTarget,
+  TERMINAL_STATUSES,
 } from "@/lib/submission-flow";
-import { formatDateTime } from "@/lib/format";
+import {
+  formatDateInZone,
+  formatDateTimeInZone,
+  formatSubmissionDisplayId,
+  formatTimeInZone,
+} from "@/lib/format";
+import { mergeEdit } from "@/lib/edit-merge";
+import { ROUND_EDIT_LABEL, roundEditValues } from "@/server/queries/interviews";
 import type { FormState } from "@/lib/form-state";
 
 function readRound(formData: FormData) {
@@ -48,7 +57,6 @@ function readRound(formData: FormData) {
     scheduledAt: formData.get("scheduledAt") ?? "",
     scheduledAtNa: formData.get("scheduledAt__na") ?? "",
     scheduledTimezone: formData.get("scheduledTimezone") ?? "",
-    scheduledTimezoneNa: formData.get("scheduledTimezone__na") ?? "",
     // Checkbox: "on" when ticked, absent otherwise.
     supportNeeded: formData.get("supportNeeded") === "on",
     supportProviderId: formData.get("supportProviderId") ?? "",
@@ -58,7 +66,64 @@ function readRound(formData: FormData) {
     feedback: formData.get("feedback") ?? "",
     feedbackNa: formData.get("feedback__na") ?? "",
     notes: formData.get("notes") ?? "",
+    reason: formData.get("reason") ?? "",
   });
+}
+
+/** Rejecting / holding a submission through the full form needs a reason too. */
+function missingReason(
+  status: SubmissionStatus,
+  d: { result: InterviewResult; reason?: string },
+): FormState | null {
+  const target = resolveCouplingTarget(status, d.result);
+  if (d.reason || (target !== "REJECTED" && target !== "ON_HOLD")) return null;
+  return {
+    error: "Please fix the highlighted fields.",
+    fieldErrors: {
+      reason:
+        target === "REJECTED"
+          ? "Say why the candidate was rejected."
+          : "Say why this is on hold.",
+    },
+  };
+}
+
+const HOUR = 3_600_000;
+
+/** The person's other upcoming interview within an hour of `at`, as a warning.
+ *  ponytail: rounds have no length, so "same time" is a fixed hour. */
+async function interviewClash(
+  db: Awaited<ReturnType<typeof getScopedPrisma>>,
+  candidateId: string,
+  d: { result: InterviewResult; scheduledAt?: Date },
+  exceptRoundId?: string,
+): Promise<string | null> {
+  if (d.result !== "WAITING" || !d.scheduledAt || d.scheduledAt < new Date())
+    return null;
+  const at = d.scheduledAt.getTime();
+  const other = await db.interviewRound.findFirst({
+    where: {
+      id: { not: exceptRoundId },
+      result: "WAITING",
+      scheduledAt: { gt: new Date(at - HOUR), lt: new Date(at + HOUR) },
+      submission: { candidateId, status: { notIn: TERMINAL_STATUSES } },
+    },
+    orderBy: { scheduledAt: "asc" },
+    select: {
+      scheduledAt: true,
+      scheduledTimezone: true,
+      submission: {
+        select: {
+          seq: true,
+          candidate: { select: { fullName: true } },
+          job: { select: { client: { select: { name: true } } } },
+        },
+      },
+    },
+  });
+  if (!other?.scheduledAt) return null;
+  const s = other.submission;
+  return `${s.candidate.fullName} already has an interview on ${formatDateInZone(other.scheduledAt, other.scheduledTimezone)}, ${formatTimeInZone(other.scheduledAt, other.scheduledTimezone)}, with ${s.job.client.name} (${formatSubmissionDisplayId(s)}).`;
 }
 
 /** Resolve the support fields: only kept when "done with support" is ticked, so
@@ -177,10 +242,17 @@ export async function logInterviewResult(
       roundName: true,
       result: true,
       scheduledAt: true,
+      updatedBy: { select: { fullName: true } },
       submission: { select: SUBMISSION_COUPLING_SELECT },
     },
   });
   if (!round) return { error: "This interview round no longer exists." };
+  // Someone logged it while this dialog was open.
+  const opened = formData.get("openedResult");
+  if (opened && opened !== round.result)
+    return {
+      error: `${round.updatedBy?.fullName ?? "Someone"} already logged this as "${INTERVIEW_RESULT_LABEL[round.result]}". Close this and check it first. To change it, use Edit.`,
+    };
   const submission = round.submission as SubmissionForStatus;
   const result = d.result as InterviewResult;
   const prevResult = round.result;
@@ -269,6 +341,12 @@ export async function createInterviewRound(
     return {
       error: `This submission is closed (${SUBMISSION_STATUS_LABEL[submission.status]}). Reopen it before adding interview rounds.`,
     };
+  const noReason = missingReason(submission.status, d);
+  if (noReason) return noReason;
+  if (formData.get("clashOk") !== "1") {
+    const clash = await interviewClash(db, submission.candidateId, d);
+    if (clash) return { clash };
+  }
 
   // Set when the stage advance is refused by the pipeline gate — e.g. an earlier
   // stage's round is still WAITING. Adding a round must obey the SAME leave-gate
@@ -404,7 +482,7 @@ export async function createInterviewRound(
           rounds,
           {
             actorId: user.id,
-            reasonNote: null,
+            reasonNote: d.reason ?? null,
             eventAt: couplingEventAt(created.scheduledAt),
           },
         );
@@ -443,6 +521,22 @@ export async function updateInterviewRound(
   const roundId = String(formData.get("id") ?? "").trim();
   if (!roundId) return { error: "Missing interview round reference." };
 
+  const existing = await db.interviewRound.findUnique({
+    where: { id: roundId },
+    include: {
+      updatedBy: { select: { fullName: true } },
+      submission: { select: SUBMISSION_COUPLING_SELECT },
+    },
+  });
+  if (!existing) return { error: "This interview round no longer exists." };
+
+  // Keep what someone else changed since this form was opened.
+  const conflicts = mergeEdit(
+    formData,
+    String(formData.get("baseline") ?? ""),
+    roundEditValues(existing),
+  );
+
   const parsed = readRound(formData);
   if (!parsed.success)
     return {
@@ -450,17 +544,11 @@ export async function updateInterviewRound(
       fieldErrors: toFieldErrors(parsed.error),
     };
   const d = parsed.data;
-
-  const existing = await db.interviewRound.findUnique({
-    where: { id: roundId },
-    select: {
-      result: true,
-      feedback: true,
-      scheduledAt: true,
-      submission: { select: SUBMISSION_COUPLING_SELECT },
-    },
-  });
-  if (!existing) return { error: "This interview round no longer exists." };
+  if (conflicts.length && formData.get("overwrite") !== "1")
+    return {
+      error: `${existing.updatedBy?.fullName ?? "Someone"} changed this interview round while you were editing.`,
+      editConflict: [...new Set(conflicts.map((f) => ROUND_EDIT_LABEL[f] ?? f))],
+    };
 
   const resultChanged = existing.result !== d.result;
   const feedbackChanged =
@@ -475,6 +563,19 @@ export async function updateInterviewRound(
     ? Math.floor(d.scheduledAt.getTime() / 60000)
     : null;
   const scheduledChanged = prevSched !== nextSched;
+  const noReason = resultChanged
+    ? missingReason(existing.submission.status, d)
+    : null;
+  if (noReason) return noReason;
+  if (scheduledChanged && formData.get("clashOk") !== "1") {
+    const clash = await interviewClash(
+      db,
+      existing.submission.candidateId,
+      d,
+      roundId,
+    );
+    if (clash) return { clash };
+  }
 
   // H2: editing a round's result to a decisive outcome drives the submission too,
   // so the full-edit path can't drift from the submission the way the old
@@ -507,9 +608,11 @@ export async function updateInterviewRound(
     });
     if (scheduledChanged) {
       const from = existing.scheduledAt
-        ? formatDateTime(existing.scheduledAt)
+        ? formatDateTimeInZone(existing.scheduledAt, existing.scheduledTimezone)
         : "unscheduled";
-      const to = d.scheduledAt ? formatDateTime(d.scheduledAt) : "unscheduled";
+      const to = d.scheduledAt
+        ? formatDateTimeInZone(d.scheduledAt, d.scheduledTimezone)
+        : "unscheduled";
       await logActivity(tx, {
         entityType: "INTERVIEW_ROUND",
         action: "INTERVIEW_RESCHEDULED",
@@ -539,9 +642,6 @@ export async function updateInterviewRound(
         interviewRoundId: roundId,
       });
 
-    // The full edit form has no dedicated reject/hold reason field — that reason
-    // is captured on the focused Log-result dialog. A rejection made through this
-    // path lands reason-less (same as the manual pipeline's optional reason).
     if (resultChanged) {
       const rounds = await tx.interviewRound.findMany({
         where: { submissionId: existing.submission.id },
@@ -554,7 +654,7 @@ export async function updateInterviewRound(
         rounds,
         {
           actorId: user.id,
-          reasonNote: null,
+          reasonNote: d.reason ?? null,
           eventAt: couplingEventAt(d.scheduledAt ?? null),
         },
       );

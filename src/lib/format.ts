@@ -71,12 +71,30 @@ export function formatDateTimeInZone(
   );
 }
 
-/** Interview time-of-day rendered in the round's captured zone (see `zoned`). */
+/** The interview's calendar day in the round's captured zone (see `zoned`). */
+export function formatDateInZone(
+  date: Date | string,
+  tz: string | null | undefined,
+): string {
+  return zoned(
+    date,
+    tz,
+    { month: "short", day: "numeric", year: "numeric" },
+    formatDate,
+  );
+}
+
+/** Interview time-of-day in the round's captured zone, zone included ("8:00 PM EST"). */
 export function formatTimeInZone(
   date: Date | string,
   tz: string | null | undefined,
 ): string {
-  return zoned(date, tz, { hour: "numeric", minute: "2-digit" }, formatTime);
+  return zoned(
+    date,
+    tz,
+    { hour: "numeric", minute: "2-digit", timeZoneName: "short" },
+    formatTime,
+  );
 }
 
 /**

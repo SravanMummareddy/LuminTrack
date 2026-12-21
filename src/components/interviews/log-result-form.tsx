@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/field";
 import { NullableField } from "@/components/ui/nullable-field";
 import { Button } from "@/components/ui/button";
 import { logInterviewResult } from "@/server/actions/interviews";
+import { EarlyResultWarning } from "./early-result-warning";
 import { useToast } from "@/components/ui/toast";
 import { EMPTY_FORM_STATE } from "@/lib/form-state";
 import type { InterviewType } from "@/generated/prisma/enums";
@@ -89,6 +90,9 @@ export function LogResultForm({
     roundOrder: number;
     interviewType: InterviewType;
     feedback: string | null;
+    result: string;
+    scheduledAt: Date | string | null;
+    scheduledTimezone: string | null;
   };
   onDone: () => void;
 }) {
@@ -125,11 +129,20 @@ export function LogResultForm({
   const isReject = result === "REJECTED";
   const isHold = result === "ON_HOLD";
   const showReason = isReject || isHold;
+  // Calling an interview off early is normal; a verdict before it is usually a slip.
+  const [openedNow] = useState(() => Date.now());
+  const early =
+    result !== "" &&
+    result !== "NO_SHOW" &&
+    result !== "CANCELLED" &&
+    round.scheduledAt != null &&
+    new Date(round.scheduledAt).getTime() > openedNow;
   const showFeedback = FEEDBACK_REQUIRED.has(result) || result === "WAITING";
 
   return (
     <form action={formAction} className="space-y-4">
       <input type="hidden" name="roundId" value={round.id} />
+      <input type="hidden" name="openedResult" value={round.result} />
 
       <p className="text-sm text-slate-500">
         Round {round.roundOrder} · {round.roundName}
@@ -241,12 +254,16 @@ export function LogResultForm({
         </p>
       )}
 
+      {early && round.scheduledAt && (
+        <EarlyResultWarning at={round.scheduledAt} tz={round.scheduledTimezone} />
+      )}
+
       <div className="flex justify-end gap-2 pt-1">
         <Button type="button" variant="secondary" onClick={onDone}>
           Cancel
         </Button>
         <Button type="submit" disabled={pending || !result}>
-          {pending ? "Saving…" : "Save result"}
+          {pending ? "Saving…" : early ? "Save result anyway" : "Save result"}
         </Button>
       </div>
     </form>

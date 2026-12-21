@@ -16,10 +16,11 @@ import {
   INTERVIEW_TYPE_LABEL,
   INTERVIEW_RESULT_LABEL,
   INTERVIEW_RESULT_TONE,
+  SUBMISSION_STATUS_LABEL,
   interviewModeLabel,
 } from "@/lib/labels";
 import { formatDateTime, formatDateTimeInZone } from "@/lib/format";
-import { isTerminal } from "@/lib/submission-flow";
+import { isTerminal, stageWithoutSupport } from "@/lib/submission-flow";
 import type { SubmissionStatus } from "@/generated/prisma/enums";
 
 /** Inline support-provider contact popover — recruiters need the supporter's
@@ -124,6 +125,16 @@ export function InterviewRoundsManager({
   // "Log result" opens the focused Log-result dialog (H2) — records the outcome
   // AND drives the submission status in one step, separate from the full form.
   const [logging, setLogging] = useState<InterviewRoundData | null>(null);
+  // What removing this round does to the submission, said before it happens.
+  function removalEffect(r: InterviewRoundData): string | undefined {
+    const back = stageWithoutSupport(
+      submissionStatus,
+      rounds.filter((x) => x.id !== r.id),
+    );
+    return back
+      ? `The submission will move back from ${SUBMISSION_STATUS_LABEL[submissionStatus]} to ${SUBMISSION_STATUS_LABEL[back]}.`
+      : undefined;
+  }
   function openAdd() {
     setEditing("new");
   }
@@ -197,7 +208,8 @@ export function InterviewRoundsManager({
                     action={deleteInterviewRound}
                     fields={{ id: r.id }}
                     title="Remove interview round?"
-                    description={`Round ${r.roundOrder} · "${r.roundName}" will be removed. This can't be undone.`}
+                    description={`Round ${r.roundOrder}, "${r.roundName}"${r.feedback ? ", and its feedback" : ""} will be removed. This can't be undone.`}
+                    warning={removalEffect(r)}
                     confirmLabel="Remove round"
                     trigger={<Trash2 className="h-4 w-4" aria-hidden />}
                     triggerClassName="text-slate-500 hover:text-red-600"
@@ -308,6 +320,7 @@ export function InterviewRoundsManager({
         {editing !== null && (
           <InterviewRoundForm
             submissionId={submissionId}
+            submissionStatus={submissionStatus}
             round={editing === "new" ? undefined : editing}
             supportProviders={supportProviders}
             onDone={() => setEditing(null)}

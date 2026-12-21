@@ -124,6 +124,27 @@ export function highestSupportedStage(
   return null;
 }
 
+/** The stages whose validity comes from interview rounds: the only ones a round
+ *  delete / result downgrade may pull back. A manual offer/joined never is. */
+const ROUND_DERIVED_STAGES: SubmissionStatus[] = [
+  "VENDOR_SCREENING_CALL",
+  "CLIENT_INTERVIEW",
+  "SELECTED",
+];
+
+/** Where a submission at `status` falls back to when only `rounds` remain, or
+ *  null when they still support it. */
+export function stageWithoutSupport(
+  status: SubmissionStatus,
+  rounds: { interviewType: InterviewType; result: InterviewResult }[],
+): SubmissionStatus | null {
+  if (!ROUND_DERIVED_STAGES.includes(status)) return null;
+  const supported = highestSupportedStage(rounds) ?? "RESUME_PICKED";
+  return SUBMISSION_STAGE_INDEX[supported] < SUBMISSION_STAGE_INDEX[status]
+    ? supported
+    : null;
+}
+
 /**
  * SB-6: the single stage a submission moves back to for a correction. Controlled
  * transitions mean corrections step back exactly one visual stage (never an

@@ -133,7 +133,16 @@ const COLUMNS: Column[] = [
     label: "Technology",
     sortKey: "technology",
     defaultVisible: true,
-    cell: (c) => c.candidate?.technology ?? "—",
+    // Some people list a whole skill set here: cap it at two lines so one entry
+    // can't push the other columns off screen (phones scroll this table too).
+    cell: (c) => (
+      <span
+        title={c.candidate?.technology ?? undefined}
+        className="line-clamp-2 w-max max-w-[20rem] whitespace-normal"
+      >
+        {c.candidate?.technology ?? "—"}
+      </span>
+    ),
   },
   {
     key: "discipline",

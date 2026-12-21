@@ -8,7 +8,7 @@ import {
   INTERVIEW_RESULT_LABEL,
   INTERVIEW_RESULT_TONE,
 } from "@/lib/labels";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDateInZone, formatDateTimeInZone } from "@/lib/format";
 import { OrgEntityLink } from "@/components/settings/org-entity-link";
 import type { CandidateInterviewGroup } from "@/server/queries/interviews";
 
@@ -78,7 +78,7 @@ export function CandidateInterviewsGrouped({
                   </div>
                   <span className="inline-flex items-center gap-3 whitespace-nowrap">
                     <span className="text-xs text-slate-500">
-                      {lastDate ? formatDate(lastDate) : "—"}
+                      {lastDate ? formatDateInZone(lastDate, last?.scheduledTimezone) : "—"}
                     </span>
                     <span className="text-xs font-medium text-indigo-600 group-open:hidden">
                       See details ▾
@@ -129,7 +129,7 @@ export function CandidateInterviewsGrouped({
                       </RoundItem>
                       <RoundItem label="Scheduled">
                         <span suppressHydrationWarning>
-                          {r.scheduledAt ? formatDateTime(r.scheduledAt) : "—"}
+                          {r.scheduledAt ? formatDateTimeInZone(r.scheduledAt, r.scheduledTimezone) : "—"}
                         </span>
                       </RoundItem>
                       <RoundItem label="Meeting link">

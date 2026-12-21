@@ -58,7 +58,6 @@ export const interviewRoundSchema = z
     // §D5 — IANA timezone name (e.g. "America/New_York"). Free-text by design
     // so new zones don't need a code release; validated only by length here.
     scheduledTimezone: optionalText,
-    scheduledTimezoneNa: naFlag,
     // The sheet's "Support (Y/N)" — a checkbox. The action passes a real
     // boolean today, but don't use z.coerce.boolean(): it turns ANY non-empty
     // string (incl. "false", "off") into true, so a future hidden-input or
@@ -78,6 +77,9 @@ export const interviewRoundSchema = z
     // Notes stays optional (owner, 2026-07-12) — every other field is
     // required-or-N/A; feedback already forces a conscious blank.
     notes: optionalText,
+    // Why it was rejected / put on hold. Required by the action when this result
+    // moves the submission there (same rule as the Log-result dialog).
+    reason: optionalText,
   })
   .superRefine((d, ctx) => {
     if (d.interviewPlatform && d.interviewMode !== "VIDEO") {
@@ -93,7 +95,7 @@ export const interviewRoundSchema = z
     // recruiter can't slip an empty round past the pipeline's advance gate. A
     // video call additionally needs its platform + join link. The rest stay
     // required-or-N/A (they don't exist until the interview happens): feedback,
-    // time zone, and the support pair.
+    // and the support pair.
     const hard = (blank: boolean, path: string, message: string) => {
       if (blank) ctx.addIssue({ code: "custom", path: [path], message });
     };
@@ -109,7 +111,8 @@ export const interviewRoundSchema = z
     // Model B: the interviewer is often unknown when booking → required-or-TBD.
     req(!d.interviewerName, d.interviewerNameNa, "interviewerName", "Enter who is interviewing, or mark TBD.");
     hard(d.scheduledAt == null, "scheduledAt", "Set the interview date & time.");
-    req(!d.scheduledTimezone, d.scheduledTimezoneNa, "scheduledTimezone", "Enter a time zone, or mark N/A.");
+    // The time means nothing without its zone.
+    hard(!d.scheduledTimezone, "scheduledTimezone", "Pick the interview's time zone.");
     // Feedback only matters once the interview has happened (a non-Waiting
     // result). A still-scheduled round (Waiting) needs none.
     if (d.result !== "WAITING")

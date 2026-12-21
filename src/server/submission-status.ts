@@ -30,12 +30,12 @@ import {
   terminatePlacementOnRevert,
   wasRevertedPlacement,
 } from "@/server/placement-lifecycle";
-import { JOB_STATUS_LABEL, SUBMISSION_STATUS_LABEL, SUBMISSION_STAGE_INDEX } from "@/lib/labels";
+import { JOB_STATUS_LABEL, SUBMISSION_STATUS_LABEL } from "@/lib/labels";
 import {
   resolveCouplingTarget,
   advanceBlock,
   isForwardAdvance,
-  highestSupportedStage,
+  stageWithoutSupport,
   type RoundLite,
 } from "@/lib/submission-flow";
 
@@ -286,15 +286,6 @@ export async function applyResultCoupling(
   return { coupled: target };
 }
 
-/** The stages whose validity is derived from interview rounds — the only ones a
- *  round delete / result-downgrade may pull back. An offer/joined stage a manual
- *  advance reached is out of range and never reconciled. */
-const ROUND_DERIVED_STAGES: SubmissionStatus[] = [
-  "VENDOR_SCREENING_CALL",
-  "CLIENT_INTERVIEW",
-  "SELECTED",
-];
-
 /**
  * Keep the submission from sitting at a round-derived stage its rounds no longer
  * support after a round was deleted or its result edited down (the mirror of the
@@ -316,19 +307,14 @@ export async function reconcileSubmissionStage(
       job: { select: { title: true } },
     },
   });
-  if (!sub || !ROUND_DERIVED_STAGES.includes(sub.status)) return;
+  if (!sub) return;
 
   const rounds = await tx.interviewRound.findMany({
     where: { submissionId },
     select: { interviewType: true, result: true },
   });
-  const supported = highestSupportedStage(rounds);
-  const supportedIdx = supported
-    ? SUBMISSION_STAGE_INDEX[supported]
-    : SUBMISSION_STAGE_INDEX["RESUME_PICKED"];
-  if (supportedIdx >= SUBMISSION_STAGE_INDEX[sub.status]) return;
-
-  const revertTo = supported ?? "RESUME_PICKED";
+  const revertTo = stageWithoutSupport(sub.status, rounds);
+  if (!revertTo) return;
   await tx.submission.update({
     where: { id: submissionId },
     data: { status: revertTo },

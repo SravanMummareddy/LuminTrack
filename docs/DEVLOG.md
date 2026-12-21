@@ -10,6 +10,26 @@ short instead of long.
 
 ---
 
+## 2026-12-21 · 2:00 PM Eastern, saved as 3:30 AM
+
+**Situation:** The Interviews pass of the edge-case review. A recruiter in India typed 2:00 PM, picked Eastern,
+and the interview was saved as 3:30 AM Eastern. Evening interviews showed the next day in the lists.
+
+**Diagnosis:** The picker turns the typed clock into an instant using the browser's zone. The Time zone field
+was only a label printed beside it. Dates were then formatted in UTC, times in the round's zone, so one row
+could mix two days. The same form also posted every field it had hidden: editing an upcoming round posted blank
+notes, and a stale tab posted "Waiting" over a logged result and pulled the submission back.
+
+**Fix:** The form keeps the clock as typed and works out the instant from the zone field (`src/lib/zone-time.ts`,
+Intl only, tested across both clock changes). The zone is now required. Every interview date is formatted in the
+round's zone. Edits use the per-field merge, hidden fields post what they held, and logging a round someone else
+already logged is refused. Double-booking, results before the interview and removals that move the submission
+back now warn first. Rounds already saved with a wrong time are not corrected: nobody but the recruiter knows
+what was meant.
+
+**Lesson:** A time without its zone is not a time. Test date code in a browser whose zone isn't the server's or
+the data's; on a machine in the same zone, this bug is invisible.
+
 ## 2026-12-21 · Erased, except for the copy
 
 **Situation:** The Bench pass of the edge-case review. Erasing a candidate left their email, phone, notes and

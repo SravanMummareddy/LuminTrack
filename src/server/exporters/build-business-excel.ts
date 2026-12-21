@@ -15,6 +15,7 @@ import ExcelJS from "exceljs";
 import { PassThrough, Readable } from "node:stream";
 import { getScopedPrisma } from "@/lib/session";
 import { backoutSummary } from "@/lib/backout";
+import { instantToClock } from "@/lib/zone-time";
 import { isSensitiveCategory } from "@/lib/permissions";
 
 export type ExcelMode = "business" | "full";
@@ -306,7 +307,10 @@ async function interviewRoundsSheet(): Promise<SheetSpec> {
       job: r.submission.job.title,
       round: r.roundOrder,
       type: r.interviewType,
-      scheduledAt: r.scheduledAt ?? "",
+      // The clock time in the round's own zone, to match the Timezone column.
+      scheduledAt: r.scheduledAt
+        ? new Date(`${instantToClock(r.scheduledAt, r.scheduledTimezone || "UTC")}Z`)
+        : "",
       tz: r.scheduledTimezone ?? "",
       result: r.result,
       feedback: r.feedback ?? "",
