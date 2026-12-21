@@ -79,6 +79,8 @@ export type OfferClose = {
   candidateName: string;
   /** yyyy-MM-dd — the submission's expected join date, when set. */
   expectedStart: string | null;
+  /** Asked on Joined rather than Offer accepted. */
+  joined?: boolean;
 };
 
 export type FormState = {
@@ -104,6 +106,8 @@ export type FormState = {
    *  fire a brief confetti burst on top of the success toast. */
   celebrate?: boolean;
   offerClose?: OfferClose;
+  /** A placement just ended on a Filled requirement: offer to reopen it. */
+  reopenJob?: { jobId: string; jobTitle: string };
   /** Fields someone else also changed since the form was opened; saving again
    *  with `overwrite=1` keeps this user's version. */
   editConflict?: string[];

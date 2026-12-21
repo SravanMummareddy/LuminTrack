@@ -10,6 +10,29 @@ short instead of long.
 
 ---
 
+## 2026-12-21 · Placements could end in 2020, or two months early
+
+**Situation:** The Placements pass of the edge-case review. End placement accepted an end date before the
+start, and a date two months ahead ended the placement on the spot and made the person Available. An old tab
+could end it a second time and replace the reason, and there was no way back. Two people editing the same
+placement wiped each other's fields (a PO number vanished). None of the 32 live prod placements has an end
+date, and nothing used the date anyway, so a contract could run out unnoticed.
+
+**Diagnosis:** `endPlacement` wrote the status and ran the cascade whatever the date, with no status check.
+`updatePlacement` saved every posted field, so a stale form overwrote fresh values.
+
+**Fix:** The end must be on or after the start. A future end date only plans the end (status stays live, the
+person stays Placed), and a new `placement_ending` to-do flags contracts ending within 30 days or past their
+end. The write is an `updateMany` on a live status, so a second end no-ops. `undoEndPlacement` restores the
+placement, the person and the bench entry, with the previous end date taken from the end's activity row.
+Edits merge per field (`placementEditValues` + `mergeEdit`). Extensions log rate changes, Joined asks to mark
+the requirement Filled, and ending one on a Filled requirement asks to reopen it.
+
+**Lesson:** An action that changes other records (candidate status, bench) should not run for a date that
+hasn't arrived yet. Record the intent, and act on it when the day comes.
+
+---
+
 ## 2026-12-21 · 2:00 PM Eastern, saved as 3:30 AM
 
 **Situation:** The Interviews pass of the edge-case review. A recruiter in India typed 2:00 PM, picked Eastern,

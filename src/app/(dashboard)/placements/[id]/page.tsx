@@ -5,7 +5,9 @@ import { Badge } from "@/components/ui/badge";
 import { ActivityTimeline } from "@/components/timeline/activity-timeline";
 import { ExtensionHistory } from "@/components/placements/extension-history";
 import { PlacementEditButton } from "@/components/placements/placement-edit-form";
-import { PlacementEndButton } from "@/components/placements/placement-end-form";
+import { PlacementEndButton, UndoEndButton } from "@/components/placements/placement-end-form";
+import { editBaseline } from "@/lib/edit-merge";
+import { placementEditValues } from "@/server/queries/placements";
 import { BackoutButton, UndoBackoutButton } from "@/components/placements/backout-dialog";
 import { backoutSummary } from "@/lib/backout";
 import {
@@ -28,7 +30,7 @@ import {
   formatSubmissionDisplayId,
 } from "@/lib/format";
 import { requireUser } from "@/lib/session";
-import { hasFullAccess, isManagerTier } from "@/lib/permissions";
+import { canViewFinancials, hasFullAccess, isManagerTier } from "@/lib/permissions";
 import { OrgEntityLink } from "@/components/settings/org-entity-link";
 
 export const metadata = { title: "Placement" };
@@ -85,6 +87,8 @@ export default async function PlacementDetailPage({
   const canManageRates =
     hasFullAccess(user) ||
     placement.submission.submittedById === user.id;
+  // Seeing rates follows the list's rule: financials:view, or your own deal.
+  const canSeeRates = canViewFinancials(user) || canManageRates;
   // Anyone with placements access can extend / end (rates inside those forms
   // are gated separately).
   const canExtend =
@@ -178,6 +182,7 @@ export default async function PlacementDetailPage({
           <PlacementEditButton
             placement={{
               id: placement.id,
+              baseline: editBaseline(placementEditValues(placement, canManageRates)),
               startDate: placement.startDate,
               endDate: placement.endDate,
               // Don't ship real rates into client props for a viewer who can't
@@ -214,10 +219,26 @@ export default async function PlacementDetailPage({
             <PlacementEndButton
               placementId={placement.id}
               replacements={replacements}
+              planned={
+                placement.endReason
+                  ? { reason: placement.endReason, date: placement.endDate }
+                  : undefined
+              }
             />
           )}
+          {(placement.status === "ENDED" || placement.status === "TERMINATED") &&
+            placement.submission.status === "JOINED" && (
+              <UndoEndButton placementId={placement.id} name={placement.candidate.fullName} />
+            )}
         </div>
       </header>
+
+      {canExtend && placement.endReason && placement.endDate && (
+        <p className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Ending {formatDate(placement.endDate)} · {PLACEMENT_END_REASON_LABEL[placement.endReason]}.
+          {" "}{placement.candidate.fullName} stays Placed until then.
+        </p>
+      )}
 
       <Card title="Summary">
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -229,20 +250,20 @@ export default async function PlacementDetailPage({
             {placement.endDate ? formatDate(placement.endDate) : "Open-ended"}
           </SummaryItem>
           <SummaryItem label="Bill">
-            {canManageRates ? money(placement.billRate) : "—"}
+            {canSeeRates ? money(placement.billRate) : "—"}
           </SummaryItem>
           <SummaryItem label="Pay">
-            {canManageRates ? money(placement.payRate) : "—"}
+            {canSeeRates ? money(placement.payRate) : "—"}
           </SummaryItem>
           <SummaryItem label="Client rate">
-            {!canManageRates
+            {!canSeeRates
               ? "—"
               : placement.clientRate != null
                 ? money(placement.clientRate)
                 : "Undisclosed"}
           </SummaryItem>
           <SummaryItem label="Margin">
-            {canManageRates ? (
+            {canSeeRates ? (
               ratesPending ? (
                 <span className="text-amber-700">⚠ Rates pending</span>
               ) : (
@@ -350,6 +371,7 @@ export default async function PlacementDetailPage({
         placementId={placement.id}
         extensions={placement.extensions}
         currentEnd={placement.endDate}
+        currentRates={canManageRates ? { bill: placement.billRate, pay: placement.payRate } : null}
         canManageRates={canManageRates}
         canExtend={canExtend}
       />

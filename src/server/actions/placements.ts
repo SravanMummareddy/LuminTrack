@@ -10,7 +10,12 @@ import {
 } from "@/lib/validation/placement";
 import { toFieldErrors } from "@/lib/validation/common";
 import { endOfPlacementCascade } from "@/server/placement-lifecycle";
-import { hasFullAccess } from "@/lib/permissions";
+import { syncBenchOnPlacement } from "@/server/bench-lifecycle";
+import { mergeEdit } from "@/lib/edit-merge";
+import { editConflict } from "@/server/edit-conflict";
+import { formatDate } from "@/lib/format";
+import { PLACEMENT_EDIT_LABEL, placementEditValues } from "@/server/queries/placements";
+import { canManageRequirements, hasFullAccess } from "@/lib/permissions";
 import type { UserRole } from "@/generated/prisma/enums";
 import type { FormState } from "@/lib/form-state";
 
@@ -46,8 +51,31 @@ export async function updatePlacement(
 ): Promise<FormState> {
   const db = await getScopedPrisma();
   const user = await requireUser();
+  const id = String(formData.get("id") ?? "");
+  const existing = await db.placement.findUnique({
+    where: { id },
+    include: {
+      submission: { select: { submittedById: true } },
+      candidate: { select: { fullName: true } },
+      extensions: { orderBy: { startDate: "desc" }, take: 1, select: { startDate: true } },
+    },
+  });
+  if (!existing) return { error: "This placement no longer exists." };
+
+  const mayEditRates = canEditRates({
+    userRole: user.role,
+    userId: user.id,
+    submittedById: existing.submission.submittedById,
+  });
+  // Keep what someone else changed since this form was opened.
+  const conflicts = mergeEdit(
+    formData,
+    String(formData.get("baseline") ?? ""),
+    placementEditValues(existing, mayEditRates),
+  );
+
   const parsed = placementUpdateSchema.safeParse({
-    id: formData.get("id") ?? "",
+    id,
     billRate: formData.get("billRate") ?? "",
     payRate: formData.get("payRate") ?? "",
     clientRate: formData.get("clientRate") ?? "",
@@ -78,21 +106,29 @@ export async function updatePlacement(
       fieldErrors: toFieldErrors(parsed.error),
     };
   const d = parsed.data;
+  if (conflicts.length && formData.get("overwrite") !== "1")
+    return editConflict(
+      db,
+      "placement",
+      { candidateId: existing.candidateId, action: "PLACEMENT_UPDATED" },
+      [...new Set(conflicts.map((f) => f.replace(/__na$/, "")))],
+      PLACEMENT_EDIT_LABEL,
+    );
 
-  const existing = await db.placement.findUnique({
-    where: { id: d.id },
-    include: {
-      submission: { select: { submittedById: true } },
-      candidate: { select: { fullName: true } },
-    },
+  const finished = existing.status === "ENDED" || existing.status === "TERMINATED";
+  const dateError = (endDate: string) => ({
+    error: "Please fix the highlighted fields.",
+    fieldErrors: { endDate },
   });
-  if (!existing) return { error: "This placement no longer exists." };
-
-  const mayEditRates = canEditRates({
-    userRole: user.role,
-    userId: user.id,
-    submittedById: existing.submission.submittedById,
-  });
+  if (finished && !d.endDate)
+    return dateError("A finished placement keeps its end date.");
+  if (d.endDate && d.endDate < d.startDate)
+    return dateError("The end date can't be before the start date.");
+  const lastExt = existing.extensions[0]?.startDate;
+  if (d.endDate && lastExt && d.endDate < lastExt)
+    return dateError(
+      `An extension starts ${formatDate(lastExt)}. To stop earlier, use End placement.`,
+    );
 
   // Build a diff string for the audit description — recruiters see meaningful
   // entries on the timeline instead of generic "updated."
@@ -227,6 +263,8 @@ export async function extendPlacement(
   // enforces this so the UI can't sneak through invalid extensions even with
   // a manipulated form post.
   const lastEnd = existing.extensions[0]?.endDate ?? existing.endDate ?? existing.startDate;
+  // A planned end the extension replaces doesn't count as the term.
+  const plannedEnd = existing.endReason !== null;
   if (d.startDate < lastEnd) {
     return {
       error: "Please fix the highlighted fields.",
@@ -242,6 +280,13 @@ export async function extendPlacement(
     submittedById: existing.submission.submittedById,
   });
 
+  // The rate history lives in the log: say what the extension changed.
+  const rateChange: string[] = [];
+  if (mayEditRates && d.newBillRate !== undefined && Number(existing.billRate) !== d.newBillRate)
+    rateChange.push(`bill rate ${fmtRate(existing.billRate)} → ${fmtRate(d.newBillRate)}`);
+  if (mayEditRates && d.newPayRate !== undefined && Number(existing.payRate) !== d.newPayRate)
+    rateChange.push(`pay rate ${fmtRate(existing.payRate)} → ${fmtRate(d.newPayRate)}`);
+
   await db.$transaction(async (tx) => {
     await tx.placementExtension.create({
       data: {
@@ -256,6 +301,7 @@ export async function extendPlacement(
       data: {
         endDate: d.endDate,
         status: "EXTENDED",
+        ...(plannedEnd ? { endReason: null, endNote: null, replacementSubmissionId: null } : {}),
         // Optional new rates carry across the extension; honored only when the
         // caller has rate-edit permission.
         ...(mayEditRates && d.newBillRate !== undefined
@@ -269,7 +315,7 @@ export async function extendPlacement(
     await logActivity(tx, {
       entityType: "CANDIDATE",
       action: "PLACEMENT_EXTENDED",
-      description: `${existing.candidate.fullName}: placement extended through ${d.endDate.toISOString().slice(0, 10)}`,
+      description: `${existing.candidate.fullName}: placement extended through ${formatDate(d.endDate)}${rateChange.length ? ` (${rateChange.join(", ")})` : ""}`,
       newValue: d.endDate.toISOString().slice(0, 10),
       note: d.note ?? null,
       performedById: user.id,
@@ -306,9 +352,19 @@ export async function endPlacement(
     where: { id: d.id },
     include: {
       candidate: { select: { id: true, fullName: true, status: true } },
+      job: { select: { id: true, title: true, status: true } },
     },
   });
   if (!existing) return { error: "This placement no longer exists." };
+  if (existing.status !== "ACTIVE" && existing.status !== "EXTENDED")
+    return { error: "This placement has already ended. Refresh to see it." };
+  if (d.endDate < existing.startDate)
+    return {
+      error: "Please fix the highlighted fields.",
+      fieldErrors: {
+        endDate: `They started ${formatDate(existing.startDate)}. The end can't be before that.`,
+      },
+    };
 
   // Replacement submission must exist and target the same job as this placement.
   if (d.replacementSubmissionId) {
@@ -334,41 +390,158 @@ export async function endPlacement(
     }
   }
 
+  // A date after today plans the end: they keep working (and stay Placed) until
+  // then, and a reminder asks to confirm it on the day.
+  const planned = d.endDate.toISOString().slice(0, 10) > new Date().toISOString().slice(0, 10);
   // ENDED = clean completion; TERMINATED = early/forced end. The reason picks
   // the bucket — only `COMPLETED` maps to ENDED, the rest are TERMINATED.
   const nextStatus = d.endReason === "COMPLETED" ? "ENDED" : "TERMINATED";
 
-  await db.$transaction(async (tx) => {
-    await tx.placement.update({
-      where: { id: d.id },
+  const done = await db.$transaction(async (tx) => {
+    // Only while it's still live: a second click or an older tab no-ops.
+    const res = await tx.placement.updateMany({
+      where: { id: d.id, status: { in: ["ACTIVE", "EXTENDED"] } },
       data: {
-        status: nextStatus,
+        ...(planned ? {} : { status: nextStatus }),
         endReason: d.endReason,
         endNote: d.endNote ?? null,
         endDate: d.endDate,
         replacementSubmissionId: d.replacementSubmissionId ?? null,
       },
     });
+    if (res.count === 0) return false;
     await logActivity(tx, {
       entityType: "CANDIDATE",
-      action: "PLACEMENT_ENDED",
-      description: `${existing.candidate.fullName}: placement ended (${END_REASON_LABEL[d.endReason]})`,
-      newValue: nextStatus,
+      action: planned ? "PLACEMENT_UPDATED" : "PLACEMENT_ENDED",
+      description: planned
+        ? `${existing.candidate.fullName}: placement set to end ${formatDate(d.endDate)} (${END_REASON_LABEL[d.endReason]})`
+        : `${existing.candidate.fullName}: placement ended (${END_REASON_LABEL[d.endReason]})`,
+      // The end date it replaced, so Undo can put it back.
+      oldValue: existing.endDate?.toISOString() ?? "",
+      newValue: planned ? "PLANNED_END" : nextStatus,
       note: d.endNote ?? null,
       reason: END_REASON_LABEL[d.endReason],
       performedById: user.id,
       candidateId: existing.candidateId,
+      jobId: existing.jobId,
     });
-    await endOfPlacementCascade(tx, {
-      candidateId: existing.candidateId,
-      candidateFullName: existing.candidate.fullName,
-      candidateStatus: existing.candidate.status,
-      performedById: user.id,
-    });
+    if (!planned)
+      await endOfPlacementCascade(tx, {
+        candidateId: existing.candidateId,
+        candidateFullName: existing.candidate.fullName,
+        candidateStatus: existing.candidate.status,
+        performedById: user.id,
+      });
+    return true;
   });
+  if (!done) return { error: "This placement has already ended. Refresh to see it." };
 
   revalidatePath(`/placements/${d.id}`);
   revalidatePath("/placements");
   revalidatePath(`/candidates/${existing.candidateId}`);
-  return { ok: true };
+  return {
+    ok: true,
+    toast: planned
+      ? {
+          title: `Ends ${formatDate(d.endDate)}`,
+          description: `${existing.candidate.fullName} stays Placed until then. You'll get a reminder to confirm it.`,
+        }
+      : { title: "Placement ended" },
+    // Nobody's in the seat now: the requirement may need someone new.
+    reopenJob:
+      !planned && existing.job.status === "FILLED" && canManageRequirements(user)
+        ? { jobId: existing.job.id, jobTitle: existing.job.title }
+        : undefined,
+  };
+}
+
+/**
+ * Ended by mistake: put the placement back as it was. Only for one ended with
+ * End placement while the submission is still Joined (moving the submission
+ * off Joined has its own way back: Joined again).
+ */
+export async function undoEndPlacement(id: string): Promise<FormState> {
+  const db = await getScopedPrisma();
+  const user = await requireUser();
+  const p = await db.placement.findUnique({
+    where: { id },
+    include: {
+      candidate: { select: { fullName: true, status: true, deletedAt: true } },
+      submission: { select: { status: true } },
+      extensions: { orderBy: { endDate: "desc" }, take: 1, select: { endDate: true } },
+    },
+  });
+  if (!p || (p.status !== "ENDED" && p.status !== "TERMINATED"))
+    return { error: "This placement isn't ended. Refresh to see it." };
+  if (p.submission.status !== "JOINED")
+    return {
+      error: "The submission was moved off Joined. To bring this back, set it to Joined again.",
+    };
+  if (p.candidate.deletedAt) return { error: "This candidate is in trash. Restore them first." };
+  const other = await db.placement.count({
+    where: { candidateId: p.candidateId, id: { not: p.id }, status: { in: ["ACTIVE", "EXTENDED"] } },
+  });
+  if (other)
+    return { error: `${p.candidate.fullName} is on another live placement now.` };
+
+  // The end date before End placement replaced it.
+  const ended = await db.activity.findFirst({
+    where: {
+      action: "PLACEMENT_ENDED",
+      candidateId: p.candidateId,
+      jobId: p.jobId,
+      newValue: p.status,
+    },
+    orderBy: { createdAt: "desc" },
+    select: { oldValue: true },
+  });
+  const prevEnd = ended?.oldValue
+    ? new Date(ended.oldValue)
+    : (p.extensions[0]?.endDate ?? null);
+
+  const done = await db.$transaction(async (tx) => {
+    const res = await tx.placement.updateMany({
+      where: { id: p.id, status: p.status },
+      data: {
+        status: p.extensions.length ? "EXTENDED" : "ACTIVE",
+        endReason: null,
+        endNote: null,
+        endDate: prevEnd,
+        replacementSubmissionId: null,
+      },
+    });
+    if (res.count === 0) return false;
+    await logActivity(tx, {
+      entityType: "CANDIDATE",
+      action: "PLACEMENT_UPDATED",
+      description: `${p.candidate.fullName}: placement end undone, active again`,
+      performedById: user.id,
+      candidateId: p.candidateId,
+      jobId: p.jobId,
+    });
+    if (p.candidate.status !== "PLACED") {
+      await tx.candidate.update({ where: { id: p.candidateId }, data: { status: "PLACED" } });
+      await logActivity(tx, {
+        entityType: "CANDIDATE",
+        action: "CANDIDATE_STATUS_CHANGED",
+        description: `${p.candidate.fullName}: status changed from ${p.candidate.status} to PLACED (placement end undone)`,
+        oldValue: p.candidate.status,
+        newValue: "PLACED",
+        performedById: user.id,
+        candidateId: p.candidateId,
+      });
+    }
+    await syncBenchOnPlacement(tx, {
+      candidateId: p.candidateId,
+      marketingStatus: "PLACED",
+      performedById: user.id,
+    });
+    return true;
+  });
+  if (!done) return { error: "Someone already changed this one. Refresh to see it." };
+
+  revalidatePath(`/placements/${p.id}`);
+  revalidatePath("/placements");
+  revalidatePath(`/candidates/${p.candidateId}`);
+  return { ok: true, toast: { title: "Placement active again" } };
 }

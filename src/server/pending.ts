@@ -32,6 +32,7 @@ export type TodoKind =
   | "job_under_subs"
   | "vpr_to_move"
   | "submission_stale"
+  | "placement_ending"
   // manager-only action items (org oversight)
   | "rates_pending"
   | "job_past_close"
@@ -275,7 +276,47 @@ export async function getPendingTodos(
       }),
     ]);
 
+  // Contracts ending within 30 days, or past their end date and still live.
+  const ending = await db.placement.findMany({
+    where: {
+      status: { in: ["ACTIVE", "EXTENDED"] },
+      endDate: { not: null, lte: in30Days },
+      submission: { submittedById: inSet },
+      candidate: { deletedAt: null },
+    },
+    orderBy: { endDate: "asc" },
+    take: TAKE,
+    select: {
+      id: true,
+      seq: true,
+      endDate: true,
+      endReason: true,
+      candidate: { select: { fullName: true } },
+      job: { select: { title: true } },
+      submission: { select: { submittedById: true, submittedBy: { select: { fullName: true } } } },
+    },
+  });
+
   const items: TodoItem[] = [];
+
+  for (const p of ending) {
+    const end = p.endDate!;
+    const passed = end.toISOString().slice(0, 10) < new Date(now).toISOString().slice(0, 10);
+    items.push({
+      kind: "placement_ending",
+      urgency: passed ? "overdue" : "soon",
+      href: `/placements/${p.id}`,
+      primary: passed
+        ? `Contract ended ${formatDate(end)}: end or extend the placement`
+        : p.endReason
+          ? `Placement set to end ${formatDate(end)}`
+          : `Contract ends ${formatDate(end)}: extend or plan the end`,
+      secondary: `${p.candidate.fullName} · ${p.job.title} · ${formatPlacementDisplayId(p)}`,
+      ownerId: p.submission.submittedById,
+      ownerName: p.submission.submittedBy.fullName,
+      at: end.getTime(),
+    });
+  }
 
   for (const r of rounds) {
     const s = r.submission;

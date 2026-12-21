@@ -173,7 +173,7 @@ const COLUMNS: Column[] = [
     defaultVisible: true,
     render: (p) => (
       <Td label="End" secondary className="whitespace-nowrap">
-        {p.endDate ? formatDate(p.endDate) : "—"}
+        {p.endDate ? formatDate(p.endDate) : <span className="text-slate-400">Not set</span>}
       </Td>
     ),
   },
