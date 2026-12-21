@@ -10,6 +10,7 @@ import { SearchSelect } from "@/components/ui/search-select";
 import { FormSection } from "@/components/ui/form-section";
 import { VISA_OPTIONS } from "@/lib/visa-options";
 import { Button } from "@/components/ui/button";
+import { EditConflictNotice } from "@/components/ui/edit-conflict-notice";
 import {
   useUnsavedChanges,
   GuardedCancel,
@@ -105,6 +106,7 @@ function initialFields(values?: CandidateFormValues): Fields {
 export function CandidateForm({
   action,
   values,
+  baseline: openedWith,
   submitLabel,
   workingTypeOptions = [],
   referrers,
@@ -112,6 +114,8 @@ export function CandidateForm({
 }: {
   action: CandidateAction;
   values?: CandidateFormValues;
+  /** Fingerprint of the values the form opened with (edit-merge). */
+  baseline?: string;
   submitLabel: string;
   workingTypeOptions?: string[];
   referrers: Option[];
@@ -123,6 +127,13 @@ export function CandidateForm({
   // warning. Controlled <select>s must re-mount on each response (bump a key) so
   // React 19's post-action form.reset() doesn't snap them to their first option.
   const [fields, setFields] = useState<Fields>(() => initialFields(values));
+  // Frozen with the fields: a refresh must not pair new fingerprints with old text.
+  const [baseline] = useState(openedWith);
+  // People the user has been warned about. Kept across later prompts, so saving
+  // again only re-asks when the contact details match someone new.
+  const [warnedIds, setWarnedIds] = useState("");
+  const dupIds = state.duplicates?.map((d) => d.id).join(",");
+  if (dupIds && dupIds !== warnedIds) setWarnedIds(dupIds);
   const [selectSyncKey, setSelectSyncKey] = useState(0);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -154,9 +165,8 @@ export function CandidateForm({
   // nothing has been picked yet (owner: "auto-populate top 3", still editable).
   const skillsKey = parsedSkills.join("\u0000");
   const [prevSkillsKey, setPrevSkillsKey] = useState<string | null>(null);
-  const [featuredTouched, setFeaturedTouched] = useState(
-    (values?.featuredSkills?.length ?? 0) > 0,
-  );
+  // Only seed for a new person: opening an old one shouldn't change it.
+  const [featuredTouched, setFeaturedTouched] = useState(Boolean(values));
   if (prevSkillsKey !== skillsKey) {
     setPrevSkillsKey(skillsKey);
     setFeatured((prev) => {
@@ -215,6 +225,8 @@ export function CandidateForm({
     <>
       <form action={formAction} onInput={markDirty} className="space-y-5">
         {values && <input type="hidden" name="id" value={values.id} />}
+        {baseline && <input type="hidden" name="baseline" value={baseline} />}
+        <input type="hidden" name="featuredSkills" value={featured.join(", ")} />
 
         {/* ── 1. Identity ─────────────────────────────────────────── */}
         <FormSection n={1} title="Identity">
@@ -366,7 +378,9 @@ export function CandidateForm({
                 <span className="text-xs tabular-nums text-slate-500">{featured.length} / 3 picked</span>
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
-                Top 3 are auto-picked — tap to change (max 3). These show first on the candidate list.
+                {values
+                  ? "Tap to pick up to 3. These show first on the candidate list."
+                  : "Top 3 are auto-picked — tap to change (max 3). These show first on the candidate list."}
               </p>
 
               {featured.length > 0 && (
@@ -429,9 +443,6 @@ export function CandidateForm({
               )}
 
               {errors.featuredSkills && <p className="mt-2 text-xs text-red-600">{errors.featuredSkills}</p>}
-              {featured.map((s) => (
-                <input key={s} type="hidden" name="featuredSkills" value={s} />
-              ))}
             </div>
           )}
         </FormSection>
@@ -537,13 +548,23 @@ export function CandidateForm({
           </div>
         </FormSection>
 
-        {/* Once warned, tell the action to skip the duplicate check on next submit. */}
-        {state.needsConfirm && <input type="hidden" name="confirmed" value="true" />}
+        <input type="hidden" name="confirmed" value={warnedIds} />
 
         {state.needsConfirm ? (
-          <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-            {state.error}
+          <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            {state.error}{" "}
+            {state.duplicates?.map((d, i) => (
+              <span key={d.id}>
+                {i > 0 && ", "}
+                <a href={`/candidates/${d.id}`} target="_blank" rel="noreferrer" className="font-medium underline">
+                  {d.fullName}
+                </a>
+              </span>
+            ))}
+            . Open them to check, or save anyway.
           </div>
+        ) : state.editConflict ? (
+          <EditConflictNotice state={state} href={cancelHref} pending={pending} />
         ) : state.error || errors.form ? (
           <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
             {state.error ?? errors.form}

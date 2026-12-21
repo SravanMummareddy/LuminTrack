@@ -10,6 +10,25 @@ short instead of long.
 
 ---
 
+## 2026-12-21 · The same person, twice, because of a bracket
+
+**Situation:** The Candidates pass of the edge-case review. `(555) 010-2233` and `5550102233` didn't count as
+the same phone, so duplicates saved silently. The edit form's last save won, search only covered names, and
+people marked Do not contact could still be marketed on the bench.
+
+**Diagnosis:** Phones are stored as typed (8+ formats on prod) and were compared as text in SQL. "Save anyway"
+was a bare yes, so it would also have accepted a different match. The form posted every field, and unticked
+or disabled inputs post nothing, which a naive merge reads as an edit.
+
+**Fix:** `phoneKey()` compares the last 10 digits, and the warning links the match; accepting it is tied to
+those people's ids. Edits reuse the per-field merge, with `candidateEditValues()` returning exactly what an
+untouched form posts. The bench rule lives in the server actions, with the buttons hidden to match. Phone and
+skill matching scan the org's candidates in memory: fine for hundreds, needs a stored digits column at tens
+of thousands.
+
+**Lesson:** Compare what a value means, not how it was typed. And a "yes, continue" should say yes to
+something specific, or it will quietly cover the next problem too.
+
 ## 2026-12-21 · One pick on the submissions list could end a placement
 
 **Situation:** The Submissions pass of the edge-case review. The list's status popup offered every status.

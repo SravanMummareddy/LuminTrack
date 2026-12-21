@@ -16,8 +16,13 @@ import { candidateSchema, type CandidateInput } from "@/lib/validation/candidate
 import { toFieldErrors } from "@/lib/validation/common";
 import {
   findCandidateDuplicates,
+  getCandidateForEdit,
+  candidateEditValues,
+  CANDIDATE_EDIT_LABEL,
   type CandidateDuplicate,
 } from "@/server/queries/candidates";
+import { mergeEdit } from "@/lib/edit-merge";
+import { editConflict } from "@/server/edit-conflict";
 import type { FormState } from "@/lib/form-state";
 
 function parseSkills(raw: FormDataEntryValue | null): string[] {
@@ -52,17 +57,16 @@ function readCandidate(formData: FormData) {
     technology: formData.get("technology") ?? "",
     currentCompany: formData.get("currentCompany") ?? "",
     skills: parseSkills(formData.get("skills")),
-    // Featured (≤3) — form sends them as repeated `featuredSkills` entries.
-    featuredSkills: formData.getAll("featuredSkills").map(String).filter(Boolean),
+    featuredSkills: parseSkills(formData.get("featuredSkills")),
     linkedinUrl: formData.get("linkedinUrl") ?? "",
     notes: formData.get("notes") ?? "",
-    isActive: formData.get("isActive") != null,
+    isActive: Boolean(formData.get("isActive")),
     status: formData.get("status") ?? "AVAILABLE",
     tags: parseTags(formData.get("tags")),
     lastContactedAt: formData.get("lastContactedAt") ?? "",
     referrerId: formData.get("referrerId") ?? "",
     source: formData.get("source") ?? "",
-    isWorking: formData.get("isWorking") != null,
+    isWorking: Boolean(formData.get("isWorking")),
     workingType: formData.get("workingType") ?? "",
     discipline: formData.get("discipline") ?? "",
   });
@@ -102,9 +106,19 @@ function candidateData(d: CandidateInput) {
   };
 }
 
-function duplicateMessage(dups: CandidateDuplicate[]): string {
-  const names = dups.map((d) => d.fullName).join(", ");
-  return `A candidate with this email or phone already exists (${names}). Save anyway, or change the contact details.`;
+/** Warns about people already on file with this email or phone, unless the user
+ *  has already seen and accepted exactly these people. */
+function duplicateWarning(
+  formData: FormData,
+  dups: CandidateDuplicate[],
+): FormState | null {
+  const accepted = String(formData.get("confirmed") ?? "").split(",");
+  if (dups.every((d) => accepted.includes(d.id))) return null;
+  return {
+    needsConfirm: true,
+    error: "This email or phone already belongs to someone on file.",
+    duplicates: dups.map((d) => ({ id: d.id, fullName: d.fullName })),
+  };
 }
 
 export async function createCandidate(
@@ -131,10 +145,11 @@ export async function createCandidate(
     };
   }
 
-  if (formData.get("confirmed") !== "true") {
-    const dups = await findCandidateDuplicates({ email: d.email, phone: d.phone });
-    if (dups.length) return { needsConfirm: true, error: duplicateMessage(dups) };
-  }
+  const duplicate = duplicateWarning(
+    formData,
+    await findCandidateDuplicates({ email: d.email, phone: d.phone }),
+  );
+  if (duplicate) return duplicate;
 
   const candidate = await db.$transaction(async (tx) => {
     const created = await tx.candidate.create({
@@ -167,6 +182,27 @@ export async function updateCandidate(
   const candidateId = String(formData.get("id") ?? "").trim();
   if (!candidateId) return { error: "Missing candidate reference." };
 
+  const existing = await getCandidateForEdit(candidateId);
+  if (!existing) return { error: "This candidate no longer exists." };
+  if (existing.erasedAt) return { error: "This candidate was erased and can't be edited." };
+  if (existing.deletedAt)
+    return { error: "This candidate is in trash. Restore them before editing." };
+
+  // Keep what someone else changed since this form was opened.
+  const conflicts = mergeEdit(
+    formData,
+    String(formData.get("baseline") ?? ""),
+    candidateEditValues(existing),
+  );
+  // A merge can pair one person's skills with the other's starred picks.
+  const skills = parseSkills(formData.get("skills"));
+  formData.set(
+    "featuredSkills",
+    parseSkills(formData.get("featuredSkills"))
+      .filter((s) => skills.includes(s))
+      .join(", "),
+  );
+
   const parsed = readCandidate(formData);
   if (!parsed.success)
     return {
@@ -174,9 +210,6 @@ export async function updateCandidate(
       fieldErrors: toFieldErrors(parsed.error),
     };
   const d = parsed.data;
-
-  const existing = await db.candidate.findUnique({ where: { id: candidateId } });
-  if (!existing) return { error: "This candidate no longer exists." };
 
   // Guard: don't let a manual status edit clobber PLACED while the candidate
   // still has an ACTIVE/EXTENDED placement. The lifecycle helper owns PLACED ↔
@@ -210,14 +243,23 @@ export async function updateCandidate(
     };
   }
 
-  if (formData.get("confirmed") !== "true") {
-    const dups = await findCandidateDuplicates({
+  const duplicate = duplicateWarning(
+    formData,
+    await findCandidateDuplicates({
       email: d.email,
       phone: d.phone,
       excludeId: candidateId,
-    });
-    if (dups.length) return { needsConfirm: true, error: duplicateMessage(dups) };
-  }
+    }),
+  );
+  if (duplicate) return duplicate;
+  if (conflicts.length && formData.get("overwrite") !== "1")
+    return editConflict(
+      db,
+      "candidate",
+      { candidateId, action: { in: ["CANDIDATE_UPDATED", "CANDIDATE_CONTACTED"] } },
+      conflicts,
+      CANDIDATE_EDIT_LABEL,
+    );
 
   // Record which fields changed, for a meaningful audit entry.
   const changed: string[] = [];
@@ -245,6 +287,7 @@ export async function updateCandidate(
     existing.lastContactedAt?.toISOString() ?? "",
     d.lastContactedAt?.toISOString() ?? "",
   );
+  compare("discipline", existing.discipline, d.discipline);
   compare("reference", existing.referrerId, d.referrerId);
   compare("working now", existing.isWorking, d.isWorking);
   compare("working type", existing.workingType, d.isWorking ? d.workingType : null);
@@ -262,6 +305,15 @@ export async function updateCandidate(
       await tx.benchConsultant.updateMany({
         where: { candidateId },
         data: { fullName: newFullName },
+      });
+    // Retired or not to be contacted: stop marketing them too.
+    if (
+      (existing.isActive && !d.isActive) ||
+      (existing.status !== "DO_NOT_CONTACT" && d.status === "DO_NOT_CONTACT")
+    )
+      await tx.benchConsultant.updateMany({
+        where: { candidateId, marketingStatus: { in: ["ACTIVE", "PAUSED"] } },
+        data: { marketingStatus: "INACTIVE" },
       });
     if (d.isWorking) await rememberLookup(tx, user.organizationId, "WORKING_TYPE", d.workingType);
     if (changed.length)
@@ -484,10 +536,12 @@ function bulkIds(formData: FormData): string[] {
   );
 }
 
-/** Bulk archive (soft-hide) the selected candidates. Skips trashed ones. */
+/** Bulk archive (soft-hide) the selected candidates. Skips trashed ones.
+ *  Managers and team leads only, like the other bulk status changes. */
 export async function bulkArchiveCandidates(formData: FormData): Promise<void> {
   const db = await getScopedPrisma();
   const user = await requireUser();
+  if (!hasFullAccess(user)) return;
   const ids = bulkIds(formData);
   if (!ids.length) return;
   await db.$transaction(async (tx) => {

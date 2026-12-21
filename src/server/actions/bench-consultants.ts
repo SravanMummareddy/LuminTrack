@@ -131,6 +131,21 @@ function credentialErrors(
   return Object.keys(e).length ? e : null;
 }
 
+/** Why this person can't be marketed, or null. */
+async function marketingBlock(
+  db: Awaited<ReturnType<typeof getScopedPrisma>>,
+  candidateId: string | null,
+): Promise<string | null> {
+  if (!candidateId) return null;
+  const c = await db.candidate.findUnique({
+    where: { id: candidateId },
+    select: { fullName: true, status: true },
+  });
+  return c?.status === "DO_NOT_CONTACT"
+    ? `${c.fullName} is marked Do not contact, so they can't be on the bench. Change their status first.`
+    : null;
+}
+
 export async function createBenchConsultant(
   _prev: FormState,
   formData: FormData,
@@ -184,6 +199,8 @@ export async function createBenchConsultant(
     }
   }
   if (linkExisting) {
+    const blocked = await marketingBlock(db, d.candidateId as string);
+    if (blocked) return { error: blocked, fieldErrors: { candidateId: "Marked Do not contact." } };
     const already = await db.benchConsultant.findUnique({
       where: { candidateId: d.candidateId as string },
       select: { id: true, marketingStatus: true },
@@ -340,6 +357,11 @@ export async function updateBenchConsultant(
     },
   });
   if (!existing) return { error: "This consultant no longer exists." };
+  const onBench = (s: string) => s === "ACTIVE" || s === "PAUSED";
+  if (onBench(d.marketingStatus) && !onBench(existing.marketingStatus)) {
+    const blocked = await marketingBlock(db, existing.candidateId);
+    if (blocked) return { error: blocked };
+  }
 
   // Record which fields changed for a meaningful audit entry (credentials are
   // referenced by name only, never logging the secret values).
@@ -469,7 +491,7 @@ export async function addCandidateToBench(formData: FormData): Promise<void> {
   const db = await getScopedPrisma();
   const user = await requireUser();
   const candidateId = String(formData.get("candidateId") ?? "").trim();
-  if (!candidateId) return;
+  if (!candidateId || (await marketingBlock(db, candidateId))) return;
   const existing = await db.benchConsultant.findUnique({
     where: { candidateId },
     select: { id: true, marketingStatus: true },
@@ -547,9 +569,10 @@ export async function remarketConsultant(formData: FormData): Promise<void> {
   if (!id) return;
   const existing = await db.benchConsultant.findUnique({
     where: { id },
-    select: { marketingStatus: true },
+    select: { marketingStatus: true, candidateId: true },
   });
   if (!existing || existing.marketingStatus === "ACTIVE") return;
+  if (await marketingBlock(db, existing.candidateId)) return;
   await db.$transaction(async (tx) => {
     await tx.benchConsultant.update({
       where: { id },

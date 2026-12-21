@@ -206,6 +206,7 @@ export async function getBenchConsultant(
           id: true,
           seq: true,
           fullName: true,
+          status: true,
           technology: true,
           realTimeExperienceYears: true,
         },

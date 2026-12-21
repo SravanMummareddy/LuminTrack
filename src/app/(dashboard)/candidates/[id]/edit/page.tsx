@@ -1,24 +1,18 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   CandidateForm,
   type CandidateFormValues,
 } from "@/components/candidates/candidate-form";
 import { updateCandidate } from "@/server/actions/candidates";
-import { getCandidateForEdit } from "@/server/queries/candidates";
+import { editBaseline } from "@/lib/edit-merge";
+import { candidateEditValues, getCandidateForEdit } from "@/server/queries/candidates";
 import { listLookupValues } from "@/server/queries/lookups";
 import { listReferrers } from "@/server/queries/org";
 import { getCurrentUser } from "@/lib/session";
 import { canQuickAddOrgEntities } from "@/lib/permissions";
 
 export const metadata = { title: "Edit candidate" };
-
-function toDateTimeLocal(value: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(
-    value.getDate(),
-  )}T${pad(value.getHours())}:${pad(value.getMinutes())}`;
-}
 
 export default async function EditCandidatePage({
   params,
@@ -28,6 +22,7 @@ export default async function EditCandidatePage({
   const { id } = await params;
   const candidate = await getCandidateForEdit(id);
   if (!candidate) notFound();
+  if (candidate.deletedAt || candidate.erasedAt) redirect(`/candidates/${id}`);
 
   const values: CandidateFormValues = {
     id: candidate.id,
@@ -49,9 +44,7 @@ export default async function EditCandidatePage({
     isActive: candidate.isActive,
     status: candidate.status,
     tags: candidate.tags,
-    lastContactedAt: candidate.lastContactedAt
-      ? toDateTimeLocal(candidate.lastContactedAt)
-      : "",
+    lastContactedAt: candidate.lastContactedAt?.toISOString() ?? "",
     referrerId: candidate.referrerId ?? "",
     source: candidate.source ?? "",
     isWorking: candidate.isWorking,
@@ -72,6 +65,7 @@ export default async function EditCandidatePage({
         <CandidateForm
           action={updateCandidate}
           values={values}
+          baseline={editBaseline(candidateEditValues(candidate))}
           submitLabel="Save changes"
           workingTypeOptions={workingTypeOptions}
           referrers={referrers

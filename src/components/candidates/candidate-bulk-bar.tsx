@@ -102,17 +102,19 @@ export function CandidateBulkBar({
             Add tag
           </Button>
         </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={pending}
-          onClick={() =>
-            run(bulkArchiveCandidates, undefined, `Archived ${n}`)
-          }
-        >
-          <Archive className="h-4 w-4" />
-          Archive
-        </Button>
+        {canDelete && (
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={pending}
+            onClick={() =>
+              run(bulkArchiveCandidates, undefined, `Archived ${n}`)
+            }
+          >
+            <Archive className="h-4 w-4" />
+            Archive
+          </Button>
+        )}
         {canDelete && (
           <Button
             size="sm"
