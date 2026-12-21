@@ -86,10 +86,31 @@ export async function hardEraseCandidate(
   await db.$transaction(async (tx) => {
     await tx.candidateResume.deleteMany({ where: { candidateId } });
     await tx.candidateDocument.deleteMany({ where: { candidateId } });
-    // Take the (now erased) person off the marketing bench for good.
+    // The bench entry holds its own copy of their details: scrub it too, and
+    // take them off the bench for good.
     await tx.benchConsultant.updateMany({
-      where: { candidateId, marketingStatus: { in: ["ACTIVE", "PAUSED"] } },
-      data: { marketingStatus: "INACTIVE" },
+      where: { candidateId },
+      data: {
+        marketingStatus: "INACTIVE",
+        email: null,
+        phone: null,
+        personalNumber: null,
+        currentLocation: null,
+        workAuthorization: null,
+        mVisa: null,
+        aVisa: null,
+        marketingExpYears: null,
+        realTimeExpYears: null,
+        skills: [],
+        reference: null,
+        company: null,
+        leastRateC2C: null,
+        relocationCities: null,
+        marketingEmail: null,
+        marketingPassword: null,
+        marketingNumber: null,
+        notes: null,
+      },
     });
     await tx.candidate.update({
       where: { id: candidateId },

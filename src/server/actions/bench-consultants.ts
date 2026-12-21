@@ -8,6 +8,13 @@ import { logActivity } from "@/server/activity";
 import { rememberLookup } from "@/server/lookups";
 import { ensureBenchForCandidate } from "@/server/bench-lifecycle";
 import { findCandidateDuplicates } from "@/server/queries/candidates";
+import {
+  BENCH_EDIT_LABEL,
+  benchEditValues,
+  getBenchConsultantForEdit,
+} from "@/server/queries/bench-consultants";
+import { mergeEdit } from "@/lib/edit-merge";
+import { editConflict } from "@/server/edit-conflict";
 import { splitFullName } from "@/lib/format";
 import {
   benchConsultantSchema,
@@ -131,6 +138,14 @@ function credentialErrors(
   return Object.keys(e).length ? e : null;
 }
 
+/** "Placed" follows the person's offer or placement; nobody picks it. */
+const PLACED_BY_HAND: FormState = {
+  error: "Please fix the highlighted fields.",
+  fieldErrors: {
+    marketingStatus: "Placed is set when they accept an offer or join. Pick another status.",
+  },
+};
+
 /** Why this person can't be marketed, or null. */
 async function marketingBlock(
   db: Awaited<ReturnType<typeof getScopedPrisma>>,
@@ -139,8 +154,12 @@ async function marketingBlock(
   if (!candidateId) return null;
   const c = await db.candidate.findUnique({
     where: { id: candidateId },
-    select: { fullName: true, status: true },
+    select: { fullName: true, status: true, isActive: true, deletedAt: true },
   });
+  if (c?.deletedAt)
+    return `${c.fullName} is in trash, so they can't be on the bench. Restore them first.`;
+  if (c && !c.isActive)
+    return `${c.fullName} is deactivated, so they can't be on the bench. Reactivate them first.`;
   return c?.status === "DO_NOT_CONTACT"
     ? `${c.fullName} is marked Do not contact, so they can't be on the bench. Change their status first.`
     : null;
@@ -160,6 +179,7 @@ export async function createBenchConsultant(
     };
   const d = parsed.data;
 
+  if (d.marketingStatus === "PLACED") return PLACED_BY_HAND;
   const canCreds = canViewBenchCredentials(user);
   const credErr = credentialErrors(d, canCreds);
   if (credErr)
@@ -200,24 +220,32 @@ export async function createBenchConsultant(
   }
   if (linkExisting) {
     const blocked = await marketingBlock(db, d.candidateId as string);
-    if (blocked) return { error: blocked, fieldErrors: { candidateId: "Marked Do not contact." } };
+    if (blocked) return { error: blocked, fieldErrors: { candidateId: "Can't be on the bench." } };
     const already = await db.benchConsultant.findUnique({
       where: { candidateId: d.candidateId as string },
       select: { id: true, marketingStatus: true },
     });
     if (already) {
-      // Re-adding a candidate who was taken off the bench: reactivate the
-      // existing row (all its stored details are kept — no retype) instead of
-      // erroring. A row that's still on the bench / placed is a real duplicate.
+      // Re-adding a candidate who was taken off the bench: reuse their existing
+      // row, saving what was typed. Optional fields left blank keep what's
+      // stored (the form doesn't show it), and so does a login "not set up".
+      // A row that's still on the bench / placed is a real duplicate.
       if (already.marketingStatus === "INACTIVE") {
+        const typed = { ...data };
+        for (const k of [
+          "notes",
+          "reference",
+          "realTimeExpYears",
+          "marketingStartDate",
+          "recruiterId",
+        ] as const)
+          if (typed[k] == null) delete typed[k];
+        if (d.credentialsNa) stripCredentials(typed);
         await db.$transaction(async (tx) => {
           await tx.benchConsultant.update({
             where: { id: already.id },
-            data: { marketingStatus: "ACTIVE" },
+            data: typed,
           });
-          // Reactivation reuses the row's stored bench details (no retype), but
-          // still honour anything the user typed on this re-add: a new candidate
-          // technology (candidate-owned) and any freshly-typed lookup values.
           if (d.technology)
             await tx.candidate.update({
               where: { id: d.candidateId as string },
@@ -228,9 +256,9 @@ export async function createBenchConsultant(
           await logActivity(tx, {
             entityType: "CONSULTANT",
             action: "BENCH_CONSULTANT_UPDATED",
-            description: "Re-added to bench (marketing status INACTIVE → ACTIVE)",
+            description: `Re-added to bench (marketing status INACTIVE → ${d.marketingStatus})`,
             oldValue: "INACTIVE",
-            newValue: "ACTIVE",
+            newValue: d.marketingStatus,
             performedById: user.id,
             benchConsultantId: already.id,
           });
@@ -330,6 +358,23 @@ export async function updateBenchConsultant(
   const id = String(formData.get("id") ?? "").trim();
   if (!id) return { error: "Missing consultant reference." };
 
+  const existing = await getBenchConsultantForEdit(id);
+  if (!existing) return { error: "This consultant no longer exists." };
+  if (existing.candidate?.erasedAt)
+    return { error: "This person was erased and can't be edited." };
+  if (existing.candidate?.deletedAt)
+    return { error: "This person is in trash. Restore them before editing." };
+  const canCreds = canViewBenchCredentials(user);
+
+  // Keep what someone else changed since this form was opened.
+  const conflicts = mergeEdit(
+    formData,
+    String(formData.get("baseline") ?? ""),
+    benchEditValues(existing, canCreds),
+  );
+  // An entry stays with its person.
+  formData.set("candidateId", existing.candidateId ?? "");
+
   const parsed = readBenchConsultant(formData);
   if (!parsed.success)
     return {
@@ -338,55 +383,46 @@ export async function updateBenchConsultant(
     };
   const d = parsed.data;
 
-  const canCreds = canViewBenchCredentials(user);
   const credErr = credentialErrors(d, canCreds);
   if (credErr)
     return { error: "Please fix the highlighted fields.", fieldErrors: credErr };
 
-  const existing = await db.benchConsultant.findUnique({
-    where: { id },
-    include: {
-      candidate: {
-        select: {
-          id: true,
-          technology: true,
-          workAuthorization: true,
-          currentLocation: true,
-        },
-      },
-    },
-  });
-  if (!existing) return { error: "This consultant no longer exists." };
+  if (d.marketingStatus === "PLACED" && existing.marketingStatus !== "PLACED")
+    return PLACED_BY_HAND;
   const onBench = (s: string) => s === "ACTIVE" || s === "PAUSED";
   if (onBench(d.marketingStatus) && !onBench(existing.marketingStatus)) {
     const blocked = await marketingBlock(db, existing.candidateId);
     if (blocked) return { error: blocked };
   }
-
-  // Record which fields changed for a meaningful audit entry (credentials are
-  // referenced by name only, never logging the secret values).
-  const changed: string[] = [];
-  const compare = (label: string, before: unknown, after: unknown) => {
-    if (String(before ?? "") !== String(after ?? "")) changed.push(label);
-  };
-  compare("name", existing.fullName, d.fullName);
-  compare("email", existing.email, d.email);
-  compare("phone", existing.phone, d.phone);
-  compare("location", existing.currentLocation, d.currentLocation);
-  compare("skills", existing.skills.join(", "), d.skills.join(", "));
-  compare("priority", existing.priority, d.priority);
-  compare("marketing status", existing.marketingStatus, d.marketingStatus);
-  compare("recruiter", existing.recruiterId, d.recruiterId);
-  compare("linked candidate", existing.candidateId, d.candidateId);
-  compare("notes", existing.notes, d.notes);
+  if (conflicts.length && formData.get("overwrite") !== "1")
+    return editConflict(
+      db,
+      "bench entry",
+      { benchConsultantId: id, action: "BENCH_CONSULTANT_UPDATED" },
+      [...new Set(conflicts.map((f) => BENCH_EDIT_LABEL[f] ?? f))],
+      BENCH_EDIT_LABEL,
+    );
 
   const data = benchData(d);
   // Non-admins can't see or edit credentials — their form omits those inputs, so
   // strip the (blank) credential fields here. Omitting them from the Prisma
   // update leaves the admin-set values untouched instead of wiping them.
   if (!canCreds) stripCredentials(data);
-  else if (existing.marketingPassword !== (d.marketingPassword ?? null))
-    changed.push("marketing credentials");
+
+  // Which fields changed, by name only: credential values are never logged.
+  const text = (v: unknown) =>
+    v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? "");
+  const changed = [
+    ...new Set(
+      Object.entries(data)
+        .filter(
+          ([k, v]) =>
+            BENCH_EDIT_LABEL[k] &&
+            text(v) !== text(existing[k as keyof typeof existing]),
+        )
+        .map(([k]) => BENCH_EDIT_LABEL[k].toLowerCase()),
+    ),
+  ];
 
   await db.$transaction(async (tx) => {
     await tx.benchConsultant.update({ where: { id }, data });
@@ -395,7 +431,9 @@ export async function updateBenchConsultant(
     // the candidate — the source of truth the roster "Needs details" flag reads —
     // so editing them on the bench actually clears the flag. Never blank-wipe (a
     // blank leaves the candidate's value intact; clearing is done on the Candidate
-    // form), which also protects against a stale bench tab nulling a fresher value.
+    // form). Work authorization / location only when edited here (or missing
+    // there): the bench keeps its own copy, and an old one must not undo a newer
+    // change on the candidate.
     const candChanges: string[] = [];
     const candPatch: Prisma.CandidateUpdateInput = {};
     if (d.technology && d.technology !== (existing.candidate?.technology ?? "")) {
@@ -404,14 +442,18 @@ export async function updateBenchConsultant(
     }
     if (
       d.workAuthorization &&
-      d.workAuthorization !== (existing.candidate?.workAuthorization ?? "")
+      d.workAuthorization !== (existing.candidate?.workAuthorization ?? "") &&
+      (d.workAuthorization !== existing.workAuthorization ||
+        !existing.candidate?.workAuthorization)
     ) {
       candPatch.workAuthorization = d.workAuthorization;
       candChanges.push(`work authorization "${d.workAuthorization}"`);
     }
     if (
       d.currentLocation &&
-      d.currentLocation !== (existing.candidate?.currentLocation ?? "")
+      d.currentLocation !== (existing.candidate?.currentLocation ?? "") &&
+      (d.currentLocation !== existing.currentLocation ||
+        !existing.candidate?.currentLocation)
     ) {
       candPatch.currentLocation = d.currentLocation;
       candChanges.push(`location "${d.currentLocation}"`);

@@ -400,6 +400,7 @@ export default async function CandidateDetailPage({
                   benchLink.marketingStatus !== "PAUSED" &&
                   !isTrashed &&
                   !isErased &&
+                  candidate.isActive &&
                   !doNotContact && (
                     <form action={addCandidateToBench}>
                       <input type="hidden" name="candidateId" value={candidate.id} />
@@ -414,6 +415,10 @@ export default async function CandidateDetailPage({
               </span>
             ) : isTrashed || isErased ? (
               <span className="text-slate-500">Not on bench</span>
+            ) : !candidate.isActive ? (
+              <span className="text-slate-500">
+                Not on bench. Reactivate them first.
+              </span>
             ) : doNotContact ? (
               <span className="text-slate-500">
                 Not on bench. Marked Do not contact.

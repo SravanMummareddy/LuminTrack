@@ -28,6 +28,7 @@ export default async function QuickSubmitPage({
           id: true,
           fullName: true,
           deletedAt: true,
+          isActive: true,
           resumes: {
             where: { isActive: true },
             orderBy: { createdAt: "desc" },
@@ -38,7 +39,7 @@ export default async function QuickSubmitPage({
     },
   });
   const c = bench?.candidate;
-  if (!bench || !c || c.deletedAt) notFound();
+  if (!bench || !c || c.deletedAt || !c.isActive) notFound();
 
   const [clients, vendors, open] = await Promise.all([
     listClients(),
