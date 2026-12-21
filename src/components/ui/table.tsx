@@ -28,9 +28,10 @@ const scrollShadowStyle: React.CSSProperties = {
 
 // Desktop: long lists scroll inside the card so the column headers stay in
 // view (audit LT-13: 25-100 rows lost their headers). Short tables are
-// unaffected — the cap only bites past ~a screenful.
+// unaffected — the cap only bites past ~a screenful. `isolate` keeps the
+// header's z-index inside the card, so it can't cover an open dropdown above.
 export const stickyHead =
-  "md:max-h-[calc(100dvh-9rem)] md:overflow-y-auto [&_thead_th]:md:sticky [&_thead_th]:md:top-0 [&_thead_th]:md:z-30 [&_thead_th]:md:bg-slate-50 [&_thead_th]:md:shadow-[inset_0_-1px_0_#e2e8f0]";
+  "isolate md:max-h-[calc(100dvh-9rem)] md:overflow-y-auto [&_thead_th]:md:sticky [&_thead_th]:md:top-0 [&_thead_th]:md:z-30 [&_thead_th]:md:bg-slate-50 [&_thead_th]:md:shadow-[inset_0_-1px_0_#e2e8f0]";
 
 export function Table({
   children,
