@@ -191,7 +191,7 @@ export async function getPlacementStatusForSubmission(
 }
 
 /** Create a bare fresh candidate (no submissions) and return its display id. */
-export async function createBareCandidate(): Promise<{
+export async function createBareCandidate(status = "AVAILABLE"): Promise<{
   id: string;
   displayId: string;
   name: string;
@@ -203,9 +203,9 @@ export async function createBareCandidate(): Promise<{
   const name = `E2E Delete ${token}`;
   const { rows } = await c.query<{ seq: number }>(
     `INSERT INTO "Candidate" (id, "fullName", status, "createdById", "updatedAt", "organizationId")
-     VALUES ($1, $2, 'AVAILABLE', $3, now(), $4)
+     VALUES ($1, $2, $5, $3, now(), $4)
      RETURNING seq`,
-    [id, name, userId, orgId],
+    [id, name, userId, orgId, status],
   );
   return {
     id,

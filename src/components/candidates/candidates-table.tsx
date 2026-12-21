@@ -62,7 +62,7 @@ const COLUMNS: Column[] = [
     defaultVisible: true,
     render: (c) => (
       <Td heading className="whitespace-nowrap">
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 md:flex-nowrap">
           <Link
             href={`/candidates/${c.id}`}
             className={`${cardLink} font-medium text-indigo-600 hover:underline`}
@@ -70,6 +70,11 @@ const COLUMNS: Column[] = [
             {c.fullName}
           </Link>
           {!c.isActive && <Badge tone="slate">Inactive</Badge>}
+          {c.status === "DO_NOT_CONTACT" && (
+            <Badge tone={CANDIDATE_STATUS_TONE[c.status]}>
+              {CANDIDATE_STATUS_LABEL[c.status]}
+            </Badge>
+          )}
         </span>
       </Td>
     ),
@@ -272,7 +277,7 @@ export function CandidatesTable({
   pageOffset?: number;
   /** e.g. "30 candidates" — shown before the column count. */
   countLabel?: string;
-  /** Whether the viewer can bulk-delete (admin). Archive/tag are open to all. */
+  /** Whether the viewer can bulk archive and trash. Tagging is open to all. */
   canDelete?: boolean;
 }) {
   const [prefs, setPrefs] = useColumnPrefs(

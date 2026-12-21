@@ -39,7 +39,7 @@ export function CandidateFilters() {
   return (
     <FilterBar
       basePath="/candidates"
-      search={{ param: "q", placeholder: "Search candidate name…" }}
+      search={{ param: "q", placeholder: "Name, email, phone, skill, ID" }}
       filters={filters}
       viewsKey="lumintrack.candidates.views"
     />

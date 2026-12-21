@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { LinkButton, buttonClass } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmSubmit } from "@/components/ui/confirm-dialog";
 import { Table, Th, Td } from "@/components/ui/table";
 import { ActivityTimeline } from "@/components/timeline/activity-timeline";
 import { NotesSection } from "@/components/notes/notes-section";
@@ -160,6 +161,18 @@ export default async function CandidateDetailPage({
   const isManager = isManagerTier(user);
   const isErased = Boolean(candidate.erasedAt);
   const isTrashed = Boolean(candidate.deletedAt) && !isErased;
+  const doNotContact = candidate.status === "DO_NOT_CONTACT";
+  const stillOpen = [
+    activePlacement &&
+      `are currently placed (${formatPlacementDisplayId(activePlacement)})`,
+    inFlightSubmissionCount > 0 &&
+      `have ${inFlightSubmissionCount} submission${inFlightSubmissionCount === 1 ? "" : "s"} in progress`,
+  ].filter(Boolean);
+  const deactivateWarning = `${
+    stillOpen.length
+      ? `They ${stillOpen.join(" and ")}. ${stillOpen.length > 1 || inFlightSubmissionCount > 1 ? "Those stay as they are" : "That stays as it is"}. `
+      : ""
+  }They'll come off the bench and can't be submitted until reactivated.`;
   const submissionsTotalPages = Math.max(
     1,
     Math.ceil(submissionsTotal / PAGE_SIZE),
@@ -225,27 +238,31 @@ export default async function CandidateDetailPage({
               <Pencil className="h-4 w-4" />
               Edit candidate
             </LinkButton>
-            <form action={setCandidateArchived}>
-              <input type="hidden" name="id" value={candidate.id} />
-              <input
-                type="hidden"
-                name="archived"
-                value={candidate.isActive ? "1" : "0"}
-              />
-              <button type="submit" className={buttonClass("secondary")}>
-                {candidate.isActive ? (
+            {candidate.isActive ? (
+              <ConfirmSubmit
+                action={setCandidateArchived}
+                fields={{ id: candidate.id, archived: "1" }}
+                title={`Deactivate ${candidate.fullName}?`}
+                description={deactivateWarning}
+                confirmLabel="Deactivate"
+                triggerClassName={buttonClass("secondary")}
+                trigger={
                   <>
                     <Archive className="h-4 w-4" />
                     Deactivate
                   </>
-                ) : (
-                  <>
-                    <ArchiveRestore className="h-4 w-4" />
-                    Reactivate
-                  </>
-                )}
-              </button>
-            </form>
+                }
+              />
+            ) : (
+              <form action={setCandidateArchived}>
+                <input type="hidden" name="id" value={candidate.id} />
+                <input type="hidden" name="archived" value="0" />
+                <button type="submit" className={buttonClass("secondary")}>
+                  <ArchiveRestore className="h-4 w-4" />
+                  Reactivate
+                </button>
+              </form>
+            )}
           </div>
         )}
       </div>
@@ -382,7 +399,8 @@ export default async function CandidateDetailPage({
                 {benchLink.marketingStatus !== "ACTIVE" &&
                   benchLink.marketingStatus !== "PAUSED" &&
                   !isTrashed &&
-                  !isErased && (
+                  !isErased &&
+                  !doNotContact && (
                     <form action={addCandidateToBench}>
                       <input type="hidden" name="candidateId" value={candidate.id} />
                       <button
@@ -396,6 +414,10 @@ export default async function CandidateDetailPage({
               </span>
             ) : isTrashed || isErased ? (
               <span className="text-slate-500">Not on bench</span>
+            ) : doNotContact ? (
+              <span className="text-slate-500">
+                Not on bench. Marked Do not contact.
+              </span>
             ) : (
               <form action={addCandidateToBench}>
                 <input type="hidden" name="candidateId" value={candidate.id} />

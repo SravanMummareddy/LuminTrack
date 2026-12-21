@@ -89,6 +89,8 @@ export type FormState = {
   needsConfirm?: ConfirmKind;
   /** Extra context for the paused gate (numbers, ids) shown in the prompt. */
   confirmData?: ConfirmData;
+  /** People already on file with this email or phone, to link in the warning. */
+  duplicates?: { id: string; fullName: string }[];
   /** Every soft gate that fired for a submission, shown stacked so the recruiter
    *  resolves them all in one pass instead of one round-trip per gate. */
   pendingGates?: PendingGate[];

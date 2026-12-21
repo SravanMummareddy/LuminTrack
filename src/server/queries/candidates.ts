@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { UserRole, Discipline } from "@/generated/prisma/enums";
-import { searchTerms, type DateRange, type SortDir, type SortState } from "@/lib/filters";
+import { displaySeqs, searchTerms, type DateRange, type SortDir, type SortState } from "@/lib/filters";
+import { phoneKey, samePhone } from "@/lib/phone";
 import { canViewSensitiveDocs } from "@/lib/permissions";
 import { getScopedPrisma } from "@/lib/session";
 import { listPageSize } from "@/server/page-size";
@@ -75,10 +76,44 @@ export async function listCandidates(filters: CandidateListFilters) {
     : { deletedAt: null };
 
   const terms = searchTerms(filters.q);
-  if (terms.length)
-    where.AND = terms.map((t) => ({
-      fullName: { contains: t, mode: "insensitive" },
-    }));
+  if (terms.length) {
+    // Skills are a text array and phones are typed every which way, so neither
+    // can be matched in SQL through Prisma.
+    // ponytail: scans the org's candidates per search; add a normalised search
+    // column if this reaches tens of thousands.
+    const all = await db.candidate.findMany({
+      where,
+      select: { id: true, phone: true, skills: true },
+    });
+    where.AND = terms.map((t) => {
+      const lower = t.toLowerCase();
+      const digits = /[a-z@]/i.test(t) ? "" : phoneKey(t);
+      return {
+        OR: [
+          // Every word, in any order: "Rao Priya" finds Priya Rao.
+          {
+            AND: t.split(/\s+/).map((w) => ({
+              fullName: { contains: w, mode: "insensitive" as const },
+            })),
+          },
+          { email: { contains: t, mode: "insensitive" } },
+          { technology: { contains: t, mode: "insensitive" } },
+          ...displaySeqs(t, "cand").map((seq) => ({ seq })),
+          {
+            id: {
+              in: all
+                .filter(
+                  (c) =>
+                    c.skills.some((s) => s.toLowerCase().includes(lower)) ||
+                    (digits.length >= 4 && phoneKey(c.phone ?? "").includes(digits)),
+                )
+                .map((c) => c.id),
+            },
+          },
+        ],
+      };
+    });
+  }
   if (filters.location)
     where.currentLocation = { contains: filters.location, mode: "insensitive" };
   if (filters.workAuthorization)
@@ -409,15 +444,14 @@ export async function findCandidateDuplicates(opts: {
   phone?: string;
   excludeId?: string;
 }): Promise<CandidateDuplicate[]> {
-  const or: Prisma.CandidateWhereInput[] = [];
-  if (opts.email) or.push({ email: { equals: opts.email, mode: "insensitive" } });
-  if (opts.phone) or.push({ phone: opts.phone });
-  if (or.length === 0) return [];
-
   const db = await getScopedPrisma();
-  return db.candidate.findMany({
+  const { email, phone } = opts;
+  if (!email && !phone) return [];
+
+  // ponytail: compares phones in memory (they're stored as typed); store the
+  // digits in their own column if this reaches tens of thousands of candidates.
+  const people = await db.candidate.findMany({
     where: {
-      OR: or,
       // Don't surface trashed candidates as duplicates — they're hidden
       // everywhere else and would block/confuse a legitimate re-create.
       deletedAt: null,
@@ -425,4 +459,66 @@ export async function findCandidateDuplicates(opts: {
     },
     select: { id: true, fullName: true, email: true, phone: true },
   });
+  return people.filter(
+    (p) =>
+      (email && p.email?.trim().toLowerCase() === email.trim().toLowerCase()) ||
+      (phone && p.phone && samePhone(phone, p.phone)),
+  );
 }
+
+/** What the edit form opens with, by field name, matching what an untouched form
+ *  posts. The save action rebuilds it to see what changed in between. */
+export function candidateEditValues(
+  c: NonNullable<Awaited<ReturnType<typeof getCandidateForEdit>>>,
+): Record<string, string> {
+  return {
+    firstName: c.firstName ?? "",
+    lastName: c.lastName ?? "",
+    email: c.email ?? "",
+    phone: c.phone ?? "",
+    currentLocation: c.currentLocation ?? "",
+    workAuthorization: c.workAuthorization ?? "",
+    totalExperienceYears: c.totalExperienceYears?.toString() ?? "",
+    realTimeExperienceYears: c.realTimeExperienceYears?.toString() ?? "",
+    technology: c.technology ?? "",
+    isWorking: c.isWorking ? "on" : "",
+    // Both inputs are off (so not posted) unless "Working now" is ticked.
+    currentCompany: c.isWorking ? (c.currentCompany ?? "") : "",
+    workingType: c.isWorking ? (c.workingType ?? "") : "",
+    skills: c.skills.join(", "),
+    featuredSkills: c.featuredSkills.join(", "),
+    linkedinUrl: c.linkedinUrl ?? "",
+    notes: c.notes ?? "",
+    isActive: c.isActive ? "on" : "",
+    status: c.status,
+    tags: c.tags.join(", "),
+    lastContactedAt: c.lastContactedAt?.toISOString() ?? "",
+    referrerId: c.referrerId ?? "",
+    discipline: c.discipline ?? "",
+  };
+}
+
+export const CANDIDATE_EDIT_LABEL: Record<string, string> = {
+  firstName: "First name",
+  lastName: "Last name",
+  email: "Email",
+  phone: "Phone",
+  currentLocation: "Current location",
+  workAuthorization: "Work authorization",
+  totalExperienceYears: "Total experience",
+  realTimeExperienceYears: "Real-time experience",
+  technology: "Technology",
+  isWorking: "Working now",
+  currentCompany: "Current company",
+  workingType: "Engagement type",
+  skills: "Skills",
+  featuredSkills: "Featured skills",
+  linkedinUrl: "LinkedIn URL",
+  notes: "Notes",
+  isActive: "Active candidate",
+  status: "Engagement status",
+  tags: "Tags",
+  lastContactedAt: "Last contacted",
+  referrerId: "Source by",
+  discipline: "Discipline",
+};

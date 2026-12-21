@@ -46,6 +46,7 @@ export default async function BenchConsultantDetailPage({
   const canCreds = canViewBenchCredentials(user);
   const c = await getBenchConsultant(id, { includeCredentials: canCreds });
   if (!c) notFound();
+  const doNotContact = c.candidate?.status === "DO_NOT_CONTACT";
 
   const timeline = await getTimelineFor("CONSULTANT", id);
 
@@ -120,7 +121,7 @@ export default async function BenchConsultantDetailPage({
             </button>
           </form>
         )}
-        {c.marketingStatus === "PLACED" && (
+        {c.marketingStatus === "PLACED" && !doNotContact && (
           <form action={remarketConsultant}>
             <input type="hidden" name="id" value={c.id} />
             <button type="submit" className={buttonClass("secondary")}>
@@ -128,7 +129,7 @@ export default async function BenchConsultantDetailPage({
             </button>
           </form>
         )}
-        {c.marketingStatus === "INACTIVE" && (
+        {c.marketingStatus === "INACTIVE" && !doNotContact && (
           <form action={remarketConsultant}>
             <input type="hidden" name="id" value={c.id} />
             <button type="submit" className={buttonClass("primary")}>
@@ -145,6 +146,7 @@ export default async function BenchConsultantDetailPage({
         <Badge tone={BENCH_MARKETING_STATUS_TONE[c.marketingStatus]}>
           {BENCH_MARKETING_STATUS_LABEL[c.marketingStatus]}
         </Badge>
+        {doNotContact && <Badge tone="red">Do not contact</Badge>}
         {c.candidate ? (
           <Link
             href={`/candidates/${c.candidate.id}`}
