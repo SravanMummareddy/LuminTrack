@@ -97,9 +97,10 @@ export default async function RecruiterDetailPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const viewer = await requireUser();
-  if (!isManagerTier(viewer)) return <Forbidden />;
-
   const { id } = await params;
+  // Managers and team leads see anyone's; everyone can see their own.
+  const own = viewer.id === id;
+  if (!own && !isManagerTier(viewer)) return <Forbidden />;
   const sp = await searchParams;
   const { filters } = parseAnalyticsParams(sp);
   const jobsPage = parsePage(
@@ -161,11 +162,11 @@ export default async function RecruiterDetailPage({
   return (
     <div className="mx-auto max-w-5xl space-y-5">
       <Link
-        href="/recruiters"
+        href={own && !isManagerTier(viewer) ? "/" : "/recruiters"}
         className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back to recruiters
+        {own && !isManagerTier(viewer) ? "Back to My Work" : "Back to recruiters"}
       </Link>
 
       <div className="flex flex-wrap items-start justify-between gap-3">

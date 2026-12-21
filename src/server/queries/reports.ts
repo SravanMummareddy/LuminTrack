@@ -1,12 +1,13 @@
 import { getScopedPrisma } from "@/lib/session";
 import type { Prisma } from "@/generated/prisma/client";
 import { avgDaysToFirstSubmission } from "@/lib/format";
+import { listPerformers, performerName } from "@/server/performers";
+import { attachDaysInStage } from "@/server/queries/submissions";
 import {
   buildJobWhere,
   buildSubmissionWhere,
-  daysSince,
-  PERFORMANCE_ROLES,
   sourceBreakdown,
+  STALE_STAGE_DAYS,
   STALE_SUBMISSION_STATUSES,
   type AnalyticsFilters,
 } from "@/lib/analytics";
@@ -42,7 +43,7 @@ export async function getReportsData(
   pages: { recruiterAging?: number } = {},
 ) {
   const db = await getScopedPrisma();
-  const [submissions, recruiters, sourceJobs] = await Promise.all([
+  const [submissions, sourceJobs] = await Promise.all([
     db.submission.findMany({
       where: buildSubmissionWhere(filters),
       select: {
@@ -55,11 +56,6 @@ export async function getReportsData(
         job: { select: { receivedAt: true } },
         _count: { select: { interviewRounds: true } },
       },
-    }),
-    db.user.findMany({
-      where: { isActive: true, role: { in: PERFORMANCE_ROLES } },
-      select: { id: true, fullName: true },
-      orderBy: { fullName: "asc" },
     }),
     // SRC-2: jobs in the window with their source + submission statuses, to roll
     // up by channel (jobs → submissions → placements → fill rate).
@@ -74,6 +70,8 @@ export async function getReportsData(
   ]);
 
   const { bySource, byJobBoard } = sourceBreakdown(sourceJobs);
+  // Everyone whose submissions are counted, so the rows add up to the total.
+  const recruiters = await listPerformers(db, submissions.map((s) => s.submittedById));
 
   // V-5: flatten each submission to the shape avgDaysToFirstSubmission wants.
   const ttsRows = submissions.map((s) => ({
@@ -87,7 +85,7 @@ export async function getReportsData(
     .map((r) => {
       const own = submissions.filter((s) => s.submittedById === r.id);
       return {
-        name: r.fullName,
+        name: performerName(r),
         submissions: own.length,
         interviews: own.reduce((sum, s) => sum + s._count.interviewRounds, 0),
         selected: own.filter((s) => s.status === "SELECTED").length,
@@ -137,12 +135,10 @@ export async function getReportsData(
     jobsWithSubmission,
   };
 
-  // §F3 — recruiter aging: submissions older than 14 days that haven't moved
-  // past the early-pipeline stages. Surfaces neglected work the recruiter
-  // owns. "Stale" = submittedAt > 14d and status still SUBMITTED /
-  // RESUME_PICKED / VENDOR_SCREENING_CALL / CLIENT_INTERVIEW.
-  const STALE_DAYS = 14;
-  const staleSubs = await db.submission.findMany({
+  // §F3 — recruiter aging: early-pipeline submissions that haven't moved for
+  // over STALE_STAGE_DAYS, counted from the last status change (the same days-in-
+  // stage the Submissions list shows), not from when they were submitted.
+  const earlySubs = await db.submission.findMany({
     // AND the filter-bar scoping with the stale conditions so this table
     // responds to the page filters (it previously queried org-wide). AND (not a
     // spread) because both sides constrain `status`/`submittedAt`.
@@ -151,7 +147,7 @@ export async function getReportsData(
         buildSubmissionWhere(filters),
         {
           status: { in: STALE_SUBMISSION_STATUSES },
-          submittedAt: { lt: new Date(Date.now() - STALE_DAYS * 86400_000) },
+          submittedAt: { lt: new Date(Date.now() - STALE_STAGE_DAYS * 86400_000) },
         },
       ],
     },
@@ -165,14 +161,17 @@ export async function getReportsData(
       job: { select: { title: true, client: { select: { name: true } } } },
     },
     orderBy: { submittedAt: "asc" },
-    take: 200,
+    take: 500,
   });
+  const staleSubs = (await attachDaysInStage(earlySubs))
+    .filter((s) => s.daysInStage > STALE_STAGE_DAYS)
+    .sort((a, b) => b.daysInStage - a.daysInStage);
   const recruiterAging = staleSubs.map((s) => ({
     submissionId: s.id,
     seq: s.seq,
     status: s.status,
     submittedAt: s.submittedAt,
-    days: daysSince(s.submittedAt),
+    days: s.daysInStage,
     recruiter: s.submittedBy.fullName,
     candidate: s.candidate.fullName,
     job: s.job.title,

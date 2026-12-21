@@ -149,8 +149,6 @@ export async function listVendorRequirements(
   const db = await getScopedPrisma();
   const where: Prisma.VendorRequirementWhereInput = {};
   if (filters.status) where.status = filters.status;
-  if (filters.recruiterId?.length)
-    where.recruiterId = { in: filters.recruiterId };
   if (filters.jobId) where.jobId = filters.jobId;
 
   // Requirements whose job is in trash / erased are hidden (a trashed job's
@@ -206,6 +204,13 @@ export async function listVendorRequirements(
         ...(/^job/i.test(t) ? displaySeqs(t, "job").map((seq) => ({ job: { seq } })) : []),
       ],
     }));
+
+  // After search, which also sets AND: keep both.
+  if (filters.recruiterId?.length)
+    where.AND = [
+      ...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []),
+      requirementRecruiterWhere(filters.recruiterId),
+    ];
 
   const sort = filters.sort ?? REQUIREMENT_DEFAULT_SORT;
   const sortFn = REQUIREMENT_SORTS[sort.key] ?? REQUIREMENT_SORTS.created;
@@ -369,4 +374,15 @@ export async function requirementIdForJob(
     select: { id: true },
   });
   return r?.id ?? null;
+}
+
+/** A requirement is someone's when they're its recruiter, or assigned to its job
+ *  (older requirements and the job's other recruiters only have the assignment). */
+export function requirementRecruiterWhere(ids: string[]): Prisma.VendorRequirementWhereInput {
+  return {
+    OR: [
+      { recruiterId: { in: ids } },
+      { job: { assignments: { some: { recruiterId: { in: ids } } } } },
+    ],
+  };
 }

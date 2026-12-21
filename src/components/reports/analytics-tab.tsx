@@ -263,7 +263,7 @@ export async function AnalyticsTab({
 
       <Card
         title="Recruiter aging — stale submissions"
-        description="Submissions older than 14 days still in early pipeline stages (Submitted / Resume picked / Vendor screening / Client interview)."
+        description="Early-stage submissions (Submitted / Resume picked / Vendor screening / Client interview) with no status change for over 7 days, longest first."
       >
         {data.recruiterAging.total === 0 ? (
           <p className="rounded-md border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
@@ -279,7 +279,7 @@ export async function AnalyticsTab({
                   <Th>Candidate</Th>
                   <Th>Job · Client</Th>
                   <Th>Status</Th>
-                  <Th className="text-right">Days idle</Th>
+                  <Th className="text-right">Days in stage</Th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -304,7 +304,7 @@ export async function AnalyticsTab({
                     <Td label="Status">
                       {SUBMISSION_STATUS_LABEL[s.status]}
                     </Td>
-                    <Td label="Days idle" className="text-right tabular-nums">
+                    <Td label="Days in stage" className="text-right tabular-nums">
                       {s.days}
                     </Td>
                   </tr>

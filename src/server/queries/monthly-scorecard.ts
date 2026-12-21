@@ -1,3 +1,4 @@
+import { listPerformers, performerName } from "@/server/performers";
 import {
   startOfMonth,
   endOfMonth,
@@ -132,11 +133,9 @@ export async function getMonthlyScorecard({
   const weekIndexFor = (d: Date): number =>
     weeks.findIndex((w) => d >= w.start && d <= w.end);
 
-  // The recruiter filter shared by every per-recruiter aggregation.
-  const recruiterWhere = {
-    role: "RECRUITER" as const,
-    ...(teamId ? { teamId } : {}),
-  };
+  // The team filter shared by every per-recruiter aggregation. Any role: a
+  // team lead's or manager's submissions count too, like everywhere else.
+  const recruiterWhere = teamId ? { teamId } : {};
 
   // Status-change audit rows carry the human status LABEL in `newValue`. Match
   // case-insensitively: rows before 2026-12-19 say "Backed Out" / "Offer
@@ -144,19 +143,8 @@ export async function getMonthlyScorecard({
   const BACKED_OUT_LABEL = SUBMISSION_STATUS_LABEL.BACKED_OUT.toLowerCase();
   const OFFER_ACCEPTED_LABEL = SUBMISSION_STATUS_LABEL.OFFER_ACCEPTED.toLowerCase();
 
-  const [recruiters, submissions, rounds, statusEvents, vendorHistory] =
+  const [submissions, rounds, statusEvents, vendorHistory] =
     await Promise.all([
-      db.user.findMany({
-        where: { ...recruiterWhere, isActive: true },
-        select: {
-          id: true,
-          fullName: true,
-          empId: true,
-          team: { select: { id: true, name: true } },
-        },
-        // nulls-last so "Unassigned" recruiters sort after the named teams.
-        orderBy: [{ team: { name: "asc" } }, { fullName: "asc" }],
-      }),
       db.submission.findMany({
         where: {
           submittedAt: { gte: monthStart, lt: nextMonthStart },
@@ -238,12 +226,25 @@ export async function getMonthlyScorecard({
       }),
     ]);
 
+  // Active recruiters / team leads (zero rows for a quiet month), plus anyone
+  // else with work this month, so someone who has since left still shows in the
+  // months they worked and a past month's totals never change.
+  const monthIds = [
+    ...submissions.map((s) => s.submittedById),
+    ...rounds.map((r) => r.submission.submittedById),
+    ...statusEvents.flatMap((a) => (a.submission ? [a.submission.submittedById] : [])),
+    ...vendorHistory
+      .filter((s) => s.submittedAt >= monthStart && s.submittedAt < nextMonthStart)
+      .map((s) => s.submittedById),
+  ];
+  const recruiters = await listPerformers(db, monthIds, recruiterWhere);
+
   // Zero-seed one row per recruiter.
   const byRecruiter = new Map<string, ScorecardRow>();
   for (const r of recruiters) {
     byRecruiter.set(r.id, {
       recruiterId: r.id,
-      recruiterName: r.fullName,
+      recruiterName: performerName(r),
       empId: r.empId,
       teamId: r.team?.id ?? null,
       teamName: r.team?.name ?? null,

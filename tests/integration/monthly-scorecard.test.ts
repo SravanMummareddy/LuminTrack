@@ -39,7 +39,7 @@ const JUNE = { year: 2026, monthIndex: 5 }; // June 2026 — Jun 1 is a Monday �
  *   - placement on the V2 sub, startDate Jun 15  week2  → closure
  *  recruiterB (Beta):
  *   - Jun 5 sub to V1 (SUBMITTED)  week0  → B's own first use of V1 → new-vendor
- *  recruiterC (Alpha, INACTIVE): one June sub — must be dropped entirely.
+ *  recruiterC (Alpha, INACTIVE): one June sub — still listed, as "Rec C (left)".
  *  admin: role ADMIN — never appears.
  */
 async function seedScorecard() {
@@ -130,7 +130,7 @@ async function seedScorecard() {
   // recruiterB
   await mkSub(jobV1.id, recB.id, new Date(2026, 5, 5, 12), "SUBMITTED"); // week0, B's first V1 use
 
-  // recruiterC (inactive) — must be dropped
+  // recruiterC (inactive) — still listed for the months they worked
   await mkSub(jobV1.id, recC.id, new Date(2026, 5, 4, 12), "SUBMITTED");
 
   return { recA, recB, teamAlpha, org, db };
@@ -145,12 +145,13 @@ describe.skipIf(!dbReachable)("getMonthlyScorecard — metric bucketing", () => 
     vi.mocked(getScopedPrisma).mockResolvedValue(ids.db as never);
   });
 
-  it("shapes the month: label, 5 Mon-start weeks, only active recruiters", async () => {
+  it("shapes the month: label, 5 Mon-start weeks, everyone with work", async () => {
     const sc = await getMonthlyScorecard(JUNE);
     expect(sc.monthLabel).toBe("June 2026");
     expect(sc.weekLabels).toHaveLength(5);
-    // recruiters only (admin excluded), active only (C excluded) → A + B.
-    expect(sc.rows.map((r) => r.recruiterName).sort()).toEqual(["Rec A", "Rec B"]);
+    // Active recruiters + anyone with June work (C has left: still shown, so the
+    // month's totals don't change). The admin did nothing → not listed.
+    expect(sc.rows.map((r) => r.recruiterName).sort()).toEqual(["Rec A", "Rec B", "Rec C (left)"]);
   });
 
   it("counts recruiter A's metrics in the right weeks with correct totals", async () => {
@@ -229,11 +230,11 @@ describe.skipIf(!dbReachable)("getMonthlyScorecard — metric bucketing", () => 
 
   it("filters by team", async () => {
     const sc = await getMonthlyScorecard({ ...JUNE, teamId: ids.teamAlpha.id });
-    expect(sc.rows.map((r) => r.recruiterName)).toEqual(["Rec A"]); // B is Beta, C inactive
+    expect(sc.rows.map((r) => r.recruiterName)).toEqual(["Rec A", "Rec C (left)"]); // B is Beta
     expect(sc.rows[0]?.teamName).toBe("Alpha");
   });
 
-  it("zero-seeds every active recruiter for a month with no activity", async () => {
+  it("zero-seeds every active recruiter for a month with no activity (not who left)", async () => {
     const sc = await getMonthlyScorecard({ year: 2026, monthIndex: 6 }); // July — empty
     expect(sc.rows).toHaveLength(2);
     for (const r of sc.rows) {

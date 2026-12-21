@@ -10,6 +10,30 @@ short instead of long.
 
 ---
 
+## 2026-12-21 · The dashboard said 31 requirements, the list said 40
+
+**Situation:** The Dashboard and Reports pass of the edge-case review. "Active requirements" showed 31 but opened
+a list of 40, and dropped to 2 with "This week" even though it's labelled "Now". Clicking any number lost the date
+range. Recruiter tables never added up to the total (on prod, 34 of 120 submissions were missing), and every
+early-stage submission on prod was "stale".
+
+**Diagnosis:** The tile counted jobs with a `JobAssignment` row, filtered by job `createdAt`. But since the
+requirement merge, the list counts requirement rows, and a recruiter can be on the requirement without an
+assignment (and vice versa). Performance tables listed only active recruiters / team leads, so a manager's or a
+leaver's submissions were counted in the total but in no row. Monthly Performance also dropped leavers, which
+rewrote past months. Reports' stale list used the submit date, not the last status change.
+
+**Fix:** The tile counts the list's own rows (`activeRequirementWhere`) with no date range. A requirement is
+someone's when they're its recruiter OR assigned to its job (`requirementRecruiterWhere`, now also used by the
+list's recruiter filter). Tiles link with the same filters. `listPerformers` lists active performers plus anyone
+whose work is in the numbers, with leavers shown as "(left)". Stale = days in stage (`attachDaysInStage`) over 7.
+Recruiters can open their own scorecard.
+
+**Lesson:** A number on a dashboard is a promise about the list behind it. Build the count from the same `where`
+the list uses, and test that clicking it shows the same figure.
+
+---
+
 ## 2026-12-21 · Placements could end in 2020, or two months early
 
 **Situation:** The Placements pass of the edge-case review. End placement accepted an end date before the
