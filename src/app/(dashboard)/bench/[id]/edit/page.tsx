@@ -1,11 +1,12 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   BenchConsultantForm,
   type BenchConsultantFormValues,
 } from "@/components/bench/bench-consultant-form";
 import { updateBenchConsultant } from "@/server/actions/bench-consultants";
-import { getBenchConsultantForEdit } from "@/server/queries/bench-consultants";
+import { editBaseline } from "@/lib/edit-merge";
+import { benchEditValues, getBenchConsultantForEdit } from "@/server/queries/bench-consultants";
 import { listActiveRecruiterOptions } from "@/server/queries/org";
 import { listCandidatesForBench } from "@/server/queries/candidates";
 import { listLookupValues } from "@/server/queries/lookups";
@@ -44,6 +45,7 @@ export default async function EditBenchConsultantPage({
     listLookupValues("PROJECT_TYPE"),
   ]);
   if (!c) notFound();
+  if (c.candidate?.deletedAt || c.candidate?.erasedAt) redirect(`/bench/${id}`);
 
   const canCreds = canViewBenchCredentials(user);
   const linkedCandidate = candidates.find((x) => x.id === c.candidateId);
@@ -92,6 +94,7 @@ export default async function EditBenchConsultantPage({
         <BenchConsultantForm
           action={updateBenchConsultant}
           values={values}
+          baseline={editBaseline(benchEditValues(c, canCreds))}
           submitLabel="Save changes"
           recruiters={recruiters}
           candidates={candidates}

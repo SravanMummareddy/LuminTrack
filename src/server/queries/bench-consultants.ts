@@ -207,6 +207,9 @@ export async function getBenchConsultant(
           seq: true,
           fullName: true,
           status: true,
+          isActive: true,
+          deletedAt: true,
+          erasedAt: true,
           technology: true,
           realTimeExperienceYears: true,
         },
@@ -232,6 +235,93 @@ export async function getBenchConsultantForEdit(id: string) {
   const db = await getScopedPrisma();
   return db.benchConsultant.findUnique({
     where: { id },
-    include: { candidate: { select: { technology: true } } },
+    include: {
+      candidate: {
+        select: {
+          technology: true,
+          workAuthorization: true,
+          currentLocation: true,
+          deletedAt: true,
+          erasedAt: true,
+        },
+      },
+    },
   });
 }
+
+/** What the edit form opens with, by field name, matching what an untouched form
+ *  posts. The save action rebuilds it to see what changed in between. The portal
+ *  login is only compared for users whose form has it. */
+export function benchEditValues(
+  c: NonNullable<Awaited<ReturnType<typeof getBenchConsultantForEdit>>>,
+  canCreds: boolean,
+): Record<string, string> {
+  const noLogin = !(c.marketingEmail || c.marketingPassword || c.marketingNumber);
+  return {
+    fullName: c.fullName,
+    email: c.email ?? "",
+    phone: c.phone ?? "",
+    currentLocation: c.currentLocation ?? "",
+    workAuthorization: c.workAuthorization ?? "",
+    mVisa: c.mVisa ?? "",
+    aVisa: c.aVisa ?? "",
+    aVisa__na: c.aVisa ? "" : "1",
+    marketingExpYears: c.marketingExpYears?.toString() ?? "",
+    realTimeExpYears: c.realTimeExpYears?.toString() ?? "",
+    technology: c.candidate?.technology ?? "",
+    skills: c.skills.join(", "),
+    company: c.company ?? "",
+    projectType: c.projectType ?? "",
+    leastRateC2C: c.leastRateC2C?.toString() ?? "",
+    leastRateC2C__na: c.leastRateC2C ? "" : "1",
+    callType: c.callType ?? "",
+    payrollType: c.payrollType ?? "",
+    relocationMode: c.relocationCities ? "SPECIFIC" : c.relocation ? "ANYWHERE" : "NO",
+    relocationCities: c.relocationCities ?? "",
+    marketingStartDate: c.marketingStartDate?.toISOString().slice(0, 10) ?? "",
+    priority: c.priority,
+    marketingStatus: c.marketingStatus,
+    notes: c.notes ?? "",
+    recruiterId: c.recruiterId ?? "",
+    ...(canCreds && {
+      marketingEmail: c.marketingEmail ?? "",
+      marketingPassword: c.marketingPassword ?? "",
+      marketingNumber: c.marketingNumber ?? "",
+      credentials__na: noLogin ? "1" : "",
+    }),
+  };
+}
+
+export const BENCH_EDIT_LABEL: Record<string, string> = {
+  fullName: "Name",
+  email: "Contact email",
+  phone: "Phone",
+  currentLocation: "Current location",
+  workAuthorization: "Work authorization",
+  mVisa: "M Visa",
+  aVisa: "A Visa",
+  aVisa__na: "A Visa",
+  marketingExpYears: "Marketing experience",
+  realTimeExpYears: "Real-time experience",
+  technology: "Technology",
+  skills: "Skills",
+  reference: "Reference",
+  company: "Company",
+  projectType: "Project type",
+  leastRateC2C: "Least rate on C2C",
+  leastRateC2C__na: "Least rate on C2C",
+  callType: "Call type",
+  payrollType: "Payroll type",
+  relocation: "Relocation",
+  relocationMode: "Relocation",
+  relocationCities: "Relocation cities",
+  marketingStartDate: "Marketing start date",
+  priority: "Priority",
+  marketingStatus: "Marketing status",
+  notes: "Notes",
+  recruiterId: "Marketing recruiter",
+  marketingEmail: "Marketing credentials",
+  marketingPassword: "Marketing credentials",
+  marketingNumber: "Marketing credentials",
+  credentials__na: "Marketing credentials",
+};

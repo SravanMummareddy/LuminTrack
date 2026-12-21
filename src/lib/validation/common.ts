@@ -24,10 +24,15 @@ export const optionalUrl = z.preprocess(
   z.url("Enter a valid URL.").optional(),
 );
 
-/** Optional non-negative number — empty allowed, otherwise coerced from a string. */
+/** Optional rate — empty allowed, otherwise coerced from a string. Capped below
+ *  what the Decimal(12,2) columns hold, so a typo is a message, not a crash. */
 export const optionalNonNegativeNumber = z.preprocess(
   emptyToUndefined,
-  z.coerce.number().nonnegative("Enter 0 or a positive number.").optional(),
+  z.coerce
+    .number()
+    .nonnegative("Enter 0 or a positive number.")
+    .max(9_999_999, "That looks too high. Check the number.")
+    .optional(),
 );
 
 /** Optional positive integer — empty allowed, otherwise coerced from a string. */

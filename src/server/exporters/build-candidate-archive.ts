@@ -58,6 +58,8 @@ export async function buildCandidateArchive(
     include: {
       resumes: true,
       documents: true,
+      // The portal password stays out of downloadable files.
+      benchConsultant: { omit: { marketingPassword: true } },
       createdBy: { select: { fullName: true } },
       submissions: {
         orderBy: { submittedAt: "desc" },
@@ -109,6 +111,9 @@ export async function buildCandidateArchive(
     exportedAt: new Date().toISOString(),
   };
   zip.file("profile.json", JSON.stringify(profile, null, 2));
+
+  if (c.benchConsultant)
+    zip.file("bench.json", JSON.stringify(c.benchConsultant, null, 2));
 
   const submissions = c.submissions.map((s) => ({
     id: `SUB-${s.seq}`,

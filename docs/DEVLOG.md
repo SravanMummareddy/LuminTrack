@@ -10,6 +10,25 @@ short instead of long.
 
 ---
 
+## 2026-12-21 · Erased, except for the copy
+
+**Situation:** The Bench pass of the edge-case review. Erasing a candidate left their email, phone, notes and
+marketing login on the bench entry. Saving any bench edit could also undo a newer location on the candidate.
+
+**Diagnosis:** Both come from the same thing: the bench keeps its own copy of the person's details. Erase
+only knew about the candidate's columns, and so did the backup it takes first, so clearing the bench would
+have lost data for good. The save action pushed the bench's location to the candidate whenever they differed,
+without asking whether this user had changed it.
+
+**Fix:** The backup now includes `bench.json` (never the password), then erase scrubs the bench row. Location
+and work authorization reach the candidate only when edited here. Edits use the per-field merge, re-adding
+someone saves what was typed, "Placed" follows the placement instead of a menu, and deactivated people can't
+be benched. The shared rate field got a ceiling below what the column holds, so a typo is a message in every
+form instead of a crash.
+
+**Lesson:** Every copy of personal data needs a line in the erase path. Before deleting more, check that the
+backup covers it.
+
 ## 2026-12-21 · The same person, twice, because of a bracket
 
 **Situation:** The Candidates pass of the edge-case review. `(555) 010-2233` and `5550102233` didn't count as

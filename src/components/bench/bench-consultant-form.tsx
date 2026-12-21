@@ -10,6 +10,7 @@ import { SearchSelect } from "@/components/ui/search-select";
 import { FormSection } from "@/components/ui/form-section";
 import { NullableField, NaToggle } from "@/components/ui/nullable-field";
 import { Button } from "@/components/ui/button";
+import { EditConflictNotice } from "@/components/ui/edit-conflict-notice";
 import {
   useUnsavedChanges,
   GuardedCancel,
@@ -151,6 +152,7 @@ function initialFields(v?: BenchConsultantFormValues): Fields {
 export function BenchConsultantForm({
   action,
   values,
+  baseline: openedWith,
   submitLabel,
   recruiters,
   candidates,
@@ -162,6 +164,8 @@ export function BenchConsultantForm({
 }: {
   action: BenchAction;
   values?: BenchConsultantFormValues;
+  /** Fingerprint of the values the form opened with (edit-merge). */
+  baseline?: string;
   submitLabel: string;
   recruiters: Recruiter[];
   candidates: BenchCandidateOption[];
@@ -174,6 +178,8 @@ export function BenchConsultantForm({
 }) {
   const [state, formAction, pending] = useActionState(action, EMPTY_FORM_STATE);
   const [fields, setFields] = useState<Fields>(() => initialFields(values));
+  // Frozen with the fields: a refresh must not pair new fingerprints with old text.
+  const [baseline] = useState(openedWith);
   // React 19 post-action reset snaps controlled <select>s — remount them on each
   // response so priority / status / relocation re-sync.
   const [selectSyncKey, setSelectSyncKey] = useState(0);
@@ -228,6 +234,7 @@ export function BenchConsultantForm({
   useUnsavedChanges(dirty);
 
   const isEdit = Boolean(values);
+  const isPlaced = values?.marketingStatus === "PLACED";
   const creatingNew = fields.candidateId === NEW_CAND;
 
   // Picking an existing candidate prefills the marketing snapshot from them.
@@ -263,6 +270,7 @@ export function BenchConsultantForm({
   return (
     <form action={formAction} onInput={markDirty} className="space-y-5">
       {values && <input type="hidden" name="id" value={values.id} />}
+      {baseline && <input type="hidden" name="baseline" value={baseline} />}
 
       {/* ── 1. Consultant ───────────────────────────────────────────── */}
       <FormSection n={1} title="Consultant">
@@ -368,7 +376,7 @@ export function BenchConsultantForm({
           {/* Reference is the candidate's, not the bench's — shown read-only in the
               "From the candidate" snapshot above and submitted as-is, so the two
               can't drift (the old editable copy is what caused the mismatch). */}
-          <input type="hidden" name="reference" value={panel?.reference ?? ""} />
+          <input type="hidden" name="reference" value={panel?.reference || values?.reference || ""} />
         </div>
         <Field label="Skills" htmlFor="skills" required hint="Separate skills with commas." error={errors.skills}>
           <Input id="skills" name="skills" value={fields.skills} onChange={set("skills")} placeholder="Java, Spring Boot, AWS" />
@@ -378,9 +386,19 @@ export function BenchConsultantForm({
       {/* ── 2. Marketing profile ────────────────────────────────────── */}
       <FormSection n={2} title="Marketing profile">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Marketing status" htmlFor="marketingStatus" required error={errors.marketingStatus}>
+          <Field
+            label="Marketing status"
+            htmlFor="marketingStatus"
+            required
+            error={errors.marketingStatus}
+            hint={
+              isPlaced
+                ? "Pick On bench to market them again before the project ends."
+                : "Changes to Placed by itself when they accept an offer or join."
+            }
+          >
             <Select key={`marketingStatus-${selectSyncKey}`} id="marketingStatus" name="marketingStatus" value={fields.marketingStatus} onChange={set("marketingStatus")}>
-              {BENCH_MARKETING_STATUSES.map((s) => (<option key={s} value={s}>{BENCH_MARKETING_STATUS_LABEL[s]}</option>))}
+              {BENCH_MARKETING_STATUSES.filter((s) => s !== "PLACED" || isPlaced).map((s) => (<option key={s} value={s}>{BENCH_MARKETING_STATUS_LABEL[s]}</option>))}
             </Select>
           </Field>
           <Field label="Priority" htmlFor="priority" required error={errors.priority}>
@@ -489,7 +507,9 @@ export function BenchConsultantForm({
         being marketed; <span className="font-medium">Placed</span> / <span className="font-medium">Off bench</span> are not.
       </p>
 
-      {state.error || errors.form ? (
+      {state.editConflict ? (
+        <EditConflictNotice state={state} href={cancelHref} pending={pending} />
+      ) : state.error || errors.form ? (
         <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
           {state.error ?? errors.form}
         </p>

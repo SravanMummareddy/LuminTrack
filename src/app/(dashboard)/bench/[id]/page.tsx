@@ -47,6 +47,9 @@ export default async function BenchConsultantDetailPage({
   const c = await getBenchConsultant(id, { includeCredentials: canCreds });
   if (!c) notFound();
   const doNotContact = c.candidate?.status === "DO_NOT_CONTACT";
+  const isTrashed = Boolean(c.candidate?.deletedAt);
+  const isInactive = c.candidate?.isActive === false;
+  const canMarket = !doNotContact && !isTrashed && !isInactive;
 
   const timeline = await getTimelineFor("CONSULTANT", id);
 
@@ -92,7 +95,7 @@ export default async function BenchConsultantDetailPage({
         title={c.fullName}
         description={formatBenchConsultantDisplayId(c)}
       >
-        {c.candidate && (
+        {c.candidate && !isTrashed && !isInactive && (
           <Link
             href={`/vendor-portal?submitCandidateId=${c.candidate.id}`}
             className={buttonClass("primary")}
@@ -101,7 +104,7 @@ export default async function BenchConsultantDetailPage({
             Submit to a requirement
           </Link>
         )}
-        {c.candidate && canManageRequirements(user) && (
+        {c.candidate && !isTrashed && !isInactive && canManageRequirements(user) && (
           <Link
             href={`/bench/${c.id}/quick-submit`}
             className={buttonClass("secondary")}
@@ -110,9 +113,11 @@ export default async function BenchConsultantDetailPage({
             Quick submit
           </Link>
         )}
-        <Link href={`/bench/${c.id}/edit`} className={buttonClass("secondary")}>
-          Edit
-        </Link>
+        {!isTrashed && (
+          <Link href={`/bench/${c.id}/edit`} className={buttonClass("secondary")}>
+            Edit
+          </Link>
+        )}
         {(c.marketingStatus === "ACTIVE" || c.marketingStatus === "PAUSED") && (
           <form action={removeFromBench}>
             <input type="hidden" name="id" value={c.id} />
@@ -121,7 +126,7 @@ export default async function BenchConsultantDetailPage({
             </button>
           </form>
         )}
-        {c.marketingStatus === "PLACED" && !doNotContact && (
+        {c.marketingStatus === "PLACED" && canMarket && (
           <form action={remarketConsultant}>
             <input type="hidden" name="id" value={c.id} />
             <button type="submit" className={buttonClass("secondary")}>
@@ -129,7 +134,7 @@ export default async function BenchConsultantDetailPage({
             </button>
           </form>
         )}
-        {c.marketingStatus === "INACTIVE" && !doNotContact && (
+        {c.marketingStatus === "INACTIVE" && canMarket && (
           <form action={remarketConsultant}>
             <input type="hidden" name="id" value={c.id} />
             <button type="submit" className={buttonClass("primary")}>
@@ -146,7 +151,12 @@ export default async function BenchConsultantDetailPage({
         <Badge tone={BENCH_MARKETING_STATUS_TONE[c.marketingStatus]}>
           {BENCH_MARKETING_STATUS_LABEL[c.marketingStatus]}
         </Badge>
-        {doNotContact && <Badge tone="red">Do not contact</Badge>}
+        {isTrashed ? (
+          <Badge tone="amber">{c.candidate?.erasedAt ? "Erased" : "In trash"}</Badge>
+        ) : (
+          isInactive && <Badge tone="slate">Inactive</Badge>
+        )}
+        {doNotContact && !c.candidate?.erasedAt && <Badge tone="red">Do not contact</Badge>}
         {c.candidate ? (
           <Link
             href={`/candidates/${c.candidate.id}`}
