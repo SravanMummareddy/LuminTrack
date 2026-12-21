@@ -320,7 +320,7 @@ export const GLOSSARY: GlossaryTerm[] = [
     label: "Backed out",
     category: "Statuses",
     definition:
-      "The candidate withdrew after being selected or offered — distinct from Rejected, which is the client saying no.",
+      "The deal fell through before the person started, whether the candidate, client or vendor pulled out. Someone who started and then left is an ended placement instead.",
   },
   {
     term: "on_hold",

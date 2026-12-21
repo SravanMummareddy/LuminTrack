@@ -5,6 +5,7 @@ import { BackLink } from "@/components/ui/back-link";
 import { ExternalLink, Pencil } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
+import { backoutSummary } from "@/lib/backout";
 import { SubmissionStatusForm } from "@/components/submissions/submission-status-form";
 import { SubmissionResumeWaiver } from "@/components/submissions/submission-resume-waiver";
 import { InterviewRoundsManager } from "@/components/interviews/interview-rounds-manager";
@@ -161,6 +162,19 @@ export default async function SubmissionDetailPage({
           submissionId={submission.id}
           status={submission.status}
           stageDates={stageDates}
+          candidateName={submission.candidate.fullName}
+          dueDate={
+            submission.status === "JOINED"
+              ? (submission.placement?.startDate ?? submission.actualJoinDate)
+              : submission.expectedJoinDate
+          }
+          canBackOutJoined={
+            submission.status === "JOINED" &&
+            (!submission.placement || submission.placement.status === "ACTIVE")
+          }
+          canUndoBackout={
+            submission.status === "BACKED_OUT" && submission.backedOutFrom !== null
+          }
           rounds={submission.interviewRounds.map((r) => ({
             interviewType: r.interviewType,
             result: r.result,
@@ -278,6 +292,19 @@ export default async function SubmissionDetailPage({
             </dt>
             <dd className="mt-0.5 whitespace-pre-wrap text-sm text-slate-800">
               {submission.duplicateReason}
+            </dd>
+          </div>
+        )}
+
+        {submission.status === "BACKED_OUT" && (
+          <div className="mt-5">
+            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+              Backed out
+            </dt>
+            <dd className="mt-0.5 whitespace-pre-wrap text-sm text-slate-800">
+              {backoutSummary(submission.backedOutBy, submission.backoutReason)}
+              {submission.backedOutAt && ` · ${formatDate(submission.backedOutAt)}`}
+              {submission.backoutNote && `\n${submission.backoutNote}`}
             </dd>
           </div>
         )}

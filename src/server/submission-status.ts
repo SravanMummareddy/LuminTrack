@@ -13,16 +13,24 @@ import type {
   ActivityAction,
   SubmissionStatus,
   InterviewResult,
+  JobStatus,
 } from "@/generated/prisma/enums";
 import type { Tx } from "@/server/db";
 import { logActivity } from "@/server/activity";
-import { syncBenchOnPlacement } from "@/server/bench-lifecycle";
-import { hasAcceptedOfferTx, syncRequirementsTx } from "@/server/job-write";
+import { hasOtherCommitment, syncBenchOnPlacement } from "@/server/bench-lifecycle";
+import { syncRequirementsTx } from "@/server/job-write";
 import {
+  isPositionGone,
+  NO_BACKOUT,
+  type BackoutInput,
+} from "@/lib/backout";
+import {
+  backOutPlacement,
   ensurePlacementOnJoined,
   terminatePlacementOnRevert,
+  wasRevertedPlacement,
 } from "@/server/placement-lifecycle";
-import { SUBMISSION_STATUS_LABEL, SUBMISSION_STAGE_INDEX } from "@/lib/labels";
+import { JOB_STATUS_LABEL, SUBMISSION_STATUS_LABEL, SUBMISSION_STAGE_INDEX } from "@/lib/labels";
 import {
   resolveCouplingTarget,
   advanceBlock,
@@ -91,8 +99,10 @@ export async function applySubmissionStatus(
     actualJoinDate?: Date | null;
     /** SB-6: a backward correction — changes the audit wording only. */
     backward?: boolean;
+    /** Who / why / when — required by the callers when `next` is BACKED_OUT. */
+    backout?: BackoutInput | null;
   },
-): Promise<{ placementSeq: number | null; reopened: boolean }> {
+): Promise<{ placementSeq: number | null; jobNow: JobStatus | null }> {
   const prev = submission.status;
 
   // §C2: expected join date attaches to OFFER_ACCEPTED, actual to JOINED; a
@@ -111,6 +121,7 @@ export async function applySubmissionStatus(
       // the dedicated column the detail page reads.
       ...(next === "REJECTED" ? { rejectionReason: opts.note ?? null } : {}),
       ...joinDates,
+      ...backoutColumns(prev, next, opts.backout ?? null),
     },
   });
 
@@ -144,6 +155,24 @@ export async function applySubmissionStatus(
     });
     placementSeq = placement.placementSeq;
   } else if (
+    next === "BACKED_OUT" &&
+    submission.placement &&
+    (submission.placement.status === "ACTIVE" ||
+      // Moved back off Joined first, then backed out: that revert "terminated"
+      // it, but the person never started. A real termination is left alone.
+      (await wasRevertedPlacement(tx, submission.placement.id)))
+  ) {
+    await backOutPlacement(tx, {
+      placementId: submission.placement.id,
+      wasReverted: submission.placement.status !== "ACTIVE",
+      candidateId: submission.candidateId,
+      candidateFullName: submission.candidate.fullName,
+      candidateStatus: submission.candidate.status,
+      reason: opts.reason ?? null,
+      note: opts.note ?? null,
+      performedById: opts.actorId,
+    });
+  } else if (
     prev === "JOINED" &&
     next !== "JOINED" &&
     submission.placement &&
@@ -160,16 +189,35 @@ export async function applySubmissionStatus(
     });
   }
 
-  const reopened = await syncOfferSideEffects(tx, {
+  const jobNow = await syncOfferSideEffects(tx, {
     prev,
     next,
     candidateId: submission.candidateId,
     jobId: submission.jobId,
     candidateName: submission.candidate.fullName,
     actorId: opts.actorId,
+    positionGone: isPositionGone(opts.backout?.reason),
   });
 
-  return { placementSeq, reopened };
+  return { placementSeq, jobNow };
+}
+
+/** The who / why / when columns a status change writes: filled on the way into
+ *  BACKED_OUT, wiped on the way out, untouched otherwise. */
+export function backoutColumns(
+  prev: SubmissionStatus,
+  next: SubmissionStatus,
+  b: BackoutInput | null,
+) {
+  if (next === "BACKED_OUT")
+    return {
+      backedOutBy: b?.by ?? null,
+      backoutReason: b?.reason ?? null,
+      backoutNote: b?.note ?? null,
+      backedOutAt: b?.date ?? new Date(),
+      backedOutFrom: prev,
+    };
+  return prev === "BACKED_OUT" ? NO_BACKOUT : {};
 }
 
 /** The outcome of coupling an interview result to the submission status. */
@@ -298,7 +346,8 @@ export async function reconcileSubmissionStage(
 
 /**
  * PF-7 side effects of moving onto / off an accepted offer. Shared by the single
- * status change and the bulk path. Returns true when it reopened the requirement.
+ * status change and the bulk path. Returns the requirement's new status when a
+ * Filled one had to change, else null.
  */
 export async function syncOfferSideEffects(
   tx: Tx,
@@ -309,8 +358,10 @@ export async function syncOfferSideEffects(
     jobId: string;
     candidateName: string;
     actorId: string;
+    /** The client / vendor no longer has the position, so don't reopen it. */
+    positionGone?: boolean;
   },
-): Promise<boolean> {
+): Promise<JobStatus | null> {
   // PF-7: an accepted (even verbal) offer takes a bench consultant off the
   // active bench right away; backing out of the offer puts them back. JOINED
   // and its revert are handled by the placement lifecycle above.
@@ -321,34 +372,53 @@ export async function syncOfferSideEffects(
       marketingStatus: "PLACED",
       performedById: a.actorId,
     });
-  else if (a.prev === "OFFER_ACCEPTED" && !OFFER.includes(a.next))
+  else if (
+    a.prev === "OFFER_ACCEPTED" &&
+    !OFFER.includes(a.next) &&
+    !(await hasOtherCommitment(tx, a.candidateId))
+  )
     await syncBenchOnPlacement(tx, {
       candidateId: a.candidateId,
       marketingStatus: "ACTIVE",
       performedById: a.actorId,
     });
 
-  // PF-7: a requirement closed as Filled on the offer reopens when the offer
-  // falls through and nobody else holds an offer on it.
-  if (OFFER.includes(a.prev) && !OFFER.includes(a.next)) {
-    const job = await tx.job.findUnique({
-      where: { id: a.jobId },
-      select: { status: true },
-    });
-    if (job?.status === "FILLED" && !(await hasAcceptedOfferTx(tx, a.jobId))) {
-      await tx.job.update({ where: { id: a.jobId }, data: { status: "OPEN" } });
-      await syncRequirementsTx(tx, a.jobId, "OPEN");
-      await logActivity(tx, {
-        entityType: "JOB",
-        action: "JOB_UPDATED",
-        description: `Status changed from Filled to Open — ${a.candidateName}'s offer fell through`,
-        oldValue: "Filled",
-        newValue: "Open",
-        performedById: a.actorId,
-        jobId: a.jobId,
-      });
-      return true;
-    }
-  }
-  return false;
+  // PF-7: a requirement closed as Filled reopens when an offer falls through and
+  // a seat is free again. If the position itself is gone there's nothing to
+  // refill, so it becomes Cancelled — unless someone else still holds a seat.
+  if (!OFFER.includes(a.prev) || OFFER.includes(a.next)) return null;
+  const job = await tx.job.findUnique({
+    where: { id: a.jobId },
+    select: { status: true, positions: true, deletedAt: true },
+  });
+  if (job?.status !== "FILLED" || job.deletedAt) return null;
+  const held = await tx.submission.count({
+    where: {
+      jobId: a.jobId,
+      OR: [
+        { status: "OFFER_ACCEPTED" },
+        // Joined, and hasn't since left.
+        { status: "JOINED", placement: null },
+        { status: "JOINED", placement: { status: { in: ["ACTIVE", "EXTENDED"] } } },
+      ],
+    },
+  });
+  if (a.positionGone ? held > 0 : held >= Math.max(1, job.positions ?? 1))
+    return null;
+
+  const to: JobStatus = a.positionGone ? "CANCELLED" : "OPEN";
+  await tx.job.update({ where: { id: a.jobId }, data: { status: to } });
+  // Requirements only cancel from Open, so a Filled one passes through it.
+  await syncRequirementsTx(tx, a.jobId, "OPEN");
+  if (to === "CANCELLED") await syncRequirementsTx(tx, a.jobId, to);
+  await logActivity(tx, {
+    entityType: "JOB",
+    action: "JOB_UPDATED",
+    description: `Status changed from Filled to ${JOB_STATUS_LABEL[to]} — ${a.candidateName}'s offer fell through${a.positionGone ? " and the position is gone" : ""}`,
+    oldValue: "Filled",
+    newValue: JOB_STATUS_LABEL[to],
+    performedById: a.actorId,
+    jobId: a.jobId,
+  });
+  return to;
 }

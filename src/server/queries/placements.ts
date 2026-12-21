@@ -1,5 +1,4 @@
 import type { Prisma } from "@/generated/prisma/client";
-import type { PlacementStatus } from "@/generated/prisma/enums";
 import { getScopedPrisma } from "@/lib/session";
 import { canViewFinancials, type Viewer } from "@/lib/permissions";
 import {
@@ -13,7 +12,6 @@ import { listPageSize } from "@/server/page-size";
 
 export type PlacementListFilters = {
   q?: string;
-  status?: PlacementStatus;
   clientId?: string[];
   recruiterId?: string[];
   /** Filters on the placement start date (when the assignment began). */
@@ -107,14 +105,26 @@ function maskRatesForViewer<
   };
 }
 
-export async function listPlacements(
+/** Midnight (UTC) tomorrow — a start date from here on hasn't happened yet.
+ *  Someone starting today counts as started. */
+function startOfTomorrow(): Date {
+  const d = new Date();
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1));
+}
+
+/** The page's filters (search, client, recruiter, start date) for placements. */
+function placementWhere(
   filters: PlacementListFilters,
-  viewer: PlacementViewer,
-) {
-  const PAGE_SIZE = await listPageSize();
-  const db = await getScopedPrisma();
-  const where: Prisma.PlacementWhereInput = {};
-  if (filters.status) where.status = filters.status;
+  view: "active" | "ended",
+): Prisma.PlacementWhereInput {
+  const where: Prisma.PlacementWhereInput =
+    view === "ended"
+      ? { status: { in: ["ENDED", "TERMINATED"] } }
+      : {
+          status: { in: ["ACTIVE", "EXTENDED"] },
+          // Marked Joined ahead of day one → "Starting soon", not working yet.
+          NOT: { status: "ACTIVE", startDate: { gte: startOfTomorrow() } },
+        };
   if (filters.clientId?.length) where.job = { clientId: { in: filters.clientId } };
   if (filters.recruiterId?.length)
     where.submission = { submittedById: { in: filters.recruiterId } };
@@ -128,6 +138,150 @@ export async function listPlacements(
         { job: { title: { contains: t, mode: "insensitive" } } },
       ],
     }));
+  return where;
+}
+
+/** The same filters for the two submission-backed views. */
+function dealWhere(
+  filters: PlacementListFilters,
+  view: "starting" | "backed_out",
+): Prisma.SubmissionWhereInput {
+  const and: Prisma.SubmissionWhereInput[] = [
+    view === "backed_out"
+      ? { status: "BACKED_OUT" }
+      : {
+          OR: [
+            { status: "OFFER_ACCEPTED" },
+            {
+              status: "JOINED",
+              placement: { status: "ACTIVE", startDate: { gte: startOfTomorrow() } },
+            },
+          ],
+        },
+  ];
+  if (filters.clientId?.length) and.push({ job: { clientId: { in: filters.clientId } } });
+  if (filters.recruiterId?.length)
+    and.push({ submittedById: { in: filters.recruiterId } });
+  const range = filters.startedRange;
+  if (range?.gte || range?.lte)
+    and.push({
+      OR: [
+        { placement: { startDate: range } },
+        { placement: null, expectedJoinDate: range },
+      ],
+    });
+  for (const t of searchTerms(filters.q))
+    and.push({
+      OR: [
+        { candidate: { fullName: { contains: t, mode: "insensitive" } } },
+        { job: { title: { contains: t, mode: "insensitive" } } },
+      ],
+    });
+  return { AND: and };
+}
+
+/** Rows per view under the current filters, for the tab counts. */
+export async function countPlacementViews(filters: PlacementListFilters) {
+  const db = await getScopedPrisma();
+  const [active, starting, backed_out, ended] = await Promise.all([
+    db.placement.count({ where: placementWhere(filters, "active") }),
+    db.submission.count({ where: dealWhere(filters, "starting") }),
+    db.submission.count({ where: dealWhere(filters, "backed_out") }),
+    db.placement.count({ where: placementWhere(filters, "ended") }),
+  ]);
+  return { active, starting, backed_out, ended };
+}
+
+/** People due to start (soonest first) or deals that fell through (latest first). */
+export async function listDeals(
+  filters: PlacementListFilters,
+  view: "starting" | "backed_out",
+) {
+  const PAGE_SIZE = await listPageSize();
+  const db = await getScopedPrisma();
+  // ponytail: loads the whole view and sorts here, because the due date comes
+  // from the placement or the submission. Fine for hundreds of rows; store a
+  // single due date if this ever reaches thousands.
+  const raw = await db.submission.findMany({
+    where: dealWhere(filters, view),
+    select: {
+      id: true,
+      status: true,
+      expectedJoinDate: true,
+      backedOutBy: true,
+      backoutReason: true,
+      backoutNote: true,
+      backedOutAt: true,
+      backedOutFrom: true,
+      updatedAt: true,
+      candidate: { select: { fullName: true, deletedAt: true, erasedAt: true } },
+      submittedBy: { select: { fullName: true } },
+      placement: { select: { id: true, startDate: true } },
+      job: {
+        select: {
+          title: true,
+          status: true,
+          deletedAt: true,
+          erasedAt: true,
+          client: { select: { name: true } },
+          vendorRequirements: {
+            where: { status: "OPEN" },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: { id: true },
+          },
+        },
+      },
+    },
+  });
+  const today = new Date().toISOString().slice(0, 10);
+  const all = raw.map(({ placement, expectedJoinDate, updatedAt, ...s }) => {
+    // An accepted offer goes by the date on the offer, even if an older
+    // placement row exists from an earlier join.
+    const dueDate =
+      s.status === "OFFER_ACCEPTED"
+        ? expectedJoinDate
+        : (placement?.startDate ?? expectedJoinDate);
+    const req = s.job.vendorRequirements[0];
+    return {
+      ...s,
+      placementId: s.status === "OFFER_ACCEPTED" ? null : (placement?.id ?? null),
+      dueDate,
+      overdue:
+        view === "starting" &&
+        dueDate !== null &&
+        dueDate.toISOString().slice(0, 10) < today,
+      canUndo: s.backedOutFrom !== null,
+      // Only while the requirement can actually take someone new.
+      refillHref:
+        req && s.job.status === "OPEN" && !s.job.deletedAt
+          ? `/vendor-portal/${req.id}/convert`
+          : null,
+      sortAt:
+        view === "starting"
+          ? (dueDate?.getTime() ?? Infinity)
+          : -(s.backedOutAt ?? updatedAt).getTime(),
+    };
+  });
+  all.sort((a, b) => (a.sortAt < b.sortAt ? -1 : a.sortAt > b.sortAt ? 1 : a.id < b.id ? -1 : 1));
+  const total = all.length;
+  const page = Math.min(
+    Math.max(1, filters.page ?? 1),
+    Math.max(1, Math.ceil(total / PAGE_SIZE)),
+  );
+  return { rows: all.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total, page };
+}
+
+export type DealRow = Awaited<ReturnType<typeof listDeals>>["rows"][number];
+
+export async function listPlacements(
+  filters: PlacementListFilters,
+  viewer: PlacementViewer,
+  view: "active" | "ended",
+) {
+  const PAGE_SIZE = await listPageSize();
+  const db = await getScopedPrisma();
+  const where = placementWhere(filters, view);
 
   const sort = filters.sort ?? PLACEMENT_DEFAULT_SORT;
   const sortFn = PLACEMENT_SORTS[sort.key] ?? PLACEMENT_SORTS.start;
@@ -203,6 +357,12 @@ export async function getPlacement(id: string) {
           seq: true,
           submittedById: true,
           submittedBy: { select: { id: true, fullName: true } },
+          status: true,
+          backedOutBy: true,
+          backoutReason: true,
+          backoutNote: true,
+          backedOutAt: true,
+          backedOutFrom: true,
         },
       },
       replacementSubmission: {

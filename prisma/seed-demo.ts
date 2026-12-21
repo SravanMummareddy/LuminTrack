@@ -1436,6 +1436,17 @@ async function main() {
 
         rejectionReason:
           finalStatus === "REJECTED" ? pick(REJECTION_REASONS) : null,
+        ...(finalStatus === "BACKED_OUT"
+          ? {
+              ...pick([
+                { backedOutBy: "CANDIDATE", backoutReason: "ANOTHER_OFFER" },
+                { backedOutBy: "CANDIDATE", backoutReason: "COUNTER_OFFER" },
+                { backedOutBy: "CLIENT", backoutReason: "POSITION_CANCELLED" },
+              ] as const),
+              backedOutAt: lastTime,
+              backedOutFrom: "OFFER_ACCEPTED" as const,
+            }
+          : {}),
         submissionNotes: chance(0.4) ? pick(SUBMISSION_NOTES) : null,
         // Commercial terms carried from the requirement (slight per-candidate
         // variance on pay), so the submission mirrors what it was scoped against.

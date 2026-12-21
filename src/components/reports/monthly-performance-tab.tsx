@@ -65,10 +65,29 @@ export async function MonthlyPerformanceTab({
 
       <ScorecardGrid scorecard={scorecard} />
 
+      {scorecard.companyBackouts.length > 0 && (
+        <p className="text-sm text-slate-600">
+          <span className="font-medium text-slate-700">
+            Client and vendor backouts (not counted above):
+          </span>{" "}
+          {scorecard.companyBackouts
+            .map(
+              (c) =>
+                `${c.recruiterName} ${[
+                  c.client && `${c.client} client`,
+                  c.vendor && `${c.vendor} vendor`,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}`,
+            )
+            .join(" · ")}
+        </p>
+      )}
+
       <p className="text-xs text-slate-500">
         Submissions are counted on the submission date; Interviews on the
         scheduled date; Backouts on the date the candidate backed out; Closures
-        on the date the offer was accepted; New vendors when the company first
+        on the date the offer was accepted, unless the deal later backed out; New vendors when the company first
         ever submits to a vendor (credited to whoever made that first
         submission).
       </p>

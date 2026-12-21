@@ -54,6 +54,7 @@ npm run test:e2e:report     # open the last HTML report
 | `bulk-adversarial` | multi-select across MIXED states — bulk Hold then Reject move only eligible rows, terminals untouched, honest counts (asserted vs DB) |
 | `enforcement` | server *enforces* auth: recruiter `POST /api/export/full` →403, admin →200, `GET /api/cron/backup` →401 without the secret |
 | `cascade` | JOINED → placement ACTIVE + candidate PLACED; revert → placement TERMINATED + candidate AVAILABLE (asserted vs DB) |
+| `backouts` | Starting soon → Backed out (who + why required) → Undo, as manager and recruiter; Joined → placement BACKED_OUT, not Ended; inline status menu opens the same popup |
 
 ## Notes
 

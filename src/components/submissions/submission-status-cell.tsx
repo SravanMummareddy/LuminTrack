@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Select, Textarea } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
+import { BackoutDialog } from "@/components/placements/backout-dialog";
 import { OfferCloseDialog } from "@/components/submissions/offer-close-dialog";
 import type { OfferClose } from "@/lib/form-state";
 import { changeSubmissionStatus } from "@/server/actions/submissions";
@@ -34,11 +35,14 @@ const labelClass = "mb-1 block text-xs font-medium text-slate-500";
 export function SubmissionStatusCell({
   submissionId,
   status,
+  candidateName,
 }: {
   submissionId: string;
+  candidateName: string;
   status: SubmissionStatus;
 }) {
   const [open, setOpen] = useState(false);
+  const [backingOut, setBackingOut] = useState(false);
   const [selected, setSelected] = useState<SubmissionStatus>(status);
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
@@ -114,7 +118,14 @@ export function SubmissionStatusCell({
             <Select
               id="inline-status"
               value={selected}
-              onChange={(e) => setSelected(e.target.value as SubmissionStatus)}
+              onChange={(e) => {
+                const next = e.target.value as SubmissionStatus;
+                // Backing out needs who and why, so it has its own popup.
+                if (next === "BACKED_OUT" && status !== "BACKED_OUT") {
+                  setOpen(false);
+                  setBackingOut(true);
+                } else setSelected(next);
+              }}
             >
               {SUBMISSION_STATUSES.map((s) => (
                 <option key={s} value={s}>
@@ -178,6 +189,13 @@ export function SubmissionStatusCell({
           </Button>
         </div>
       </Dialog>
+      {backingOut && (
+        <BackoutDialog
+          submissionId={submissionId}
+          name={candidateName}
+          onClose={() => setBackingOut(false)}
+        />
+      )}
       {offerClose && (
         <OfferCloseDialog offer={offerClose} onClose={() => setOfferClose(null)} />
       )}

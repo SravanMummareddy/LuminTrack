@@ -25,6 +25,7 @@ import {
   advanceBlock,
   type RoundLite,
 } from "@/lib/submission-flow";
+import { BackoutDialog, UndoBackoutButton } from "@/components/placements/backout-dialog";
 import { StatusPipeline } from "@/components/submissions/status-pipeline";
 import { Confetti } from "@/components/ui/confetti";
 import { EMPTY_FORM_STATE } from "@/lib/form-state";
@@ -70,6 +71,10 @@ export function SubmissionStatusForm({
   status,
   stageDates,
   rounds = [],
+  candidateName,
+  dueDate = null,
+  canBackOutJoined = false,
+  canUndoBackout = false,
 }: {
   submissionId: string;
   status: SubmissionStatus;
@@ -78,6 +83,13 @@ export function SubmissionStatusForm({
   /** SB-5: interview/screening records, so the control can pre-empt a blocked
    *  advance (the server enforces the same gate). */
   rounds?: RoundLite[];
+  candidateName: string;
+  /** When they're due to start (for the backout popup). */
+  dueDate?: Date | string | null;
+  /** Joined, and the placement hasn't been extended or ended. */
+  canBackOutJoined?: boolean;
+  /** Backed out with the earlier status on record, so Undo can restore it. */
+  canUndoBackout?: boolean;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   // Set when a submit was fired from an open dialog, so we hold the dialog open
@@ -335,12 +347,26 @@ export function SubmissionStatusForm({
             {SUBMISSION_STATUS_LABEL[status]}
           </span>
           .{" "}
-          {prevStage && (
+          {canUndoBackout ? (
+            <UndoBackoutButton submissionId={submissionId} name={candidateName} />
+          ) : prevStage && (
             <>
               <button type="button" className={linkClass} onClick={openCorrect}>
                 Move back a stage
               </button>{" "}
               to reopen or correct it.
+            </>
+          )}
+          {canBackOutJoined && (
+            <>
+              {" "}Never started?{" "}
+              <button
+                type="button"
+                className={linkClass}
+                onClick={() => openDialog("backed_out", "BACKED_OUT")}
+              >
+                Mark as backed out
+              </button>
             </>
           )}
         </p>
@@ -527,45 +553,12 @@ export function SubmissionStatusForm({
       )}
 
       {dialog === "backed_out" && (
-        <Dialog
-          open
+        <BackoutDialog
+          submissionId={submissionId}
+          name={candidateName}
+          dueDate={dueDate}
           onClose={cancelDialog}
-          title="Mark as backed out"
-          description="The candidate withdrew after being selected or offered."
-        >
-          <div className="space-y-3">
-            <div>
-              <label htmlFor="noteBacked" className={labelClass}>
-                Note
-              </label>
-              <Textarea
-                id="noteBacked"
-                rows={2}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Optional — what happened?"
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={cancelDialog}
-                disabled={isPending}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                variant="danger"
-                onClick={confirmDialog}
-                disabled={isPending}
-              >
-                {isPending ? "Saving…" : "Mark backed out"}
-              </Button>
-            </div>
-          </div>
-        </Dialog>
+        />
       )}
 
       {dialog === "advance" && (

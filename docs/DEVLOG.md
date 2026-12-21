@@ -10,6 +10,18 @@ short instead of long.
 
 ---
 
+## 2026-12-21 · "Someone backed out before day one" — a missing state, not a missing tab
+
+**Situation.** Pilot feedback: a placement is processed, the person is waiting to start, then the candidate or company pulls out. The user asked for a new tab. On prod the one real case read as "Terminated · Other · Submission status reverted to Offer Accepted", as if the person had worked for two weeks.
+
+**Diagnosis.** `BACKED_OUT` already existed on Submission, but Joined offered no way to reach it, so people stepped back a stage first and the placement was "terminated". Walking the edge cases from each user's side turned up more: a cancelled position would *reopen* the requirement; one of two seats falling through left it Filled; losing one deal put a person back on the bench while they were placed in another; Undo dropped a Joined person to Client interview; the scorecard counted undone and repeated backouts, and still credited the closure; and a start that slips a week had no control except "backed out".
+
+**Fix.** Who / why / when live on the Submission (a backout can happen before a placement exists), `PlacementStatus.BACKED_OUT` keeps the planned start date, and `backedOutFrom` makes Undo exact. Every route (Placements, submission page, inline menu, bulk) opens the same popup. `syncOfferSideEffects` counts free seats and handles a position that is gone. The scorecard counts by the submission's *current* state. Placements got tabs: Active · Starting soon · Backed out · Ended.
+
+**Lesson.** When users describe a status that "looks wrong", find the state they had no way to express. And when a report counts log events, check it against current state, or every correction gets counted as a new event.
+
+---
+
 ## 2026-12-21 · "Give team leads user management" — one permission was hiding a privilege escalation
 
 **Situation.** The pilot owner wanted team leads to add users, and recruiters to get more oversight. On paper that is a few more rows in `RolePermission`.

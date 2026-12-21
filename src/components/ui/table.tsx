@@ -83,6 +83,11 @@ export const cardLink =
 export const titleClamp =
   "md:line-clamp-2 md:w-max md:max-w-[20rem] md:whitespace-normal";
 
+/** Pins a row's action cell to the right edge on desktop, so its buttons stay in
+ *  view when a wide table scrolls sideways. Use on both the `<Th>` and `<Td>`. */
+export const pinnedActions =
+  "md:sticky md:right-0 md:bg-white md:text-right md:shadow-[inset_1px_0_0_#e2e8f0] [tr:hover>&]:md:bg-slate-50";
+
 /** Add to a secondary interactive child inside a `cardLink` row to keep it
  *  clickable on mobile. Pairs with the `cardLink` overlay above. */
 export const cardLinkRaise = "relative z-20";

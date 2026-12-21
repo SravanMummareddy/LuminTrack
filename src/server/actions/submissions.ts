@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type {
   ActivityAction,
+  JobStatus,
   SubmissionStatus,
 } from "@/generated/prisma/enums";
 import { getScopedPrisma, requireUser } from "@/lib/session";
@@ -30,7 +31,17 @@ import { rateChainWarnings } from "@/lib/rates";
 import { formatDate } from "@/lib/format";
 import type { FormState } from "@/lib/form-state";
 import { createSubmissionRecord } from "@/server/submission-create";
-import { applySubmissionStatus, syncOfferSideEffects } from "@/server/submission-status";
+import {
+  applySubmissionStatus,
+  backoutColumns,
+  syncOfferSideEffects,
+} from "@/server/submission-status";
+import {
+  backoutSummary,
+  isPositionGone,
+  parseBackout,
+  type BackoutInput,
+} from "@/lib/backout";
 import { notifyNewSubmission } from "@/server/notify";
 import {
   collectSubmissionGates,
@@ -587,22 +598,46 @@ export async function changeSubmissionStatus(
   if (backward && !d.note?.trim())
     return { error: "Add a reason to move this submission back a stage." };
 
+  // Backed out = they never started. It always records who and why, and is
+  // refused once the placement shows they did work.
+  let backout: BackoutInput | null = null;
+  if (next === "BACKED_OUT") {
+    if (prev === "JOINED" && submission.placement && submission.placement.status !== "ACTIVE")
+      return {
+        error:
+          submission.placement.status === "EXTENDED"
+            ? "This placement was extended, so they did start work. Use End placement instead."
+            : "This placement has already ended, so it can't be backed out.",
+      };
+    const b = parseBackout(formData);
+    if (!b.success)
+      return {
+        error: "Say who backed out and why.",
+        fieldErrors: toFieldErrors(b.error),
+      };
+    backout = b.data;
+  }
+
   // The reason category only applies to the Rejected / On Hold outcomes.
-  const reason =
-    next === "REJECTED" || next === "ON_HOLD" ? (d.reason ?? null) : null;
+  const reason = backout
+    ? backoutSummary(backout.by, backout.reason)
+    : next === "REJECTED" || next === "ON_HOLD"
+      ? (d.reason ?? null)
+      : null;
 
   // Surfaced in the success toast — set when JOINED creates/reactivates a placement.
   let placementSeq: number | null = null;
-  let reopened = false;
+  let jobNow: JobStatus | null = null;
 
   // The status update + audit + placement lifecycle all run through the shared
   // transition so this manual path and the round-driven coupling stay identical.
   await db.$transaction(async (tx) => {
-    ({ placementSeq, reopened } = await applySubmissionStatus(tx, submission, next, {
+    ({ placementSeq, jobNow } = await applySubmissionStatus(tx, submission, next, {
       actorId: user.id,
       note: d.note ?? null,
       reason,
-      eventAt: d.eventAt ?? null,
+      eventAt: backout?.date ?? d.eventAt ?? null,
+      backout,
       expectedJoinDate: d.expectedJoinDate ?? null,
       actualJoinDate: d.actualJoinDate ?? null,
       backward,
@@ -614,6 +649,7 @@ export async function changeSubmissionStatus(
   revalidatePath(`/jobs/${submission.jobId}`);
   revalidatePath(`/candidates/${submission.candidateId}`);
   revalidatePath("/vendor-portal", "layout");
+  revalidatePath("/placements", "layout");
 
   // PF-7: offer to close the requirement on the accepted offer.
   let offerClose: FormState["offerClose"];
@@ -641,9 +677,11 @@ export async function changeSubmissionStatus(
       description:
         placementSeq != null
           ? `Placement PLC-${String(placementSeq).padStart(3, "0")} created — set its rates next.`
-          : reopened
+          : jobNow === "OPEN"
             ? "The requirement was reopened — the offer fell through."
-            : undefined,
+            : jobNow === "CANCELLED"
+              ? "The requirement was marked Cancelled — the position is gone."
+              : undefined,
     },
   };
 }
@@ -670,7 +708,7 @@ function isBulkStatusTarget(value: string): value is BulkStatusTarget {
   return (BULK_STATUS_TARGETS as readonly string[]).includes(value);
 }
 
-export type BulkStatusResult = { changed: number; skipped: number };
+export type BulkStatusResult = { changed: number; skipped: number; error?: string };
 
 /**
  * Bulk status change from the submissions list. Deliberately limited to the safe
@@ -700,6 +738,15 @@ export async function bulkChangeSubmissionStatus(
     return { changed: 0, skipped: ids.length };
   const next = target as SubmissionStatus;
 
+  // One who / why / when for the whole selection.
+  let backout: BackoutInput | null = null;
+  if (next === "BACKED_OUT") {
+    const b = parseBackout(formData);
+    if (!b.success)
+      return { changed: 0, skipped: ids.length, error: "Say who backed out and why." };
+    backout = b.data;
+  }
+
   const submissions = await db.submission.findMany({
     where: { id: { in: ids } },
     select: {
@@ -716,8 +763,9 @@ export async function bulkChangeSubmissionStatus(
     next === "REJECTED" ? "CANDIDATE_REJECTED" : "SUBMISSION_STATUS_CHANGED";
   // REJECTED / ON_HOLD carry an optional preset reason category, mirroring the
   // single-status form.
-  const reason =
-    next === "REJECTED" || next === "ON_HOLD"
+  const reason = backout
+    ? backoutSummary(backout.by, backout.reason)
+    : next === "REJECTED" || next === "ON_HOLD"
       ? String(formData.get("reason") ?? "").trim() || null
       : null;
 
@@ -735,7 +783,7 @@ export async function bulkChangeSubmissionStatus(
       // so bulk can never flip a row past its lifecycle hooks on a stale snapshot.
       const res = await tx.submission.updateMany({
         where: { id: s.id, status: s.status },
-        data: { status: next },
+        data: { status: next, ...backoutColumns(s.status, next, backout) },
       });
       if (res.count === 0) return false;
       await logActivity(tx, {
@@ -745,6 +793,8 @@ export async function bulkChangeSubmissionStatus(
         oldValue: SUBMISSION_STATUS_LABEL[s.status],
         newValue: SUBMISSION_STATUS_LABEL[next],
         reason,
+        note: backout?.note ?? null,
+        eventAt: backout?.date ?? null,
         performedById: user.id,
         submissionId: s.id,
       });
@@ -755,6 +805,7 @@ export async function bulkChangeSubmissionStatus(
         jobId: s.jobId,
         candidateName: s.candidate.fullName,
         actorId: user.id,
+        positionGone: isPositionGone(backout?.reason),
       });
       return true;
     });

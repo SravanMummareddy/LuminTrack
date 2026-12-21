@@ -83,7 +83,11 @@ const COLUMNS: Column[] = [
     sortKey: "status",
     defaultVisible: true,
     render: (s) => (
-      <SubmissionStatusCell submissionId={s.id} status={s.status} />
+      <SubmissionStatusCell
+        submissionId={s.id}
+        status={s.status}
+        candidateName={s.candidate.fullName}
+      />
     ),
   },
   {

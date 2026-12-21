@@ -36,6 +36,7 @@ function makeTx(opts: {
       >(opts.createImpl ?? (() => Promise.resolve({ id: "new-placement", seq: 7 }))),
       count: vi.fn().mockResolvedValue(opts.activeCount ?? 0),
     },
+    submission: { count: vi.fn().mockResolvedValue(0) },
     // Bench lifecycle sync — defaults to "no linked bench record" so the sync
     // no-ops and these placement-focused tests stay unaffected.
     benchConsultant: {

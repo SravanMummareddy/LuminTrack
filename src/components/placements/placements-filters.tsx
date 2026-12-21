@@ -1,9 +1,8 @@
 import { FilterBar, type FilterDef } from "@/components/ui/filter-bar";
-import { PLACEMENT_STATUSES, PLACEMENT_STATUS_LABEL } from "@/lib/labels";
 
 /**
- * Placement list filters as the shared pill `FilterBar`. Status defaults to
- * ACTIVE (the param is absent for the default); "All statuses" widens it.
+ * Placement list filters as the shared pill `FilterBar`. Status is the tabs
+ * above it, so it isn't repeated here.
  */
 export function PlacementsFilters({
   clients,
@@ -13,18 +12,7 @@ export function PlacementsFilters({
   recruiters: { id: string; fullName: string }[];
 }) {
   const filters: FilterDef[] = [
-    {
-      kind: "select",
-      param: "status",
-      label: "Status",
-      primary: true,
-      defaultValue: "ACTIVE",
-      options: [
-        { value: "all", label: "All statuses" },
-        ...PLACEMENT_STATUSES.map((s) => ({ value: s, label: PLACEMENT_STATUS_LABEL[s] })),
-      ],
-    },
-    { kind: "date", label: "Started", primary: true },
+    { kind: "date", label: "Start date", primary: true },
     {
       kind: "select",
       param: "clientId",

@@ -69,6 +69,28 @@ enum PlacementStatus {
   EXTENDED
   ENDED
   TERMINATED
+  // The deal fell through before the person started (never worked).
+  BACKED_OUT
+}
+
+enum BackoutParty {
+  CANDIDATE
+  CLIENT
+  VENDOR
+}
+
+enum BackoutReason {
+  ANOTHER_OFFER
+  COUNTER_OFFER
+  PERSONAL
+  POSITION_CANCELLED
+  BUDGET_CUT
+  CHOSE_SOMEONE_ELSE
+  BACKGROUND_CHECK
+  LOST_REQUIREMENT
+  PAPERWORK
+  RATE
+  OTHER
 }
 
 enum PlacementEndReason {
@@ -961,6 +983,13 @@ model Submission {
   // when status flips to JOINED.
   expectedJoinDate    DateTime?
   actualJoinDate      DateTime?
+  // Set only while status is BACKED_OUT; cleared when it is undone. Null on
+  // backouts recorded before 2026-12-21. `backedOutFrom` is what Undo restores.
+  backedOutBy         BackoutParty?
+  backoutReason       BackoutReason?
+  backoutNote         String?
+  backedOutAt         DateTime?
+  backedOutFrom       SubmissionStatus?
   // "Résumé not required" waiver — set when a submission is intentionally made
   // without a résumé (marked by the submitter or an admin). While set, the
   // submission drops off the "missing résumé" worklist. Cleared automatically if
