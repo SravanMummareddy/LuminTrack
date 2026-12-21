@@ -24,7 +24,8 @@ export function OfferCloseDialog({
   const router = useRouter();
   const { toast } = useToast();
   const [start, setStart] = useState(offer.expectedStart ?? "");
-  const [estimated, setEstimated] = useState(true);
+  // On Joined the date is the real start, not a guess.
+  const [estimated, setEstimated] = useState(!offer.joined);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -49,11 +50,11 @@ export function OfferCloseDialog({
     <Dialog
       open
       onClose={onClose}
-      title="Offer accepted — close the requirement?"
-      description={`${offer.candidateName} accepted the offer for "${offer.jobTitle}". Mark it Filled so it leaves the open list.`}
+      title={offer.joined ? "Joined. Close the requirement?" : "Offer accepted — close the requirement?"}
+      description={`${offer.candidateName} ${offer.joined ? "joined" : "accepted the offer for"} "${offer.jobTitle}". Mark it Filled so it leaves the open list.`}
     >
       <label htmlFor="offer-start" className="text-sm font-medium text-slate-700">
-        Expected start date
+        {offer.joined ? "Start date" : "Expected start date"}
       </label>
       <div className="mt-1.5 flex items-center gap-3">
         <DateField id="offer-start" value={start} onChange={setStart} className="flex-1" />
@@ -66,10 +67,12 @@ export function OfferCloseDialog({
           Estimated
         </label>
       </div>
-      <p className="mt-1.5 text-xs text-slate-500">
-        A rough date is fine — update it once the start is confirmed. The placement is
-        created on &ldquo;Mark joined&rdquo;.
-      </p>
+      {!offer.joined && (
+        <p className="mt-1.5 text-xs text-slate-500">
+          A rough date is fine — update it once the start is confirmed. The placement is
+          created on &ldquo;Mark joined&rdquo;.
+        </p>
+      )}
       {error && <p className="mt-3 text-sm text-rose-600">{error}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <Button type="button" variant="secondary" size="sm" onClick={onClose}>

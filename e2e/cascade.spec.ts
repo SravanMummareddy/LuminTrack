@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { keepRequirementOpen } from "./helpers";
 import {
   arrangeOfferAccepted,
   getPlacementStatusForSubmission,
@@ -23,6 +24,7 @@ test.describe("JOINED placement cascade (admin)", () => {
   test("Mark joined creates a placement + places the candidate; revert unwinds it", async ({
     page,
   }) => {
+    await keepRequirementOpen(page);
     const { subId, candidateId } = await arrangeOfferAccepted();
 
     await page.goto(`/submissions/${subId}`);

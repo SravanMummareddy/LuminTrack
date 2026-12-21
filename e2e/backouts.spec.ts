@@ -6,7 +6,7 @@ import {
   getPlacementStatusForSubmission,
   getSubmissionStatuses,
 } from "./db";
-import { AUTH_FILES } from "./helpers";
+import { AUTH_FILES, keepRequirementOpen } from "./helpers";
 
 /**
  * Backouts: someone accepted (or was even marked Joined) but never started.
@@ -57,6 +57,7 @@ test.describe("Placement backouts", () => {
   }
 
   test("already Joined: warns when the start date has passed, keeps it off Ended", async ({ page }) => {
+    await keepRequirementOpen(page);
     const { subId, candidateName } = await arrangeOfferAccepted();
     await page.goto(`/submissions/${subId}`);
     await page.getByRole("button", { name: "Mark joined", exact: true }).click();

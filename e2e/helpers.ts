@@ -52,3 +52,14 @@ export async function login(
 export function uniqueSuffix(): string {
   return `${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
 }
+
+/** Marking someone Joined on an open requirement asks whether to mark it Filled.
+ *  Tests that aren't about that answer "Keep it open" whenever it shows up. */
+export async function keepRequirementOpen(
+  page: import("@playwright/test").Page,
+) {
+  const ask = page.getByRole("dialog", { name: /Close the requirement\?/ });
+  await page.addLocatorHandler(ask, () =>
+    ask.getByRole("button", { name: "Keep it open" }).click(),
+  );
+}

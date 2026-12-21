@@ -10,9 +10,12 @@ import { FormSection } from "@/components/ui/form-section";
 import { NullableField } from "@/components/ui/nullable-field";
 import { updatePlacement } from "@/server/actions/placements";
 import { EMPTY_FORM_STATE } from "@/lib/form-state";
+import { EditConflictNotice } from "@/components/ui/edit-conflict-notice";
 
 export type PlacementEditData = {
   id: string;
+  /** Fingerprint of the values the form opens with (edit-merge). */
+  baseline: string;
   startDate: Date;
   endDate: Date | null;
   billRate: number;
@@ -129,6 +132,7 @@ function EditForm({
   return (
     <form action={formAction} className="space-y-4">
       <input type="hidden" name="id" value={placement.id} />
+      <input type="hidden" name="baseline" value={placement.baseline} />
 
       <FormSection n={1} title="Dates">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -169,7 +173,7 @@ function EditForm({
           </>
         ) : (
           <p className="rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600">
-            Only admins or the submitting recruiter can edit rates.
+            Only managers, team leads or the recruiter who submitted them can change the rates.
           </p>
         )}
       </FormSection>
@@ -200,7 +204,9 @@ function EditForm({
         </Field>
       </FormSection>
 
-      {state.error && (
+      {state.editConflict ? (
+        <EditConflictNotice state={state} href={`/placements/${placement.id}`} pending={pending} />
+      ) : state.error && (
         <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
           {state.error}
         </p>

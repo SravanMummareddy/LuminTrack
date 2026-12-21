@@ -21,12 +21,15 @@ export function ExtensionHistory({
   placementId,
   extensions,
   currentEnd,
+  currentRates,
   canManageRates,
   canExtend,
 }: {
   placementId: string;
   extensions: ExtensionItem[];
   currentEnd: Date | null;
+  /** Today's rates, to warn when new ones would lose money. */
+  currentRates?: { bill: number; pay: number } | null;
   canManageRates: boolean;
   canExtend: boolean;
 }) {
@@ -75,6 +78,7 @@ export function ExtensionHistory({
           <ExtendForm
             placementId={placementId}
             defaultStart={currentEnd}
+            currentRates={currentRates ?? null}
             canManageRates={canManageRates}
             onDone={() => setOpen(false)}
           />
@@ -87,11 +91,13 @@ export function ExtensionHistory({
 function ExtendForm({
   placementId,
   defaultStart,
+  currentRates,
   canManageRates,
   onDone,
 }: {
   placementId: string;
   defaultStart: Date | null;
+  currentRates: { bill: number; pay: number } | null;
   canManageRates: boolean;
   onDone: () => void;
 }) {
@@ -104,6 +110,11 @@ function ExtendForm({
   }, [state.ok, onDone]);
 
   const errors = state.fieldErrors ?? {};
+  const [bill, setBill] = useState("");
+  const [pay, setPay] = useState("");
+  const newBill = bill === "" ? currentRates?.bill : Number(bill);
+  const newPay = pay === "" ? currentRates?.pay : Number(pay);
+  const negative = newBill != null && newPay != null && newBill > 0 && newPay > newBill;
   const startDefault = defaultStart ? defaultStart.toISOString().slice(0, 10) : "";
 
   return (
@@ -142,6 +153,8 @@ function ExtendForm({
               type="number"
               step="0.01"
               min="0"
+              value={bill}
+              onChange={(e) => setBill(e.target.value)}
             />
           </Field>
           <Field
@@ -155,9 +168,19 @@ function ExtendForm({
               type="number"
               step="0.01"
               min="0"
+              value={pay}
+              onChange={(e) => setPay(e.target.value)}
             />
           </Field>
         </div>
+      )}
+      {negative && (
+        <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Pay is above bill, so the margin would be negative.
+        </p>
+      )}
+      {canManageRates && (
+        <p className="text-xs text-slate-500">Rate changes are recorded in the activity timeline.</p>
       )}
       <Field label="Note" htmlFor="note" error={errors.note}>
         <Textarea

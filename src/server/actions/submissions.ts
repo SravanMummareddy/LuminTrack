@@ -711,7 +711,8 @@ export async function changeSubmissionStatus(
 
   // PF-7: offer to close the requirement on the accepted offer.
   let offerClose: FormState["offerClose"];
-  if (next === "OFFER_ACCEPTED" && canManageRequirements(user)) {
+  // Also on Joined, for a deal that skipped Offer accepted or kept it open then.
+  if ((next === "OFFER_ACCEPTED" || next === "JOINED") && canManageRequirements(user)) {
     const job = await db.job.findUnique({
       where: { id: submission.jobId },
       select: { status: true },
@@ -721,9 +722,11 @@ export async function changeSubmissionStatus(
         jobId: submission.jobId,
         jobTitle: submission.job.title,
         candidateName: submission.candidate.fullName,
-        expectedStart: d.expectedJoinDate
-          ? d.expectedJoinDate.toISOString().slice(0, 10)
-          : null,
+        expectedStart:
+          (next === "JOINED" ? d.actualJoinDate : d.expectedJoinDate)
+            ?.toISOString()
+            .slice(0, 10) ?? null,
+        joined: next === "JOINED",
       };
   }
   return {

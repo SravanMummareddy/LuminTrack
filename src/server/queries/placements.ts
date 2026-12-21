@@ -510,3 +510,70 @@ export async function getReplacementCandidates(opts: {
     },
   });
 }
+
+const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
+
+/** What the edit form opens with, by field name, matching what an untouched
+ *  form posts. Rates only for someone who can edit them (others never see the
+ *  inputs, so the form doesn't post them). */
+export function placementEditValues(
+  p: {
+    startDate: Date;
+    endDate: Date | null;
+    billRate: Prisma.Decimal | number;
+    payRate: Prisma.Decimal | number;
+    clientPoNumber: string | null;
+    invoiceRef: string | null;
+    onsiteManagerName: string | null;
+    onsiteManagerEmail: string | null;
+    organisation: string | null;
+    teamLead: string | null;
+    interviewDate: Date | null;
+    placementDate: Date | null;
+    remarks: string | null;
+  },
+  withRates: boolean,
+): Record<string, string> {
+  const na = (v: unknown) => (v == null || v === "" ? "1" : "");
+  return {
+    startDate: day(p.startDate),
+    endDate: day(p.endDate),
+    endDate__na: na(p.endDate),
+    ...(withRates ? { billRate: String(Number(p.billRate)), payRate: String(Number(p.payRate)) } : {}),
+    clientPoNumber: p.clientPoNumber ?? "",
+    clientPoNumber__na: na(p.clientPoNumber),
+    invoiceRef: p.invoiceRef ?? "",
+    invoiceRef__na: na(p.invoiceRef),
+    onsiteManagerName: p.onsiteManagerName ?? "",
+    onsiteManagerName__na: na(p.onsiteManagerName),
+    onsiteManagerEmail: p.onsiteManagerEmail ?? "",
+    onsiteManagerEmail__na: na(p.onsiteManagerEmail),
+    organisation: p.organisation ?? "",
+    organisation__na: na(p.organisation),
+    teamLead: p.teamLead ?? "",
+    teamLead__na: na(p.teamLead),
+    interviewDate: day(p.interviewDate),
+    interviewDate__na: na(p.interviewDate),
+    placementDate: day(p.placementDate),
+    placementDate__na: na(p.placementDate),
+    remarks: p.remarks ?? "",
+  };
+}
+
+export const PLACEMENT_EDIT_LABEL: Record<string, string> = Object.fromEntries(
+  Object.entries({
+    startDate: "Start date",
+    endDate: "End date",
+    billRate: "Bill rate",
+    payRate: "Pay rate",
+    clientPoNumber: "Client PO #",
+    invoiceRef: "Invoice ref",
+    onsiteManagerName: "Onsite manager",
+    onsiteManagerEmail: "Onsite manager email",
+    organisation: "Organisation",
+    teamLead: "Lead",
+    interviewDate: "Date of interview",
+    placementDate: "Date of placement",
+    remarks: "Remarks",
+  }).flatMap(([k, v]) => [[k, v], [`${k}__na`, v]]),
+);

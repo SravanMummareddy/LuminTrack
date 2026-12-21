@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { arrangeSubmissionMix, closeDb, getSubmissionStatuses } from "./db";
-import { AUTH_FILES } from "./helpers";
+import { AUTH_FILES, keepRequirementOpen } from "./helpers";
 
 /** Submission edge cases found in the 2026-12-21 section audit. */
 test.describe("Submission edge cases", () => {
@@ -65,6 +65,7 @@ test.describe("Submission edge cases", () => {
   });
 
   test("the list popup offers only valid moves and asks for dates", async ({ page }) => {
+    await keepRequirementOpen(page);
     const { token, rows } = await arrangeSubmissionMix(["SUBMITTED", "OFFER_ACCEPTED", "ON_HOLD"]);
     const now = async (i: number) => (await getSubmissionStatuses([rows[i].subId]))[rows[i].subId];
     const dialog = page.getByRole("dialog", { name: "Update status" });
