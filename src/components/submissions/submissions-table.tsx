@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Table, Th, Td, cardLink, cardLinkRaise } from "@/components/ui/table";
+import { Table, Th, Td, cardLink, cardLinkRaise, titleClamp } from "@/components/ui/table";
 import { SortableHeader } from "@/components/ui/sortable-header";
 import { MobileSort } from "@/components/ui/mobile-sort";
 import { ColumnsMenu } from "@/components/ui/columns-menu";
@@ -95,7 +95,8 @@ const COLUMNS: Column[] = [
       <Td label="Job">
         <Link
           href={`/jobs/${s.job.id}`}
-          className={`${cardLinkRaise} text-slate-700 hover:underline`}
+          title={s.job.title}
+          className={`${cardLinkRaise} ${titleClamp} text-slate-700 hover:underline`}
         >
           {s.job.title}
           {deletedSuffix(s.job)}

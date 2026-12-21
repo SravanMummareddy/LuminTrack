@@ -76,6 +76,12 @@ export function Table({
 export const cardLink =
   "before:absolute before:inset-0 before:z-10 before:content-[''] md:before:content-none";
 
+/** Requirement titles: size to the text up to a cap, then wrap to two lines, so
+ *  one long title can't stretch the column. `w-max` stops the table squeezing
+ *  short titles onto two lines. Pair with a `title` attribute for the overflow. */
+export const titleClamp =
+  "md:line-clamp-2 md:w-max md:max-w-[20rem] md:whitespace-normal";
+
 /** Add to a secondary interactive child inside a `cardLink` row to keep it
  *  clickable on mobile. Pairs with the `cardLink` overlay above. */
 export const cardLinkRaise = "relative z-20";
