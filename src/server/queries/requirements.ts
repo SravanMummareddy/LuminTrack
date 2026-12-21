@@ -10,6 +10,7 @@ import type {
   JobSourceType,
 } from "@/generated/prisma/enums";
 import {
+  displaySeqs,
   searchTerms,
   type SortDir,
   type SortState,
@@ -141,14 +142,6 @@ function flatten<
   };
 }
 
-/** "VPR-2649" or "2649" finds that requirement; "JOB-…" its job. */
-function seqMatches(term: string): Prisma.VendorRequirementWhereInput[] {
-  const m = /^(vpr|job)?[-\s]*(\d+)$/i.exec(term);
-  const seq = m ? Number(m[2]) : NaN;
-  if (!m || seq > 2_147_483_647) return []; // past Postgres Int, Prisma throws
-  return m[1]?.toLowerCase() === "job" ? [{ job: { seq } }] : [{ seq }];
-}
-
 export async function listVendorRequirements(
   filters: VendorRequirementFilters,
 ) {
@@ -208,7 +201,9 @@ export async function listVendorRequirements(
         { vendorRecruiterName: { contains: t, mode: "insensitive" } },
         { job: { client: { name: { contains: t, mode: "insensitive" } } } },
         { job: { vendor: { name: { contains: t, mode: "insensitive" } } } },
-        ...seqMatches(t),
+        ...displaySeqs(t, "vpr").map((seq) => ({ seq })),
+        // A bare number means the VPR id users see, so only "JOB-…" looks here.
+        ...(/^job/i.test(t) ? displaySeqs(t, "job").map((seq) => ({ job: { seq } })) : []),
       ],
     }));
 

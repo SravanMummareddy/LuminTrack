@@ -87,6 +87,10 @@ const COLUMNS: Column[] = [
         submissionId={s.id}
         status={s.status}
         candidateName={s.candidate.fullName}
+        rounds={s.interviewRounds}
+        placement={s.placement}
+        dueDate={s.placement?.startDate ?? s.expectedJoinDate}
+        canUndoBackout={Boolean(s.backedOutFrom)}
       />
     ),
   },

@@ -263,6 +263,15 @@ export function advanceBlock(
 ): string | null {
   if (!isForwardAdvance(prev, next)) return null;
 
+  // Offers only follow a selection — not Submitted, Rejected, On hold….
+  // Exception: someone who backed out can still join after all.
+  if (
+    !(prev === "BACKED_OUT" && next === "JOINED") &&
+    SUBMISSION_STAGE_INDEX[next] > SUBMISSION_STAGE_INDEX.SELECTED &&
+    !["SELECTED", "OFFER_RELEASED", "OFFER_ACCEPTED"].includes(prev)
+  )
+    return "Mark the candidate selected before moving to an offer.";
+
   // Enter-gates: the stage's record must exist.
   if (next === "VENDOR_SCREENING_CALL" && !latestOfType(rounds, "VENDOR_SCREENING"))
     return "Add the vendor screening round first.";
@@ -360,6 +369,25 @@ export function branchActions(status: SubmissionStatus): SubmissionStatus[] {
 }
 
 /**
+ * Why Hold / Reject / Backed out isn't allowed from `prev`, or null. A joined
+ * person has a placement, so they leave through Backed out or End placement,
+ * which record who and why; a plain "Rejected" would end it silently.
+ */
+export function branchBlock(
+  prev: SubmissionStatus,
+  next: SubmissionStatus,
+): string | null {
+  if (next !== "ON_HOLD" && next !== "REJECTED" && next !== "BACKED_OUT")
+    return null;
+  if (branchActions(prev).includes(next)) return null;
+  if (prev === "JOINED")
+    return next === "BACKED_OUT"
+      ? null
+      : "They already joined. Mark them backed out if they never started, or end the placement if they left.";
+  return `A submission that's ${SUBMISSION_STATUS_LABEL[prev].toLowerCase()} can't be changed to ${SUBMISSION_STATUS_LABEL[next].toLowerCase()}.`;
+}
+
+/**
  * Whether a status change is a forward move to a later pipeline stage. Branch
  * outcomes (Hold / Reject / Backed out) and backward corrections are NOT advances.
  */
@@ -385,4 +413,57 @@ export function resumeFlag(s: {
 }): ResumeFlag {
   if (s.candidateResumeId || s.resumeBlobUrl) return "attached";
   return s.resumeWaivedAt ? "waived" : "missing";
+}
+
+export type StatusMoves = {
+  /** The usual next step. `blocked` says what has to be recorded first. */
+  next: { status: SubmissionStatus; blocked: string | null } | null;
+  branches: SubmissionStatus[];
+  /** One stage back, as a correction. */
+  back: SubmissionStatus | null;
+  /** On hold / Rejected: the stages it can go back to. An interview stage is
+   *  offered only when there's a round for it. */
+  reopen: SubmissionStatus[];
+};
+
+/** Everything the list's status popup may offer from `status`. Dates are asked
+ *  for in the popup itself, so a missing one doesn't block here. */
+export function statusMoves(
+  status: SubmissionStatus,
+  rounds: RoundLite[],
+): StatusMoves {
+  if (status === "ON_HOLD" || status === "REJECTED")
+    return {
+      next: null,
+      branches: branchActions(status),
+      back: null,
+      reopen: [
+        "SUBMITTED",
+        "RESUME_PICKED",
+        ...(latestOfType(rounds, "VENDOR_SCREENING")
+          ? (["VENDOR_SCREENING_CALL"] as const)
+          : []),
+        ...(latestClientRound(rounds) ? (["CLIENT_INTERVIEW"] as const) : []),
+      ],
+    };
+  const advance = primaryAdvance(status);
+  const blocked =
+    advance &&
+    advanceBlock(status, advance.next, rounds, {
+      hasExpectedJoinDate: true,
+      hasActualJoinDate: true,
+    });
+  return {
+    next: advance && {
+      status: advance.next,
+      // Many skip vendor screening, and adding either round moves them on.
+      blocked:
+        blocked && status === "RESUME_PICKED"
+          ? "Add a vendor screening or client interview round to move them on."
+          : blocked,
+    },
+    branches: branchActions(status),
+    back: previousStage(status),
+    reopen: [],
+  };
 }

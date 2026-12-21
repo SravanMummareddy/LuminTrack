@@ -42,6 +42,7 @@ import {
 } from "@/server/job-write";
 import { EDIT_FIELD_LABEL, loadRequirementEdit } from "@/server/requirement-edit";
 import { mergeEdit } from "@/lib/edit-merge";
+import { editConflict } from "@/server/edit-conflict";
 import type { JobStatus } from "@/generated/prisma/enums";
 import type { Tx } from "@/server/db";
 import { JOB_STATUS_LABEL, CANDIDATE_STATUS_LABEL } from "@/lib/labels";
@@ -108,31 +109,6 @@ async function assignRecruiterTx(
   });
 }
 
-/** Both people changed the same field: say who and what, and let this one decide.
- *  No fieldErrors: those move focus to the field, away from the choice. */
-async function editConflict(
-  db: Awaited<ReturnType<typeof getScopedPrisma>>,
-  jobId: string,
-  requirementId: string,
-  fields: string[],
-): Promise<FormState> {
-  const last = await db.activity.findFirst({
-    where: {
-      OR: [
-        { jobId, action: "JOB_UPDATED" },
-        { requirementId, action: "REQUIREMENT_UPDATED" },
-      ],
-    },
-    orderBy: { createdAt: "desc" },
-    select: { performedBy: { select: { fullName: true } } },
-  });
-  const who = last?.performedBy?.fullName ?? "Someone";
-  return {
-    error: `${who} changed this requirement while you were editing.`,
-    editConflict: fields.map((f) => EDIT_FIELD_LABEL[f] ?? f),
-  };
-}
-
 /**
  * Phase 2 (requirement merge): ONE form saves the Job and its requirement
  * together. Create when no `requirementId` is posted, else edit both rows. The
@@ -169,7 +145,18 @@ export async function saveRequirement(
       latest.editable,
     );
     if (conflicts.length && formData.get("overwrite") !== "1")
-      return editConflict(db, latest.jobId, requirementId, conflicts);
+      return editConflict(
+        db,
+        "requirement",
+        {
+          OR: [
+            { jobId: latest.jobId, action: "JOB_UPDATED" },
+            { requirementId, action: "REQUIREMENT_UPDATED" },
+          ],
+        },
+        conflicts,
+        EDIT_FIELD_LABEL,
+      );
   } else if (existingJobId) {
     savedJob = await db.job.findFirst({
       where: { id: existingJobId, deletedAt: null },

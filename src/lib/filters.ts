@@ -122,6 +122,15 @@ export function searchTerms(q?: string): string[] {
     : [];
 }
 
+/** The number in a typed display ID: "SUB-042", "sub 42" or bare "42" → [42].
+ *  Another prefix, or a number past Postgres Int (Prisma throws) → []. */
+export function displaySeqs(term: string, prefix: string): number[] {
+  const m = /^([a-z]+)?[-\s]*(\d+)$/i.exec(term.trim());
+  if (!m || (m[1] && m[1].toLowerCase() !== prefix)) return [];
+  const seq = Number(m[2]);
+  return seq <= 2_147_483_647 ? [seq] : [];
+}
+
 /** Parses a `?page=` value into a 1-based page number (defaults to 1). */
 export function parsePage(value: string | undefined): number {
   const n = Number(value);
