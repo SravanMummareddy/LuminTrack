@@ -113,7 +113,7 @@ function flattenRow(s: RawSubmissionRow) {
  * Attach `daysInStage` to each row with ONE batched audit query over the given
  * submission ids (no N+1 — mirrors the time-in-stage walk in reports.ts).
  */
-async function attachDaysInStage<T extends { id: string; submittedAt: Date }>(
+export async function attachDaysInStage<T extends { id: string; submittedAt: Date }>(
   rows: T[],
 ): Promise<(T & { daysInStage: number })[]> {
   const db = await getScopedPrisma();

@@ -1,12 +1,9 @@
 import { getScopedPrisma } from "@/lib/session";
-import {
-  buildJobWhere,
-  buildSubmissionWhere,
-  daysSince,
-  PERFORMANCE_ROLES,
-  type AnalyticsFilters,
-} from "@/lib/analytics";
-import type { JobStatus, SubmissionStatus } from "@/generated/prisma/enums";
+import type { Prisma } from "@/generated/prisma/client";
+import { buildSubmissionWhere, daysSince, type AnalyticsFilters } from "@/lib/analytics";
+import type { SubmissionStatus } from "@/generated/prisma/enums";
+import { listPerformers, performerName } from "@/server/performers";
+import { requirementRecruiterWhere } from "@/server/queries/requirements";
 
 /**
  * Every metric the Dashboard (spec §9.1) renders, computed in three queries:
@@ -15,13 +12,13 @@ import type { JobStatus, SubmissionStatus } from "@/generated/prisma/enums";
  */
 export async function getDashboardData(filters: AnalyticsFilters) {
   const db = await getScopedPrisma();
-  const [jobs, submissions, recruiters] = await Promise.all([
-    db.job.findMany({
-      where: buildJobWhere(filters),
-      select: {
-        status: true,
-        _count: { select: { assignments: true } },
-      },
+  // The submission filters without the date range: a round counts when it's
+  // scheduled in the window, like the Interviews list and Monthly Performance.
+  const { dateRange, ...undated } = filters;
+  const [reqs, submissions, interviewCount] = await Promise.all([
+    db.vendorRequirement.findMany({
+      where: activeRequirementWhere(filters),
+      select: { job: { select: { status: true } } },
     }),
     db.submission.findMany({
       where: buildSubmissionWhere(filters),
@@ -31,34 +28,22 @@ export async function getDashboardData(filters: AnalyticsFilters) {
         _count: { select: { interviewRounds: true } },
       },
     }),
-    db.user.findMany({
-      // Same performer universe as the Recruiters page and Reports
-      // (PERFORMANCE_ROLES) — a submitting manager/team lead is ranked too.
-      where: { isActive: true, role: { in: PERFORMANCE_ROLES } },
-      select: { id: true, fullName: true },
-      orderBy: { fullName: "asc" },
+    db.interviewRound.count({
+      where: {
+        scheduledAt: { not: null, ...dateRange },
+        submission: buildSubmissionWhere(undated),
+      },
     }),
   ]);
+  const recruiters = await listPerformers(db, submissions.map((s) => s.submittedById));
 
-  // ── Jobs ──
-  // "Active" = OPEN/ON_HOLD jobs that have at least one recruiter assigned.
-  // Excludes bulk-imported iLabor reqs no one has picked up yet.
-  // `openJobs`/`onHoldJobs` mirror the same assigned-only scope so the
-  // dashboard subtitle ("X open · Y on hold") sums to the headline.
-  const isActive = (j: { status: JobStatus; _count: { assignments: number } }) =>
-    (j.status === "OPEN" || j.status === "ON_HOLD") && j._count.assignments > 0;
-  const activeJobs = jobs.filter(isActive).length;
-  const openJobs = jobs.filter((j) => isActive(j) && j.status === "OPEN").length;
-  const onHoldJobs = jobs.filter((j) => isActive(j) && j.status === "ON_HOLD").length;
+  // ── Requirements ── live now, so the date range doesn't apply.
+  const openJobs = reqs.filter((r) => r.job.status === "OPEN").length;
+  const onHoldJobs = reqs.length - openJobs;
 
   // ── Submissions ──
   const subStatusCount = (s: SubmissionStatus) =>
     submissions.filter((x) => x.status === s).length;
-
-  const interviewCount = submissions.reduce(
-    (sum, s) => sum + s._count.interviewRounds,
-    0,
-  );
 
   // ── Recruiter-wise performance ──
   const recruiterPerf = recruiters
@@ -66,7 +51,7 @@ export async function getDashboardData(filters: AnalyticsFilters) {
       const own = submissions.filter((s) => s.submittedById === r.id);
       return {
         id: r.id,
-        fullName: r.fullName,
+        fullName: performerName(r),
         submissions: own.length,
         interviews: own.reduce((sum, s) => sum + s._count.interviewRounds, 0),
         selected: own.filter((s) => s.status === "SELECTED").length,
@@ -81,7 +66,7 @@ export async function getDashboardData(filters: AnalyticsFilters) {
     });
 
   return {
-    activeJobs,
+    activeJobs: reqs.length,
     openJobs,
     onHoldJobs,
     totalSubmissions: submissions.length,
@@ -92,6 +77,20 @@ export async function getDashboardData(filters: AnalyticsFilters) {
     rejected: subStatusCount("REJECTED"),
     onHold: subStatusCount("ON_HOLD"),
     recruiterPerf,
+  };
+}
+
+/** Open and on-hold requirements, as the Requirements list counts them
+ *  (`?status=OPEN,ON_HOLD` plus the same client / vendor / recruiter filters). */
+export function activeRequirementWhere(f: AnalyticsFilters): Prisma.VendorRequirementWhereInput {
+  return {
+    job: {
+      deletedAt: null,
+      status: { in: ["OPEN", "ON_HOLD"] },
+      ...(f.clientId?.length ? { clientId: { in: f.clientId } } : {}),
+      ...(f.vendorId?.length ? { vendorId: { in: f.vendorId } } : {}),
+    },
+    ...(f.recruiterId?.length ? { AND: [requirementRecruiterWhere(f.recruiterId)] } : {}),
   };
 }
 

@@ -8,6 +8,7 @@ import {
   UserCheck,
   CircleX,
   CirclePause,
+  ChartColumn,
 } from "lucide-react";
 import { getCurrentUser, getScopedPrisma } from "@/lib/session";
 import { hasFullAccess, canViewSensitiveDocs } from "@/lib/permissions";
@@ -217,19 +218,31 @@ export default async function DashboardPage({
         })()
       : [];
 
-  // KPI tiles link to their filtered list. In "My work" the link also scopes to
-  // the acting user (status + scope only — the bar's other filters aren't carried).
-  const meId = scope === "me" && user ? user.id : undefined;
-  const listHref = (
-    base: string,
-    params: Record<string, string | undefined>,
-  ) => {
-    const sp = new URLSearchParams();
-    for (const [k, v] of Object.entries({ ...params, recruiterId: meId }))
-      if (v) sp.set(k, v);
-    const qs = sp.toString();
+  // KPI tiles open their list with the same filters, so the list shows the
+  // number the tile does: the period, the people (me / my team / the bar's
+  // pick) and the bar's client / vendor / source.
+  const first = (k: string) => {
+    const v = sp[k];
+    return Array.isArray(v) ? v[0] : v;
+  };
+  const period = { preset: first("preset"), from: first("from"), to: first("to") };
+  const who = effectiveFilters.recruiterId?.join(",");
+  const orgFilters = { clientId: first("clientId"), vendorId: first("vendorId") };
+  const listHref = (base: string, params: Record<string, string | undefined>) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries({ ...params, recruiterId: who })) if (v) q.set(k, v);
+    const qs = q.toString();
     return qs ? `${base}?${qs}` : base;
   };
+  // ponytail: the Interviews list has no client / vendor / source filter, so with
+  // those set the list can show more rounds than the tile.
+  const subHref = (status?: string) =>
+    listHref("/submissions", {
+      status,
+      ...period,
+      ...orgFilters,
+      sisterCompanySourceId: first("sisterCompanySourceId"),
+    });
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
@@ -246,9 +259,20 @@ export default async function DashboardPage({
                 : "Org-wide recruiting overview."}
           </p>
         </div>
-        {availableScopes.length > 1 && (
-          <ScopeToggle scope={scope} scopes={availableScopes} sp={sp} />
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {user && !isManager && (
+            <Link
+              href={`/recruiters/${user.id}`}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <ChartColumn className="h-3.5 w-3.5" aria-hidden />
+              My scorecard
+            </Link>
+          )}
+          {availableScopes.length > 1 && (
+            <ScopeToggle scope={scope} scopes={availableScopes} sp={sp} />
+          )}
+        </div>
       </div>
 
       {!onboarding.hasSubmissions && (
@@ -305,16 +329,16 @@ export default async function DashboardPage({
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           label="Active requirements"
-          href={listHref("/vendor-portal", { status: "OPEN" })}
+          href={listHref("/vendor-portal", { status: "OPEN,ON_HOLD", ...orgFilters })}
           value={data.activeJobs}
           icon={Briefcase}
           tone="green"
           hint={`Now · ${data.openJobs} open · ${data.onHoldJobs} on hold`}
-          tooltip="Counts only OPEN/ON_HOLD jobs with at least one assigned recruiter. Unowned bulk-imported jobs are excluded. Honors the filters above."
+          tooltip="Open and on-hold requirements right now, so the date range doesn't change it. Follows the client, vendor and recruiter filters."
         />
         <StatCard
           label="Total submissions"
-          href={listHref("/submissions", {})}
+          href={subHref()}
           value={data.totalSubmissions}
           icon={Send}
           tone="indigo"
@@ -323,16 +347,16 @@ export default async function DashboardPage({
         />
         <StatCard
           label="Interview rounds"
-          href="/interviews"
+          href={listHref("/interviews", period)}
           value={data.interviewCount}
           icon={CalendarCheck}
           tone="blue"
           hint="In the period"
-          tooltip="Total interview rounds across all in-window submissions. (Reports counts distinct candidates who reached an interview, so that figure is lower.)"
+          tooltip="Interview rounds scheduled in the period. (Reports counts distinct candidates who reached an interview, so that figure is lower.)"
         />
         <StatCard
           label="Selected"
-          href={listHref("/submissions", { status: "SELECTED" })}
+          href={subHref("SELECTED")}
           value={data.selected}
           icon={CircleCheck}
           tone="green"
@@ -341,7 +365,7 @@ export default async function DashboardPage({
         />
         <StatCard
           label="Offers released"
-          href={listHref("/submissions", { status: "OFFER_RELEASED" })}
+          href={subHref("OFFER_RELEASED")}
           value={data.offerReleased}
           icon={FileText}
           tone="indigo"
@@ -350,7 +374,7 @@ export default async function DashboardPage({
         />
         <StatCard
           label="Joined"
-          href={listHref("/submissions", { status: "JOINED" })}
+          href={subHref("JOINED")}
           value={data.joined}
           icon={UserCheck}
           tone="green"
@@ -359,7 +383,7 @@ export default async function DashboardPage({
         />
         <StatCard
           label="Rejected"
-          href={listHref("/submissions", { status: "REJECTED" })}
+          href={subHref("REJECTED")}
           value={data.rejected}
           icon={CircleX}
           tone="red"
@@ -368,7 +392,7 @@ export default async function DashboardPage({
         />
         <StatCard
           label="On hold"
-          href={listHref("/submissions", { status: "ON_HOLD" })}
+          href={subHref("ON_HOLD")}
           value={data.onHold}
           icon={CirclePause}
           tone="amber"
