@@ -13,6 +13,7 @@ import {
 } from "@/lib/labels";
 import {
   formatDate,
+  formatDateInZone,
   formatTimeInZone,
   formatSubmissionDisplayId,
   deletedSuffix,
@@ -59,7 +60,7 @@ const COLUMNS: Column[] = [
     defaultVisible: true,
     render: (r) => (
       <Td label="Date of interview" secondary className="whitespace-nowrap">
-        {r.scheduledAt ? formatDate(r.scheduledAt) : "—"}
+        {r.scheduledAt ? formatDateInZone(r.scheduledAt, r.scheduledTimezone) : "—"}
       </Td>
     ),
   },
@@ -91,6 +92,20 @@ const COLUMNS: Column[] = [
             {c.fullName}
             {deletedSuffix(c)}
           </Link>
+          {/* Phone card: the columns below are desktop-only. */}
+          <span className="float-right ml-2 md:hidden">
+            <Badge tone={INTERVIEW_RESULT_TONE[r.result]}>
+              {INTERVIEW_RESULT_LABEL[r.result]}
+            </Badge>
+          </span>
+          <span className="mt-1 block text-sm md:hidden" suppressHydrationWarning>
+            {r.scheduledAt
+              ? `${formatDateInZone(r.scheduledAt, r.scheduledTimezone)}, ${formatTimeInZone(r.scheduledAt, r.scheduledTimezone)}`
+              : "—"}
+          </span>
+          <span className="mt-0.5 block text-xs text-slate-500 md:hidden">
+            {r.submission.job.client.name} · {INTERVIEW_TYPE_LABEL[r.interviewType]}
+          </span>
         </Td>
       );
     },
@@ -101,7 +116,7 @@ const COLUMNS: Column[] = [
     sortKey: "result",
     defaultVisible: true,
     render: (r) => (
-      <Td label="Result">
+      <Td label="Result" secondary>
         <Badge tone={INTERVIEW_RESULT_TONE[r.result]}>
           {INTERVIEW_RESULT_LABEL[r.result]}
         </Badge>

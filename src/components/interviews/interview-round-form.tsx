@@ -2,6 +2,9 @@
 
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { Field, Input, Textarea, Select } from "@/components/ui/field";
+import { format } from "date-fns";
+import { clockToInstant, instantToClock } from "@/lib/zone-time";
+import { EditConflictNotice } from "@/components/ui/edit-conflict-notice";
 import { DateTimeField } from "@/components/ui/date-field";
 import { FormSection } from "@/components/ui/form-section";
 import { NullableField } from "@/components/ui/nullable-field";
@@ -23,7 +26,14 @@ import {
 } from "@/lib/labels";
 import { useToast } from "@/components/ui/toast";
 import { EMPTY_FORM_STATE } from "@/lib/form-state";
-import type { InterviewType, InterviewResult } from "@/generated/prisma/enums";
+import { formatDateTimeInZone } from "@/lib/format";
+import { resolveCouplingTarget } from "@/lib/submission-flow";
+import { EarlyResultWarning } from "./early-result-warning";
+import type {
+  InterviewType,
+  InterviewResult,
+  SubmissionStatus,
+} from "@/generated/prisma/enums";
 
 export type InterviewRoundData = {
   id: string;
@@ -45,30 +55,40 @@ export type InterviewRoundData = {
   notes: string | null;
   updatedAt: Date | string;
   updatedBy: { fullName: string } | null;
+  /** Fingerprint of the values the form opens with (edit-merge). */
+  baseline: string;
 };
+
+/** The recruiter's own zone. Some browsers still use the old India name. */
+function browserZone(): string {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return tz === "Asia/Calcutta" ? "Asia/Kolkata" : tz;
+}
 
 // Curated common zones (US + India) for the timezone picker — the recruiter's
 // browser-detected zone is preselected, and any zone not in this list (a stored
 // value, or an unusual detected zone) is added on the fly so it stays selectable.
 const TIMEZONES: { value: string; label: string }[] = [
-  { value: "America/New_York", label: "Eastern — America/New_York" },
-  { value: "America/Chicago", label: "Central — America/Chicago" },
-  { value: "America/Denver", label: "Mountain — America/Denver" },
-  { value: "America/Los_Angeles", label: "Pacific — America/Los_Angeles" },
-  { value: "America/Phoenix", label: "Arizona — America/Phoenix" },
-  { value: "America/Anchorage", label: "Alaska — America/Anchorage" },
-  { value: "Pacific/Honolulu", label: "Hawaii — Pacific/Honolulu" },
-  { value: "Asia/Kolkata", label: "India — Asia/Kolkata" },
+  { value: "America/New_York", label: "Eastern (New York)" },
+  { value: "America/Chicago", label: "Central (Chicago)" },
+  { value: "America/Denver", label: "Mountain (Denver)" },
+  { value: "America/Los_Angeles", label: "Pacific (Los Angeles)" },
+  { value: "America/Phoenix", label: "Arizona (Phoenix)" },
+  { value: "America/Anchorage", label: "Alaska (Anchorage)" },
+  { value: "Pacific/Honolulu", label: "Hawaii (Honolulu)" },
+  { value: "Asia/Kolkata", label: "India (Kolkata)" },
 ];
 
 export function InterviewRoundForm({
   submissionId,
+  submissionStatus,
   round,
   supportProviders,
   onDone,
   startMode,
 }: {
   submissionId: string;
+  submissionStatus: SubmissionStatus;
   round?: InterviewRoundData;
   supportProviders: { id: string; name: string; skills: string[] }[];
   onDone: () => void;
@@ -110,7 +130,9 @@ export function InterviewRoundForm({
     // In done mode the result must be a real outcome (WAITING is excluded). H2:
     // no silent Completed default — a blank forces the recruiter to pick.
     result:
-      initialMode === "done" && ((round?.result as string) ?? "WAITING") === "WAITING"
+      initialMode === "done" &&
+      !round?.feedback &&
+      ((round?.result as string) ?? "WAITING") === "WAITING"
         ? ""
         : ((round?.result as string) ?? "WAITING"),
     interviewerName: round?.interviewerName ?? "",
@@ -121,14 +143,12 @@ export function InterviewRoundForm({
     interviewPlatformNa: naInit(round?.interviewPlatform),
     meetingLink: round?.meetingLink ?? "",
     meetingLinkNa: naInit(round?.meetingLink),
+    // The clock in the round's zone ("2026-12-15T14:00"), not an instant: it
+    // stays as typed when the zone below changes.
     scheduledAt: round?.scheduledAt
-      ? new Date(round.scheduledAt).toISOString()
+      ? instantToClock(round.scheduledAt, round.scheduledTimezone || browserZone())
       : "",
-    scheduledAtNa: naInit(
-      round?.scheduledAt == null ? "" : String(round.scheduledAt),
-    ),
-    scheduledTimezone: round?.scheduledTimezone ?? "",
-    scheduledTimezoneNa: naInit(round?.scheduledTimezone),
+    scheduledTimezone: round?.scheduledTimezone || browserZone(),
     supportProviderId: round?.supportProviderId ?? "",
     supportProviderIdNa: naInit(round?.supportProviderId),
     supportMethod: round?.supportMethod ?? "",
@@ -136,6 +156,7 @@ export function InterviewRoundForm({
     feedback: round?.feedback ?? "",
     feedbackNa: naInit(round?.feedback),
     notes: round?.notes ?? "",
+    reason: "",
   });
   // "Done with support" reveals the provider + method fields.
   const [withSupport, setWithSupport] = useState(round?.supportNeeded ?? false);
@@ -183,23 +204,12 @@ export function InterviewRoundForm({
         next === "scheduling"
           ? "WAITING"
           : f.result === "WAITING"
-            ? "" // force an explicit outcome pick in done mode (H2)
+            ? round?.feedback
+              ? "WAITING" // happened, decision still pending
+              : "" // force an explicit outcome pick in done mode (H2)
             : f.result,
     }));
   }
-
-  // Preselect the browser-detected zone for a new round (client-only, so no SSR
-  // hydration mismatch — the server would resolve its own zone).
-  const detectedTz =
-    typeof Intl !== "undefined"
-      ? Intl.DateTimeFormat().resolvedOptions().timeZone
-      : "America/New_York";
-  useEffect(() => {
-    if (!round) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- client-only default
-      setFields((f) => (f.scheduledTimezone ? f : { ...f, scheduledTimezone: detectedTz }));
-    }
-  }, [round, detectedTz]);
 
   const tzOptions = useMemo(() => {
     const opts = [...TIMEZONES];
@@ -209,7 +219,37 @@ export function InterviewRoundForm({
     return opts;
   }, [fields.scheduledTimezone]);
 
-  // Done mode excludes WAITING (that's the scheduling state) and COMPLETED
+  // Unchanged → the stored instant exactly (seconds and all), so an untouched
+  // save never reads as a reschedule.
+  const [openedAt] = useState(fields.scheduledAt);
+  const scheduledIso = !fields.scheduledAt
+    ? ""
+    : round?.scheduledAt &&
+        fields.scheduledAt === openedAt &&
+        fields.scheduledTimezone === round.scheduledTimezone
+      ? new Date(round.scheduledAt).toISOString()
+      : clockToInstant(fields.scheduledAt, fields.scheduledTimezone).toISOString();
+  const myZone = browserZone();
+  const myZoneName = TIMEZONES.find((z) => z.value === myZone)?.label.split(" (")[0];
+  const yourTime =
+    scheduledIso && fields.scheduledTimezone !== myZone
+      ? `For you, that's ${formatDateTimeInZone(scheduledIso, myZone)}${myZoneName ? ` ${myZoneName} time` : ""}.`
+      : undefined;
+  // A verdict for an interview that hasn't taken place yet is usually a slip.
+  const [openedNow] = useState(() => Date.now());
+  const early =
+    mode === "done" &&
+    !["", "NO_SHOW", "CANCELLED"].includes(fields.result) &&
+    fields.result !== round?.result &&
+    scheduledIso !== "" &&
+    Date.parse(scheduledIso) > openedNow;
+  const couples =
+    mode === "done" && fields.result && fields.result !== round?.result
+      ? resolveCouplingTarget(submissionStatus, fields.result as InterviewResult)
+      : null;
+  const needsReason = couples === "REJECTED" || couples === "ON_HOLD";
+
+  // In done mode WAITING means "happened, decision pending". COMPLETED is hidden
   // (dropped in H2 — a passing outcome is SELECTED), keeping COMPLETED only when
   // editing a legacy round that already carries it.
   const resultOptions =
@@ -217,14 +257,26 @@ export function InterviewRoundForm({
       ? INTERVIEW_RESULTS
       : INTERVIEW_RESULTS.filter(
           (r) =>
-            r !== "WAITING" &&
-            (r !== "COMPLETED" || round?.result === "COMPLETED"),
+            r !== "COMPLETED" || round?.result === "COMPLETED",
         );
 
   return (
     <form action={formAction} className="space-y-4">
       <input type="hidden" name="submissionId" value={submissionId} />
+      {/* Enter means a plain save, never one of the "anyway" buttons below. */}
+      <button type="submit" hidden />
       {round && <input type="hidden" name="id" value={round.id} />}
+      {round && <input type="hidden" name="baseline" value={round.baseline} />}
+      <input type="hidden" name="scheduledAt" value={scheduledIso} />
+      {/* Hidden while scheduling, but still posted: saving must not wipe them. */}
+      {mode === "scheduling" && (
+        <>
+          <input type="hidden" name="result" value="WAITING" />
+          <input type="hidden" name="feedback" value={fields.feedback} />
+          {fields.feedbackNa && <input type="hidden" name="feedback__na" value="1" />}
+          <input type="hidden" name="notes" value={fields.notes} />
+        </>
+      )}
 
       <div className="inline-flex gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1">
         {([
@@ -296,7 +348,9 @@ export function InterviewRoundForm({
               )}
               {resultOptions.map((r) => (
                 <option key={r} value={r}>
-                  {INTERVIEW_RESULT_LABEL[r]}
+                  {mode === "done" && r === "WAITING"
+                    ? "Awaiting decision"
+                    : INTERVIEW_RESULT_LABEL[r]}
                 </option>
               ))}
             </Select>
@@ -327,37 +381,49 @@ export function InterviewRoundForm({
             <Input id="interviewerName" name="interviewerName" value={fields.interviewerName} onChange={set("interviewerName")} placeholder="Who is interviewing — if known" disabled={fields.interviewerNameNa} />
           </NullableField>
 
+          {/* Full width: half a column cut off the AM/PM. */}
+          <div className="space-y-4 sm:col-span-2">
           <Field label="Interview date & time" htmlFor="scheduledAt" required error={errors.scheduledAt}>
-            {/* DateTimeField posts an unambiguous ISO instant via its own hidden
-                input — no +offset drift from a naive datetime-local string
-                re-parsed as UTC on the server (which used to log phantom reschedules). */}
+            {/* The picker only works in the browser's zone, so it is handed the
+                clock time as if local; the instant is worked out from the zone
+                field and posted above.
+                ponytail: an hour the browser's own zone skips on its clock-change
+                night can't be picked; needs a zone-aware picker if it matters. */}
             <DateTimeField
               id="scheduledAt"
-              name="scheduledAt"
               value={fields.scheduledAt}
-              onChange={(v) => setFields((f) => ({ ...f, scheduledAt: v }))}
+              onChange={(v) =>
+                setFields((f) => ({
+                  ...f,
+                  scheduledAt: v ? format(new Date(v), "yyyy-MM-dd'T'HH:mm") : "",
+                }))
+              }
               required
             />
           </Field>
 
-          <NullableField label="Time zone" htmlFor="scheduledTimezone" name="scheduledTimezone" na={fields.scheduledTimezoneNa} onToggleNa={naToggle("scheduledTimezone", "scheduledTimezoneNa")} error={errors.scheduledTimezone} hint="Detected zone preselected.">
+          <Field
+            label="Time zone of the interview"
+            htmlFor="scheduledTimezone"
+            required
+            error={errors.scheduledTimezone}
+            hint={yourTime}
+          >
             <Select
               id="scheduledTimezone"
               name="scheduledTimezone"
               value={fields.scheduledTimezone}
               onChange={set("scheduledTimezone")}
-              disabled={fields.scheduledTimezoneNa}
+              required
             >
-              <option value="" disabled>
-                Select a zone…
-              </option>
               {tzOptions.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
                 </option>
               ))}
             </Select>
-          </NullableField>
+          </Field>
+          </div>
 
           {isVideo && (
             <Field label="Video platform" htmlFor="interviewPlatform" error={errors.interviewPlatform} hint="Optional.">
@@ -430,6 +496,27 @@ export function InterviewRoundForm({
           while scheduling so a new round captures just the schedule. */}
       {mode === "done" && (
         <FormSection n={3} title="Outcome & feedback">
+          {needsReason && (
+            <Field
+              label={couples === "REJECTED" ? "Rejection reason" : "Hold reason"}
+              htmlFor="reason"
+              required
+              error={errors.reason}
+            >
+              <Textarea
+                id="reason"
+                name="reason"
+                rows={2}
+                value={fields.reason}
+                onChange={set("reason")}
+                placeholder={
+                  couples === "REJECTED"
+                    ? "Why was the candidate rejected?"
+                    : "Why is this on hold?"
+                }
+              />
+            </Field>
+          )}
           <NullableField label="Feedback" htmlFor="feedback" name="feedback" na={fields.feedbackNa} onToggleNa={naToggle("feedback", "feedbackNa")} error={errors.feedback}>
             <Textarea id="feedback" name="feedback" rows={3} value={fields.feedback} onChange={set("feedback")} disabled={fields.feedbackNa} />
           </NullableField>
@@ -440,10 +527,39 @@ export function InterviewRoundForm({
         </FormSection>
       )}
 
-      {state.error && (
+      {state.editConflict ? (
+        <EditConflictNotice
+          state={state}
+          href={`/submissions/${submissionId}`}
+          pending={pending}
+        />
+      ) : state.error && (
         <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
           {state.error}
         </p>
+      )}
+
+      {early && <EarlyResultWarning at={scheduledIso} tz={fields.scheduledTimezone} />}
+
+      {state.clash && !pending && (
+        <div role="alert" className="space-y-3 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p>{state.clash}</p>
+          {/* Reaching this check means any edit conflict was already settled. */}
+          <input type="hidden" name="overwrite" value="1" />
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => document.getElementById("scheduledAt")?.click()}
+            >
+              Change the time
+            </Button>
+            <Button type="submit" name="clashOk" value="1" variant="secondary" size="sm">
+              Book anyway
+            </Button>
+          </div>
+        </div>
       )}
 
       <div className="flex justify-end gap-2 pt-1">
@@ -451,7 +567,13 @@ export function InterviewRoundForm({
           Cancel
         </Button>
         <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : round ? "Save changes" : "Add round"}
+          {pending
+            ? "Saving…"
+            : early
+              ? "Save result anyway"
+              : round
+                ? "Save changes"
+                : "Add round"}
         </Button>
       </div>
     </form>

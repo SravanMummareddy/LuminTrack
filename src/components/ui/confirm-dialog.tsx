@@ -15,6 +15,7 @@ export function ConfirmDialog({
   onConfirm,
   title,
   description,
+  warning,
   confirmLabel = "Confirm",
   cancelLabel = "Cancel",
   tone = "danger",
@@ -24,12 +25,19 @@ export function ConfirmDialog({
   onConfirm: () => void;
   title: string;
   description?: string;
+  /** A side effect worth calling out, in amber above the buttons. */
+  warning?: string;
   confirmLabel?: string;
   cancelLabel?: string;
   tone?: "danger" | "primary";
 }) {
   return (
     <Dialog open={open} onClose={onClose} title={title} description={description}>
+      {warning && (
+        <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {warning}
+        </p>
+      )}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onClose}>
           {cancelLabel}
@@ -54,6 +62,7 @@ export function ConfirmSubmit({
   fields = {},
   title,
   description,
+  warning,
   confirmLabel = "Confirm",
   tone = "danger",
   trigger,
@@ -65,6 +74,8 @@ export function ConfirmSubmit({
   fields?: Record<string, string>;
   title: string;
   description?: string;
+  /** A side effect worth calling out, in amber above the buttons. */
+  warning?: string;
   confirmLabel?: string;
   tone?: "danger" | "primary";
   trigger: React.ReactNode;
@@ -98,6 +109,7 @@ export function ConfirmSubmit({
         }}
         title={title}
         description={description}
+        warning={warning}
         confirmLabel={confirmLabel}
         tone={tone}
       />

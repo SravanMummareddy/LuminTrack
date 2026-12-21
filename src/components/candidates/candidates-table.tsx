@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Table, Th, Td, cardLink } from "@/components/ui/table";
+import { Table, Th, Td, cardLink, titleClamp } from "@/components/ui/table";
 import { SortableHeader } from "@/components/ui/sortable-header";
 import { MobileSort } from "@/components/ui/mobile-sort";
 import { Badge } from "@/components/ui/badge";
@@ -205,7 +205,9 @@ const COLUMNS: Column[] = [
     defaultVisible: false,
     render: (c) => (
       <Td label="Technology" secondary>
-        {c.technology || "—"}
+        <span className={titleClamp} title={c.technology ?? undefined}>
+          {c.technology || "—"}
+        </span>
       </Td>
     ),
   },

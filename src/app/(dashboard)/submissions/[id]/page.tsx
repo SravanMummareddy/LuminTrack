@@ -1,3 +1,5 @@
+import { editBaseline } from "@/lib/edit-merge";
+import { roundEditValues } from "@/server/queries/interviews";
 import { notFound } from "next/navigation";
 import { RichText } from "@/components/ui/rich-text";
 import Link from "next/link";
@@ -392,7 +394,10 @@ export default async function SubmissionDetailPage({
         <InterviewRoundsManager
           submissionId={submission.id}
           submissionStatus={submission.status}
-          rounds={submission.interviewRounds}
+          rounds={submission.interviewRounds.map((r) => ({
+            ...r,
+            baseline: editBaseline(roundEditValues(r)),
+          }))}
           supportProviders={supportProviders}
         />
       </div>

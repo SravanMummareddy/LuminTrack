@@ -107,6 +107,9 @@ export type FormState = {
   /** Fields someone else also changed since the form was opened; saving again
    *  with `overwrite=1` keeps this user's version. */
   editConflict?: string[];
+  /** The person already has an interview around this time; saving again with
+   *  `clashOk=1` books it anyway. */
+  clash?: string;
   /** The résumé just created by an upload action — lets a caller (e.g. the
    *  submission form's inline upload) select it immediately. */
   createdResume?: { id: string; label: string };

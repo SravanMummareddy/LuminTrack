@@ -22,6 +22,12 @@ describe("scheduleBucketOf", () => {
     expect(scheduleBucketOf(at("2026-07-15T08:00:00Z"), NOW)).toBe("today");
   });
 
+  it("uses the interview's own day, not the UTC one", () => {
+    // 8 PM Eastern on the 15th is already the 16th in UTC.
+    const r = { ...at("2026-07-16T00:00:00Z"), scheduledTimezone: "America/New_York" };
+    expect(scheduleBucketOf(r, NOW)).toBe("today");
+  });
+
   it("a waiting round later this week is 'week'", () => {
     expect(scheduleBucketOf(at("2026-07-18T10:00:00Z"), NOW)).toBe("week");
   });

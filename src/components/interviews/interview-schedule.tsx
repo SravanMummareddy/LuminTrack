@@ -7,7 +7,7 @@ import {
   INTERVIEW_RESULT_TONE,
 } from "@/lib/labels";
 import {
-  formatDate,
+  formatDateInZone,
   formatTimeInZone,
   formatSubmissionDisplayId,
   deletedSuffix,
@@ -111,9 +111,9 @@ function ScheduleGroup({
       <div className="mt-1.5 space-y-1 border-l border-slate-100 pl-3">
         {group.map((row) => (
           <div key={row.id} className="flex items-center gap-3">
-            <div className="w-[74px] shrink-0 text-xs text-slate-500">
+            <div className="w-[84px] sm:w-[112px] shrink-0 text-xs text-slate-500">
               <span className={done ? "" : "font-medium text-slate-700"}>
-                {row.scheduledAt ? formatDate(row.scheduledAt) : "—"}
+                {row.scheduledAt ? formatDateInZone(row.scheduledAt, row.scheduledTimezone) : "—"}
               </span>{" "}
               <span suppressHydrationWarning>
                 {row.scheduledAt ? formatTimeInZone(row.scheduledAt, row.scheduledTimezone) : ""}

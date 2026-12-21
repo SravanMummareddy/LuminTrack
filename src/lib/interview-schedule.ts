@@ -1,4 +1,5 @@
 import type { InterviewResult } from "@/generated/prisma/enums";
+import { instantToClock } from "@/lib/zone-time";
 
 /**
  * Buckets interview rounds for the Interviews → Schedule view: an agenda grouped
@@ -52,16 +53,16 @@ export function isConcluded(result: InterviewResult): boolean {
 
 type SchedulableRound = {
   scheduledAt: Date | string | null;
+  scheduledTimezone?: string | null;
   result: InterviewResult;
 };
 
 const DAY_MS = 86_400_000;
 
-// ponytail: day boundaries are computed in UTC to line up with the UTC date
-// labels the app renders (formatDate). Correct for a single-region team; true
-// per-user "today" would need the viewer's timezone offset threaded through.
-function utcDayStartMs(d: Date): number {
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+// "Today" is the interview's own calendar day, in the zone it was booked in, so
+// a bucket always agrees with the date printed on the row.
+function dayMs(d: Date, tz: string): number {
+  return Date.parse(instantToClock(d, tz).slice(0, 10));
 }
 
 export function scheduleBucketOf(
@@ -74,10 +75,11 @@ export function scheduleBucketOf(
   // Defensive: the query already excludes undated rounds, so this is unreachable
   // in practice — treat a stray null as upcoming rather than dropping it.
   if (Number.isNaN(t)) return "upcoming";
-  const todayStart = utcDayStartMs(now);
-  if (t < todayStart) return "awaiting";
-  if (t < todayStart + DAY_MS) return "today";
-  if (t < todayStart + 7 * DAY_MS) return "week";
+  const tz = round.scheduledTimezone || "UTC";
+  const days = (dayMs(new Date(t), tz) - dayMs(now, tz)) / DAY_MS;
+  if (days < 0) return "awaiting";
+  if (days < 1) return "today";
+  if (days < 7) return "week";
   return "upcoming";
 }
 

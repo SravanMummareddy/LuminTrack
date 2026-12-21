@@ -16,6 +16,7 @@ import {
   formatVendorRequirementDisplayId,
   formatPlacementDisplayId,
   formatDate,
+  formatDateInZone,
 } from "@/lib/format";
 
 export type TodoUrgency = "overdue" | "soon" | "backlog";
@@ -125,16 +126,25 @@ export async function getPendingTodos(
           submission: {
             submittedById: inSet,
             status: { notIn: [...TERMINAL] },
+            candidate: { deletedAt: null },
+            job: { deletedAt: null },
           },
         },
         orderBy: { scheduledAt: "asc" },
         take: TAKE,
         select: {
           scheduledAt: true,
+          scheduledTimezone: true,
           result: true,
           roundOrder: true,
           submission: {
             select: {
+              // The latest round, to tell whether the next one is booked yet.
+              interviewRounds: {
+                orderBy: { roundOrder: "desc" },
+                take: 1,
+                select: { roundOrder: true },
+              },
               id: true,
               seq: true,
               submittedById: true,
@@ -279,6 +289,8 @@ export async function getPendingTodos(
       ...owner,
     };
     if (r.result === "NEED_ANOTHER_ROUND") {
+      // The next round is already booked.
+      if ((s.interviewRounds[0]?.roundOrder ?? 0) > r.roundOrder) continue;
       items.push({
         ...base,
         kind: "round_next",
@@ -294,7 +306,7 @@ export async function getPendingTodos(
           ...base,
           kind: "interview_to_log",
           urgency: "overdue",
-          secondary: `${s.job?.title ?? ""} · ${r.scheduledAt ? `interview ${formatDate(r.scheduledAt)} — log the outcome` : "no date — log the outcome"}`,
+          secondary: `${s.job?.title ?? ""} · ${r.scheduledAt ? `interview ${formatDateInZone(r.scheduledAt, r.scheduledTimezone)} — log the outcome` : "no date — log the outcome"}`,
           at: t ?? now,
         });
       } else if (r.scheduledAt! <= in2Days) {
@@ -302,7 +314,7 @@ export async function getPendingTodos(
           ...base,
           kind: "interview_upcoming",
           urgency: "soon",
-          secondary: `${s.job?.title ?? ""} · interview ${formatDate(r.scheduledAt!)}`,
+          secondary: `${s.job?.title ?? ""} · interview ${formatDateInZone(r.scheduledAt!, r.scheduledTimezone)}`,
           at: t,
         });
       }

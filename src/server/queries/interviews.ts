@@ -13,6 +13,7 @@ import {
   type SortState,
 } from "@/lib/filters";
 import { listPageSize } from "@/server/page-size";
+import { TERMINAL_STATUSES } from "@/lib/submission-flow";
 
 /**
  * A candidate's interview rounds, reshaped into one row per submission with its
@@ -70,6 +71,7 @@ export async function getCandidateInterviewsGroupedByJob(
           meetingLink: true,
           interviewerName: true,
           scheduledAt: true,
+          scheduledTimezone: true,
           result: true,
           supportNeeded: true,
           supportMethod: true,
@@ -254,7 +256,21 @@ export type InterviewListRow = Awaited<
  */
 export async function listInterviewsSchedule(filters: InterviewListFilters) {
   const db = await getScopedPrisma();
-  const where = buildInterviewWhere(filters);
+  // An unlogged round on a closed submission, or for someone in trash, isn't
+  // coming up and can't be logged: keep it off the agenda (the list still has it).
+  const where: Prisma.InterviewRoundWhereInput = {
+    ...buildInterviewWhere(filters),
+    NOT: {
+      result: "WAITING",
+      submission: {
+        OR: [
+          { status: { in: TERMINAL_STATUSES } },
+          { candidate: { deletedAt: { not: null } } },
+          { job: { deletedAt: { not: null } } },
+        ],
+      },
+    },
+  };
 
   const total = await db.interviewRound.count({ where });
   const rows = await db.interviewRound.findMany({
@@ -266,3 +282,65 @@ export async function listInterviewsSchedule(filters: InterviewListFilters) {
 
   return { rows, total, capped: total > SCHEDULE_CAP };
 }
+
+/** What the round form opens with, by field name, matching what an untouched
+ *  form posts. The save action rebuilds it to see what changed in between. */
+export function roundEditValues(r: {
+  roundName: string;
+  interviewType: InterviewType;
+  result: InterviewResult;
+  interviewerName: string | null;
+  interviewMode: string | null;
+  interviewPlatform: string | null;
+  meetingLink: string | null;
+  scheduledAt: Date | null;
+  scheduledTimezone: string | null;
+  supportNeeded: boolean;
+  supportProviderId: string | null;
+  supportMethod: string | null;
+  feedback: string | null;
+  notes: string | null;
+}): Record<string, string> {
+  const na = (v: string | null) => (v ? "" : "1");
+  return {
+    roundName: r.roundName,
+    interviewType: r.interviewType,
+    result: r.result,
+    interviewerName: r.interviewerName ?? "",
+    interviewerName__na: na(r.interviewerName),
+    interviewMode: r.interviewMode ?? "",
+    interviewPlatform: r.interviewPlatform ?? "",
+    meetingLink: r.meetingLink ?? "",
+    scheduledAt: r.scheduledAt?.toISOString() ?? "",
+    scheduledTimezone: r.scheduledTimezone ?? "",
+    supportNeeded: r.supportNeeded ? "on" : "",
+    supportProviderId: r.supportProviderId ?? "",
+    supportProviderId__na: r.supportNeeded ? na(r.supportProviderId) : "",
+    supportMethod: r.supportMethod ?? "",
+    supportMethod__na: r.supportNeeded ? na(r.supportMethod) : "",
+    feedback: r.feedback ?? "",
+    feedback__na: na(r.feedback),
+    notes: r.notes ?? "",
+  };
+}
+
+export const ROUND_EDIT_LABEL: Record<string, string> = {
+  roundName: "Round name",
+  interviewType: "Interview type",
+  result: "Result",
+  interviewerName: "Interviewer",
+  interviewerName__na: "Interviewer",
+  interviewMode: "Interview mode",
+  interviewPlatform: "Video platform",
+  meetingLink: "Meeting link",
+  scheduledAt: "Date & time",
+  scheduledTimezone: "Time zone",
+  supportNeeded: "Support",
+  supportProviderId: "Support",
+  supportProviderId__na: "Support",
+  supportMethod: "Support",
+  supportMethod__na: "Support",
+  feedback: "Feedback",
+  feedback__na: "Feedback",
+  notes: "Notes",
+};
