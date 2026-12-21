@@ -133,7 +133,6 @@ export default async function PlacementsPage({
               rows={placements.rows}
               countLabel={`${total} placement${total === 1 ? "" : "s"}`}
               pageOffset={(page - 1) * PAGE_SIZE}
-              showActions={view === "active"}
               viewer={{
                 userId: user.id,
                 canViewFinancials: canViewFinancials(user),

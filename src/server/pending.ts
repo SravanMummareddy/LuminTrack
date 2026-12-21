@@ -250,7 +250,6 @@ export async function getPendingTodos(
       db.vendorRequirement.findMany({
         where: {
           recruiterId: inSet,
-          status: "OPEN",
           job: { status: { notIn: ["CLOSED", "FILLED", "CANCELLED"] } },
         },
         orderBy: { createdAt: "asc" },

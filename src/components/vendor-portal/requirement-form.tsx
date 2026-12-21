@@ -44,6 +44,8 @@ const EMPTY: RequirementTermsValues = {
 };
 
 export type RequirementTermsProps = {
+  /** Edit only: fingerprint of the values the form opened with (edit-merge). */
+  baseline?: string;
   /** Requirement being edited (absent on create). */
   requirementId?: string;
   recruiters: Recruiter[];

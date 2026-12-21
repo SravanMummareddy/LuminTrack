@@ -102,6 +102,9 @@ export type FormState = {
    *  fire a brief confetti burst on top of the success toast. */
   celebrate?: boolean;
   offerClose?: OfferClose;
+  /** Fields someone else also changed since the form was opened; saving again
+   *  with `overwrite=1` keeps this user's version. */
+  editConflict?: string[];
   /** The résumé just created by an upload action — lets a caller (e.g. the
    *  submission form's inline upload) select it immediately. */
   createdResume?: { id: string; label: string };

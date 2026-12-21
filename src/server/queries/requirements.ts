@@ -141,6 +141,14 @@ function flatten<
   };
 }
 
+/** "VPR-2649" or "2649" finds that requirement; "JOB-…" its job. */
+function seqMatches(term: string): Prisma.VendorRequirementWhereInput[] {
+  const m = /^(vpr|job)?[-\s]*(\d+)$/i.exec(term);
+  const seq = m ? Number(m[2]) : NaN;
+  if (!m || seq > 2_147_483_647) return []; // past Postgres Int, Prisma throws
+  return m[1]?.toLowerCase() === "job" ? [{ job: { seq } }] : [{ seq }];
+}
+
 export async function listVendorRequirements(
   filters: VendorRequirementFilters,
 ) {
@@ -198,6 +206,9 @@ export async function listVendorRequirements(
           },
         },
         { vendorRecruiterName: { contains: t, mode: "insensitive" } },
+        { job: { client: { name: { contains: t, mode: "insensitive" } } } },
+        { job: { vendor: { name: { contains: t, mode: "insensitive" } } } },
+        ...seqMatches(t),
       ],
     }));
 
@@ -288,8 +299,8 @@ export type JobRequirementRow = Awaited<
 export async function getOpenRequirementPrefill(jobId: string) {
   const db = await getScopedPrisma();
   const r = await db.vendorRequirement.findFirst({
-    where: { jobId, status: "OPEN" },
-    orderBy: { createdAt: "desc" },
+    where: { jobId, job: { status: { in: ["OPEN", "ON_HOLD"] } } },
+    orderBy: [{ status: "asc" }, { createdAt: "desc" }],
     select: {
       seq: true,
       payRate: true,

@@ -10,6 +10,25 @@ short instead of long.
 
 ---
 
+## 2026-12-21 · Open, but no Submit button: two statuses and a stale form
+
+**Situation:** A section-by-section edge-case pass on Requirements. Five prod requirements showed Open or
+On hold with no "Submit a candidate" button. Separately, saving an old Edit tab reopened a closed
+requirement and wiped a colleague's bill rate.
+
+**Diagnosis:** The Job/VendorRequirement merge left two statuses. Users see `Job.status`; the submit gates
+read `VendorRequirement.status`. A retired "convert" step had left some rows CONVERTED, and the edit form
+posted the status it was opened with, updating only the Job. The same form posted every field, so the last
+save won.
+
+**Fix:** Gates read only `Job.status`, which unsticks the five rows without a data change. Edits never write
+status. The form carries a short hash of each value it opened with; on save, a field this user didn't touch
+keeps the newer value, and only a field both changed asks. "Mark filled" now asks for the start date, taken
+from the placement when there is one, and list search covers ID, client and vendor.
+
+**Lesson:** When merging two records in the UI, choose one owner per fact and stop reading the other copy.
+A form should send what the user changed, not everything it happened to load.
+
 ## 2026-12-21 · "Someone backed out before day one" — a missing state, not a missing tab
 
 **Situation.** Pilot feedback: a placement is processed, the person is waiting to start, then the candidate or company pulls out. The user asked for a new tab. On prod the one real case read as "Terminated · Other · Submission status reverted to Offer Accepted", as if the person had worked for two weeks.

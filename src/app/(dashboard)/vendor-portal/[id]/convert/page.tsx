@@ -9,6 +9,7 @@ import { getVendorRequirement } from "@/server/queries/requirements";
 import { getJobSubmittedCandidateIds } from "@/server/queries/submissions";
 import { listCandidateOptions } from "@/server/queries/candidates";
 import { listUsers, listTeamLeadOptions } from "@/server/queries/org";
+import { isTerminalJobStatus } from "@/lib/job-flow";
 import { requireUser } from "@/lib/session";
 import { canSubmitForOthers, hasFullAccess } from "@/lib/permissions";
 import { formatVendorRequirementDisplayId } from "@/lib/format";
@@ -35,7 +36,8 @@ export default async function ConvertRequirementPage({
   const canCreditOthers = canSubmitForOthers(user);
   const requirement = await getVendorRequirement(id);
   if (!requirement) notFound();
-  if (requirement.status !== "OPEN") redirect(`/vendor-portal/${id}`);
+  // The job's status is the one users see; trashing a job closes it.
+  if (isTerminalJobStatus(requirement.job.status)) redirect(`/vendor-portal/${id}`);
 
   const [candidates, recruiters, submittedIds, teamLeads] = await Promise.all([
     listCandidateOptions(),

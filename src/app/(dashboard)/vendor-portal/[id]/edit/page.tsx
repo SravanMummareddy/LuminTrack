@@ -1,17 +1,15 @@
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { JobForm } from "@/components/jobs/job-form";
 import { saveRequirement } from "@/server/actions/requirements";
-import { getVendorRequirement } from "@/server/queries/requirements";
-import { getJobForEdit, toJobFormValues } from "@/server/queries/jobs";
+import { loadRequirementEdit } from "@/server/requirement-edit";
+import { editBaseline } from "@/lib/edit-merge";
 import { canManageRequirements } from "@/lib/permissions";
 import { loadRequirementFormData } from "../../form-data";
 
 export const metadata = { title: "Edit requirement" };
-
-const rateStr = (v: number | null) => (v === null ? "" : String(v));
 
 /** Phase 2: edit the job + its requirement in one form. */
 export default async function EditRequirementPage({
@@ -20,20 +18,14 @@ export default async function EditRequirementPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const requirement = await getVendorRequirement(id);
-  if (!requirement) notFound();
-  const [{ user, job, terms }, jobRow] = await Promise.all([
+  const [edit, { user, job, terms }] = await Promise.all([
+    loadRequirementEdit(id),
     loadRequirementFormData(),
-    getJobForEdit(requirement.job.id),
   ]);
-  if (!canManageRequirements(user ?? undefined))
+  // Gone, in trash (the page offers Restore) or not allowed.
+  if (!edit || !canManageRequirements(user ?? undefined))
     redirect(`/vendor-portal/${id}`);
-  if (!jobRow) notFound();
-
-  const values = toJobFormValues(jobRow);
-  // Legacy rows: the requirement may carry a location / duties the job lacks.
-  values.location ||= requirement.location ?? "";
-  values.description ||= requirement.jobDuties ?? "";
+  const { values, defaults, editable } = edit;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -53,18 +45,9 @@ export default async function EditRequirementPage({
         cancelHref={`/vendor-portal/${id}`}
         requirement={{
           ...terms,
-          requirementId: requirement.id,
-          defaults: {
-            candidateId: requirement.candidateId ?? "",
-            recruiterId: requirement.recruiterId ?? "",
-            payRate: rateStr(requirement.payRate),
-            payRateC2c: rateStr(requirement.payRateC2c),
-            billRate: rateStr(requirement.billRate),
-            engagement: requirement.engagement ?? "",
-            vendorRecruiterName: requirement.vendorRecruiterName ?? "",
-            teamLead: requirement.teamLead ?? "",
-            submissionNotes: requirement.submissionNotes ?? "",
-          },
+          requirementId: id,
+          baseline: editBaseline(editable),
+          defaults,
         }}
       />
     </div>

@@ -158,7 +158,6 @@ export async function getMyWork(userId: string) {
     db.vendorRequirement.findMany({
       where: {
         recruiterId: userId,
-        status: "OPEN",
         job: { status: { notIn: ["CLOSED", "FILLED", "CANCELLED"] } },
       },
       orderBy: { createdAt: "asc" },

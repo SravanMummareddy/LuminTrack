@@ -142,6 +142,8 @@ export function JobForm({
   const cancelHref =
     cancelHrefProp ?? (values ? `/jobs/${values.id}` : "/vendor-portal");
 
+  // Frozen with the fields: a refresh must not pair new fingerprints with old text.
+  const [baseline] = useState(requirement?.baseline ?? "");
   const [dirty, setDirty] = useState(false);
   const markDirty = () => setDirty((d) => (d ? d : true));
   useUnsavedChanges(dirty);
@@ -285,7 +287,7 @@ export function JobForm({
             </Select>
           </Field>
           {requirement && editing ? (
-            <input type="hidden" name="status" value={values!.status} />
+            null // status changes only through the buttons on its page
           ) : (
           <Field label="Status" htmlFor="status" error={errors.status}>
             <Select id="status" name="status" defaultValue={values?.status ?? "OPEN"}>
@@ -546,7 +548,25 @@ export function JobForm({
 
         </FormSection>
 
-        {state.error && (
+        {requirement?.requirementId && (
+          <input type="hidden" name="baseline" value={baseline} />
+        )}
+        {state.editConflict ? (
+          <div role="alert" className="space-y-3 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <p>
+              <strong>{state.error}</strong> You both changed:{" "}
+              {state.editConflict.join(", ")}. Their other changes are kept.
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button type="submit" name="overwrite" value="1" variant="secondary" size="sm" disabled={pending}>
+                Save my version
+              </Button>
+              <a href={cancelHref} target="_blank" rel="noreferrer" className="font-medium underline">
+                See their version
+              </a>
+            </div>
+          </div>
+        ) : state.error && (
           <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>
         )}
         <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">

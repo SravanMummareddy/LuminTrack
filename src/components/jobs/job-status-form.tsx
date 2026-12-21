@@ -9,6 +9,7 @@ import {
 } from "react";
 import { buttonClass } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { DateField } from "@/components/ui/date-field";
 import { useToast } from "@/components/ui/toast";
 import { changeJobStatus } from "@/server/actions/jobs";
 import { JOB_STATUS_LABEL } from "@/lib/labels";
@@ -43,6 +44,7 @@ export function JobStatusForm({
   inFlightCount = 0,
   positions = null,
   activePlacementCount = 0,
+  fillStart = null,
 }: {
   jobId: string;
   status: JobStatus;
@@ -54,10 +56,17 @@ export function JobStatusForm({
   positions?: number | null;
   /** Seats filled right now — active placements against this job. */
   activePlacementCount?: number;
+  /** Set when "Mark filled" still needs a start date: the popup asks for it. */
+  fillStart?: { suggested: string; known: boolean; canEstimate: boolean } | null;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [target, setTarget] = useState<JobStatus>(status);
   const [confirming, setConfirming] = useState<JobStatusAction | null>(null);
+  const [start, setStart] = useState(fillStart?.suggested ?? "");
+  const [estimated, setEstimated] = useState(
+    Boolean(fillStart?.canEstimate && !fillStart.known),
+  );
+  const [startError, setStartError] = useState(false);
   const [state, formAction, pending] = useActionState(
     changeJobStatus,
     EMPTY_FORM_STATE,
@@ -75,6 +84,10 @@ export function JobStatusForm({
     const fd = new FormData(form);
     fd.set("id", jobId);
     fd.set("status", next);
+    if (next === "FILLED" && fillStart) {
+      fd.set("startDate", start);
+      if (estimated) fd.set("startDateEstimated", "1");
+    }
     setTarget(next);
     startTransition(() => formAction(fd));
   }
@@ -88,7 +101,11 @@ export function JobStatusForm({
   }
 
   function onAction(a: JobStatusAction) {
-    if (a.confirm || willCascade(a)) setConfirming(a);
+    if (a.next === "FILLED" && fillStart) {
+      setStart(fillStart.suggested);
+      setStartError(false);
+      setConfirming(a);
+    } else if (a.confirm || willCascade(a)) setConfirming(a);
     else submit(a.next);
   }
 
@@ -184,6 +201,47 @@ export function JobStatusForm({
               )}
             </p>
           )}
+          {confirming.next === "FILLED" && fillStart && (
+            <div className="mb-4">
+              <label htmlFor="fill-start" className="text-sm font-medium text-slate-700">
+                Start date
+              </label>
+              <div className="mt-1.5 flex items-center gap-3">
+                <DateField
+                  id="fill-start"
+                  value={start}
+                  onChange={(v) => {
+                    setStart(v);
+                    setStartError(false);
+                  }}
+                  className="flex-1"
+                />
+                {fillStart.canEstimate && (
+                  <label className="flex items-center gap-1.5 text-sm text-slate-600">
+                    <input
+                      type="checkbox"
+                      checked={estimated}
+                      onChange={(e) => setEstimated(e.target.checked)}
+                    />
+                    Estimated
+                  </label>
+                )}
+              </div>
+              {startError ? (
+                <p role="alert" className="mt-1.5 text-xs font-medium text-red-600">
+                  Pick the start date.
+                </p>
+              ) : (
+                <p className="mt-1.5 text-xs text-slate-500">
+                  {fillStart.known
+                    ? "Taken from the placement."
+                    : fillStart.canEstimate
+                      ? "A rough date is fine. Update it once it's confirmed."
+                      : "The day the person starts work."}
+                </p>
+              )}
+            </div>
+          )}
           <div className="flex justify-end gap-2">
             <button
               type="button"
@@ -197,6 +255,10 @@ export function JobStatusForm({
               className={buttonClass(confirming.tone === "danger" ? "danger" : "primary")}
               onClick={() => {
                 const next = confirming.next;
+                if (next === "FILLED" && fillStart && !start) {
+                  setStartError(true);
+                  return;
+                }
                 setConfirming(null);
                 submit(next);
               }}

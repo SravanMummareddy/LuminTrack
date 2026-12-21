@@ -338,7 +338,7 @@ function RequirementFilters({
   return (
     <FilterBar
       basePath="/vendor-portal"
-      search={{ param: "q", placeholder: "Job, candidate, vendor recruiter" }}
+      search={{ param: "q", placeholder: "Title, client, vendor, candidate, ID" }}
       filters={filters}
     />
   );
