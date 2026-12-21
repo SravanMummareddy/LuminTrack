@@ -14,6 +14,7 @@
 import ExcelJS from "exceljs";
 import { PassThrough, Readable } from "node:stream";
 import { getScopedPrisma } from "@/lib/session";
+import { backoutSummary } from "@/lib/backout";
 import { isSensitiveCategory } from "@/lib/permissions";
 
 export type ExcelMode = "business" | "full";
@@ -179,6 +180,9 @@ async function submissionsSheet(mode: ExcelMode): Promise<SheetSpec> {
       { header: "Expected join", key: "expectedJoinDate", width: 16 },
       { header: "Actual join", key: "actualJoinDate", width: 16 },
       { header: "Rejection reason", key: "rejectionReason", width: 24 },
+      { header: "Backed out on", key: "backedOutAt", width: 16 },
+      { header: "Backed out: who and why", key: "backout", width: 32 },
+      { header: "Backed out: note", key: "backoutNote", width: 28 },
       // Rates are sensitive — only the admin-only "full" export includes them.
       ...(mode === "full"
         ? [
@@ -199,6 +203,10 @@ async function submissionsSheet(mode: ExcelMode): Promise<SheetSpec> {
       expectedJoinDate: s.expectedJoinDate ?? "",
       actualJoinDate: s.actualJoinDate ?? "",
       rejectionReason: s.rejectionReason ?? "",
+      backedOutAt: s.backedOutAt ?? "",
+      backout:
+        s.status === "BACKED_OUT" ? backoutSummary(s.backedOutBy, s.backoutReason) : "",
+      backoutNote: s.backoutNote ?? "",
       ...(mode === "full"
         ? {
             payRate: toNum(s.payRate),

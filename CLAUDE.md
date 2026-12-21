@@ -114,6 +114,13 @@ from all code. Do not reintroduce it.
   Offer accepted also moves the bench entry to PLACED. Offer falling through reopens a Filled
   requirement + bench back to ACTIVE (`syncOfferSideEffects` in `submission-status.ts`, also on bulk).
   #139 also carried a demo table cleanup (single-line centred cells, status next to name, S.No hidden).
+- **Backouts** (2026-12-21, migration `20261221200000_placement_backouts`: on dev, **prod pending**):
+  never started = Backed out; started then left = End placement. Who/why/when live on `Submission`
+  (`backedOutBy`, `backoutReason`, …; labels + schema in `src/lib/backout.ts`), required on every path
+  into BACKED_OUT. `backedOutFrom` powers Undo (`actions/backouts.ts`). Placements tabs = `?view=`.
+  Position gone (cancelled / budget / vendor lost it) turns a Filled requirement Cancelled instead of
+  reopening it. Scorecard: only candidate backouts count against the recruiter, and a backed-out deal
+  stops counting as a closure.
 - **Org chart** (#140): a manager's 2+ leaf reports stack in one column (spine), so the chart opens at 100%.
 - **Parked:** the prod "Source by" backfill.
 - **E2E:** 52/52 green. `E2E_RECRUITER_EMAIL` overrides the seeded recruiter. Dev has a dev-only

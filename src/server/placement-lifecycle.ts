@@ -5,7 +5,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { logActivity } from "@/server/activity";
 import { isUniqueConstraintError, type Tx } from "@/server/db";
-import { syncBenchOnPlacement } from "@/server/bench-lifecycle";
+import { hasOtherCommitment, syncBenchOnPlacement } from "@/server/bench-lifecycle";
 
 /**
  * Auto-creates a Placement when a submission flips to JOINED, and flips the
@@ -78,7 +78,13 @@ export async function ensurePlacementOnJoined(
         status: "ACTIVE",
         endReason: null,
         endNote: null,
-        endDate: null,
+        // A backed-out placement kept its planned dates: undoing it restores
+        // them as they were, re-joining later moves the start.
+        ...(existing.status === "BACKED_OUT"
+          ? args.eventAt
+            ? { startDate: args.eventAt, placementDate: args.eventAt }
+            : {}
+          : { endDate: null }),
       },
     });
     await logActivity(tx, {
@@ -177,12 +183,30 @@ export async function endOfPlacementCascade(
     candidateId: args.candidateId,
   });
 
-  // Back on the active bench — being marketed again.
+  // Back on the active bench — being marketed again. Unless they've accepted
+  // another of our offers: then they're spoken for.
+  if (await hasOtherCommitment(tx, args.candidateId)) return;
   await syncBenchOnPlacement(tx, {
     candidateId: args.candidateId,
     marketingStatus: "ACTIVE",
     performedById: args.performedById,
   });
+}
+
+/** How `terminatePlacementOnRevert` marks a placement it stopped. */
+const REVERT_NOTE = "Submission status reverted";
+
+/** Stopped only because the submission was moved back off Joined — i.e. not a
+ *  termination somebody recorded with End placement. */
+export async function wasRevertedPlacement(
+  tx: Tx,
+  placementId: string,
+): Promise<boolean> {
+  const p = await tx.placement.findUnique({
+    where: { id: placementId },
+    select: { status: true, endNote: true },
+  });
+  return p?.status === "TERMINATED" && Boolean(p.endNote?.startsWith(REVERT_NOTE));
 }
 
 /**
@@ -209,7 +233,7 @@ export async function terminatePlacementOnRevert(
     data: {
       status: "TERMINATED",
       endReason: "OTHER",
-      endNote: `Submission status reverted to ${args.newSubmissionStatus}`,
+      endNote: `${REVERT_NOTE} to ${args.newSubmissionStatus}`,
       endDate: new Date(),
     },
   });
@@ -228,4 +252,45 @@ export async function terminatePlacementOnRevert(
     candidateStatus: args.candidateStatus,
     performedById: args.performedById,
   });
+}
+
+/**
+ * The deal fell through before the person started. Unlike a termination, the
+ * planned start date stays put and no end date or end reason is written — nobody
+ * worked. The who / why live on the submission.
+ *
+ * Caller must wrap in `prisma.$transaction`.
+ */
+export async function backOutPlacement(
+  tx: Tx,
+  args: {
+    placementId: string;
+    /** It was already stopped by moving the submission back off Joined. */
+    wasReverted: boolean;
+    candidateId: string;
+    candidateFullName: string;
+    candidateStatus: string;
+    reason: string | null;
+    note: string | null;
+    performedById: string;
+  },
+): Promise<void> {
+  await tx.placement.update({
+    where: { id: args.placementId },
+    data: {
+      status: "BACKED_OUT",
+      ...(args.wasReverted ? { endReason: null, endNote: null, endDate: null } : {}),
+    },
+  });
+  await logActivity(tx, {
+    entityType: "CANDIDATE",
+    action: "PLACEMENT_ENDED",
+    description: `${args.candidateFullName}: placement backed out before starting`,
+    newValue: "BACKED_OUT",
+    reason: args.reason,
+    note: args.note,
+    performedById: args.performedById,
+    candidateId: args.candidateId,
+  });
+  await endOfPlacementCascade(tx, args);
 }

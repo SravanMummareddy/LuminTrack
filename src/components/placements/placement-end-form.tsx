@@ -69,6 +69,11 @@ function EndForm({
     <form action={formAction} className="space-y-4">
       <input type="hidden" name="id" value={placementId} />
 
+      <p className="text-sm text-slate-500">
+        For someone who started and has now finished or left. If they never
+        started, use Backed out instead.
+      </p>
+
       <Field
         label="End reason"
         htmlFor="endReason"

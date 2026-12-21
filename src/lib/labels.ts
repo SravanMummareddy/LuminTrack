@@ -397,18 +397,21 @@ export const PLACEMENT_STATUSES: PlacementStatus[] = [
   "EXTENDED",
   "ENDED",
   "TERMINATED",
+  "BACKED_OUT",
 ];
 export const PLACEMENT_STATUS_LABEL: Record<PlacementStatus, string> = {
   ACTIVE: "Active",
   EXTENDED: "Extended",
   ENDED: "Ended",
   TERMINATED: "Terminated",
+  BACKED_OUT: "Backed out",
 };
 export const PLACEMENT_STATUS_TONE: Record<PlacementStatus, BadgeTone> = {
   ACTIVE: "green",
   EXTENDED: "blue",
   ENDED: "slate",
   TERMINATED: "red",
+  BACKED_OUT: "amber",
 };
 
 export const PLACEMENT_END_REASONS: PlacementEndReason[] = [

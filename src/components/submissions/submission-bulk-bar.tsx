@@ -5,6 +5,7 @@ import { PauseCircle, XCircle, UserMinus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { BackoutDialog } from "@/components/placements/backout-dialog";
 import { useToast } from "@/components/ui/toast";
 import {
   STATUS_CHANGE_REASONS,
@@ -111,8 +112,15 @@ export function SubmissionBulkBar({
         </Button>
       </div>
 
+      {confirming?.status === "BACKED_OUT" && (
+        <BackoutDialog
+          bulkIds={selectedIds}
+          onClose={() => setConfirming(null)}
+          onDone={onDone}
+        />
+      )}
       <ConfirmDialog
-        open={confirming !== null}
+        open={confirming !== null && confirming.status !== "BACKED_OUT"}
         onClose={() => setConfirming(null)}
         onConfirm={() => {
           const target = confirming;

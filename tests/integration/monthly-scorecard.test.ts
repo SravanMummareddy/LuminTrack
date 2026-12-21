@@ -179,6 +179,44 @@ describe.skipIf(!dbReachable)("getMonthlyScorecard — metric bucketing", () => 
     expect(a.weeks[1].newVendors).toBe(1);
   });
 
+  it("drops a closure once the deal backs out, and keeps client backouts off the recruiter", async () => {
+    const closed = await testPrisma.submission.findFirstOrThrow({
+      where: { submittedById: ids.recA.id, status: "SELECTED" },
+    });
+    await testPrisma.submission.update({
+      where: { id: closed.id },
+      data: { status: "BACKED_OUT", backedOutBy: "CLIENT", backoutReason: "BUDGET_CUT" },
+    });
+    // Logged twice (backed out, undone, backed out again) — counts once.
+    for (const day of [20, 22])
+      await testPrisma.activity.create({
+        data: {
+          organizationId: ids.org.id,
+          entityType: "SUBMISSION",
+          action: "SUBMISSION_STATUS_CHANGED",
+          description: "backed out",
+          newValue: "Backed out",
+          eventAt: new Date(2026, 5, day, 12),
+          performedById: ids.recA.id,
+          submissionId: closed.id,
+        },
+      });
+    const sc = await getMonthlyScorecard(JUNE);
+    const a = sc.rows.find((r) => r.recruiterId === ids.recA.id)!;
+    expect(a.total.closures).toBe(0);
+    expect(a.total.backouts).toBe(1); // only the candidate one from the seed
+    expect(sc.companyBackouts).toEqual([{ recruiterName: "Rec A", client: 1, vendor: 0 }]);
+  });
+
+  it("ignores a backout that was undone", async () => {
+    await testPrisma.submission.updateMany({
+      where: { submittedById: ids.recA.id, status: "BACKED_OUT" },
+      data: { status: "SELECTED" },
+    });
+    const sc = await getMonthlyScorecard(JUNE);
+    expect(sc.rows.find((r) => r.recruiterId === ids.recA.id)!.total.backouts).toBe(0);
+  });
+
   it("counts a vendor's company-first use once, not per recruiter", async () => {
     const sc = await getMonthlyScorecard(JUNE);
     const b = sc.rows.find((r) => r.recruiterId === ids.recB.id)!;

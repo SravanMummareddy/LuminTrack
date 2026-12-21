@@ -257,6 +257,7 @@ export async function getSubmissionDetail(id: string) {
       },
       submittedBy: { select: { fullName: true } },
       resumeWaivedBy: { select: { fullName: true } },
+      placement: { select: { status: true, startDate: true } },
       candidateResume: {
         select: {
           label: true,

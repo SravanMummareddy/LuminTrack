@@ -30,7 +30,13 @@ import { SUBMISSION_STATUS_LABEL } from "@/lib/labels";
  *  - Closures     — a submission by the recruiter reaching OFFER_ACCEPTED,
  *                   bucketed on the week that status change happened (read from
  *                   the audit log), not on when the candidate was submitted.
- *  - Backouts     — a submission by the recruiter reaching BACKED_OUT, bucketed
+ *                   A deal that later backs out stops counting, so a past month
+ *                   can drop by one.
+ *  - Backouts     — a submission by the recruiter where the CANDIDATE backed out
+ *                   (or nobody recorded who, on older rows). Client / vendor
+ *                   backouts aren't the recruiter's doing: they come back
+ *                   separately in `companyBackouts`. Counted once per submission,
+ *                   and only while it's still backed out. Bucketed
  *                   on the week the back-out happened (from the audit log). A
  *                   back-out of a prior-month submission still lands in the
  *                   month it occurred — it is NOT keyed on the submit date.
@@ -85,6 +91,8 @@ export type MonthlyScorecard = {
   monthLabel: string; // "June 2026"
   weekLabels: string[]; // "Jun 1–7", "Jun 8–14", …
   rows: ScorecardRow[];
+  /** Client / vendor backouts this month, by recruiter. Not in the grid. */
+  companyBackouts: { recruiterName: string; client: number; vendor: number }[];
 };
 
 export type ScorecardParams = {
@@ -204,8 +212,13 @@ export async function getMonthlyScorecard({
           newValue: true,
           eventAt: true,
           createdAt: true,
-          submission: { select: { submittedById: true } },
+          submissionId: true,
+          submission: {
+            select: { submittedById: true, status: true, backedOutBy: true },
+          },
         },
+        // Newest first, so a repeated backout counts at its latest date.
+        orderBy: { createdAt: "desc" },
       }),
       // Every submission ever, COMPANY-WIDE (not filtered by recruiter/team) —
       // needed to find each vendor's *company-first* use. Small dataset, so the
@@ -260,13 +273,26 @@ export async function getMonthlyScorecard({
   }
   // Backouts + Closures, keyed on the status-change date (see the fetch above).
   // bump() drops anything whose effective date falls outside the month's weeks.
+  const company = new Map<string, { client: number; vendor: number }>();
+  const countedBackouts = new Set<string>();
   for (const a of statusEvents) {
     const rid = a.submission?.submittedById;
     if (!rid) continue;
     const when = a.eventAt ?? a.createdAt;
     const v = a.newValue?.toLowerCase();
-    if (v === BACKED_OUT_LABEL) bump(rid, when, "backouts");
-    else if (v === OFFER_ACCEPTED_LABEL) bump(rid, when, "closures");
+    const backedOut = a.submission?.status === "BACKED_OUT";
+    if (v === OFFER_ACCEPTED_LABEL) {
+      if (!backedOut) bump(rid, when, "closures");
+      continue;
+    }
+    if (!backedOut || countedBackouts.has(a.submissionId!)) continue;
+    countedBackouts.add(a.submissionId!);
+    const by = a.submission?.backedOutBy;
+    if (by === "CLIENT" || by === "VENDOR") {
+      const c = company.get(rid) ?? { client: 0, vendor: 0 };
+      c[by === "CLIENT" ? "client" : "vendor"] += 1;
+      company.set(rid, c);
+    } else bump(rid, when, "backouts");
   }
 
   // Company-first use per vendor across all history; if that first-ever submit
@@ -290,5 +316,9 @@ export async function getMonthlyScorecard({
     monthLabel: format(monthStart, "MMMM yyyy"),
     weekLabels,
     rows: [...byRecruiter.values()],
+    companyBackouts: [...byRecruiter.values()].flatMap((r) => {
+      const c = company.get(r.recruiterId);
+      return c ? [{ recruiterName: r.recruiterName, ...c }] : [];
+    }),
   };
 }

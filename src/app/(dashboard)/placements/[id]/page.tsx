@@ -6,6 +6,8 @@ import { ActivityTimeline } from "@/components/timeline/activity-timeline";
 import { ExtensionHistory } from "@/components/placements/extension-history";
 import { PlacementEditButton } from "@/components/placements/placement-edit-form";
 import { PlacementEndButton } from "@/components/placements/placement-end-form";
+import { BackoutButton, UndoBackoutButton } from "@/components/placements/backout-dialog";
+import { backoutSummary } from "@/lib/backout";
 import {
   getPlacement,
   getPredecessorPlacement,
@@ -195,6 +197,19 @@ export default async function PlacementDetailPage({
             }}
             canManageRates={canManageRates}
           />
+          {placement.status === "ACTIVE" && placement.submission.status === "JOINED" && (
+            <BackoutButton
+              submissionId={placement.submission.id}
+              name={placement.candidate.fullName}
+              dueDate={placement.startDate}
+            />
+          )}
+          {placement.status === "BACKED_OUT" && placement.submission.backedOutFrom && (
+            <UndoBackoutButton
+              submissionId={placement.submission.id}
+              name={placement.candidate.fullName}
+            />
+          )}
           {canExtend && (
             <PlacementEndButton
               placementId={placement.id}
@@ -206,7 +221,10 @@ export default async function PlacementDetailPage({
 
       <Card title="Summary">
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <SummaryItem label="Start">{formatDate(placement.startDate)}</SummaryItem>
+          <SummaryItem
+            label={placement.status === "BACKED_OUT" ? "Was due to start" : "Start"}
+          >
+            {formatDate(placement.startDate)}</SummaryItem>
           <SummaryItem label="End">
             {placement.endDate ? formatDate(placement.endDate) : "Open-ended"}
           </SummaryItem>
@@ -335,6 +353,29 @@ export default async function PlacementDetailPage({
         canManageRates={canManageRates}
         canExtend={canExtend}
       />
+
+      {placement.status === "BACKED_OUT" && (
+        <Card title="Backed out">
+          <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <SummaryItem label="Who and why">
+              {backoutSummary(
+                placement.submission.backedOutBy,
+                placement.submission.backoutReason,
+              )}
+            </SummaryItem>
+            <SummaryItem label="Date">
+              {placement.submission.backedOutAt
+                ? formatDate(placement.submission.backedOutAt)
+                : "—"}
+            </SummaryItem>
+            {placement.submission.backoutNote && (
+              <div className="sm:col-span-2">
+                <SummaryItem label="Note">{placement.submission.backoutNote}</SummaryItem>
+              </div>
+            )}
+          </dl>
+        </Card>
+      )}
 
       {(placement.status === "ENDED" || placement.status === "TERMINATED") && (
         <Card title="End-of-placement">

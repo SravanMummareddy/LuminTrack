@@ -115,3 +115,23 @@ export async function syncBenchOnPlacement(
     benchConsultantId: bench.id,
   });
 }
+
+/**
+ * Whether we still have this person working, or due to start, somewhere else.
+ * Guards the "back on the bench" step: losing one deal must not re-market
+ * someone we've already placed in another.
+ */
+export async function hasOtherCommitment(
+  tx: Tx,
+  candidateId: string,
+): Promise<boolean> {
+  const live = await tx.placement.count({
+    where: { candidateId, status: { in: ["ACTIVE", "EXTENDED"] } },
+  });
+  if (live > 0) return true;
+  return (
+    (await tx.submission.count({
+      where: { candidateId, status: "OFFER_ACCEPTED" },
+    })) > 0
+  );
+}

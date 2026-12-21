@@ -31,6 +31,12 @@ function form(fields: Record<string, string>): FormData {
   return fd;
 }
 
+const BACKOUT = {
+  backedOutBy: "CANDIDATE",
+  backoutReason: "ANOTHER_OFFER",
+  backedOutAt: "2026-07-18",
+};
+
 describe.skipIf(!dbReachable)("changeSubmissionStatus — real DB cascades", () => {
   let ctx: Awaited<ReturnType<typeof seedBasics>>;
 
@@ -106,7 +112,7 @@ describe.skipIf(!dbReachable)("changeSubmissionStatus — real DB cascades", () 
   it("BACKED_OUT is terminal and creates NO placement", async () => {
     const res = await changeSubmissionStatus(
       undefined as never,
-      form({ id: ctx.submission.id, status: "BACKED_OUT" }),
+      form({ id: ctx.submission.id, status: "BACKED_OUT", ...BACKOUT }),
     );
     expect(res.ok).toBe(true);
 
@@ -177,7 +183,7 @@ describe.skipIf(!dbReachable)("changeSubmissionStatus — real DB cascades", () 
     expect((await testPrisma.benchConsultant.findUnique({ where: { id: bench.id } }))!.marketingStatus).toBe("PLACED");
 
     await testPrisma.job.update({ where: { id: ctx.submission.jobId }, data: { status: "FILLED" } });
-    await changeSubmissionStatus(undefined as never, form({ id: ctx.submission.id, status: "BACKED_OUT", note: "took another offer" }));
+    await changeSubmissionStatus(undefined as never, form({ id: ctx.submission.id, status: "BACKED_OUT", ...BACKOUT, note: "took another offer" }));
     expect((await testPrisma.benchConsultant.findUnique({ where: { id: bench.id } }))!.marketingStatus).toBe("ACTIVE");
     expect((await testPrisma.job.findUnique({ where: { id: ctx.submission.jobId } }))!.status).toBe("OPEN");
   });
