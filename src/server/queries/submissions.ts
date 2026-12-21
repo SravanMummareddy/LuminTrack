@@ -10,6 +10,7 @@ import {
 } from "@/lib/analytics";
 import {
   SUB_PAGE_SIZE,
+  displaySeqs,
   searchTerms,
   type DateRange,
   type SortDir,
@@ -87,6 +88,11 @@ const SUBMISSION_INCLUDE = {
   submittedBy: { select: { fullName: true } },
   candidateResume: { select: { label: true } },
   _count: { select: { interviewRounds: true } },
+  // The status popup offers only the moves these allow.
+  interviewRounds: {
+    select: { interviewType: true, result: true, roundOrder: true },
+  },
+  placement: { select: { id: true, status: true, startDate: true } },
 } satisfies Prisma.SubmissionInclude;
 
 type RawSubmissionRow = Prisma.SubmissionGetPayload<{
@@ -170,6 +176,9 @@ export async function listSubmissions(filters: SubmissionListFilters) {
       OR: [
         { candidate: { fullName: { contains: t, mode: "insensitive" } } },
         { job: { title: { contains: t, mode: "insensitive" } } },
+        { job: { client: { name: { contains: t, mode: "insensitive" } } } },
+        { job: { vendor: { name: { contains: t, mode: "insensitive" } } } },
+        ...displaySeqs(t, "sub").map((seq) => ({ seq })),
       ],
     }));
 
@@ -443,3 +452,39 @@ export async function getJobSubmittedCandidateIds(
   });
   return rows.map((r) => r.candidateId);
 }
+
+/** What the edit form opens with, by field name. The save action rebuilds it to
+ *  see what changed in between. "Submitted by" is only posted by people who may
+ *  change it. */
+export function submissionEditValues(
+  s: NonNullable<Awaited<ReturnType<typeof getSubmissionForEdit>>>,
+  canReattribute: boolean,
+): Record<string, string> {
+  return {
+    candidateResumeId: s.candidateResumeId ?? "",
+    submissionNotes: s.submissionNotes ?? "",
+    submittedAt: s.submittedAt.toISOString(),
+    engagement: s.engagement ?? "",
+    vendorRecruiterName: s.vendorRecruiterName ?? "",
+    jobDuties: s.jobDuties ?? "",
+    payRate: s.payRate?.toString() ?? "",
+    billRate: s.billRate?.toString() ?? "",
+    clientRate: s.clientRate?.toString() ?? "",
+    teamLead: s.teamLead ?? "",
+    ...(canReattribute ? { submittedById: s.submittedById } : {}),
+  };
+}
+
+export const SUBMISSION_EDIT_LABEL: Record<string, string> = {
+  candidateResumeId: "Resume",
+  submissionNotes: "Submission notes",
+  submittedAt: "Submitted date",
+  engagement: "Engagement",
+  vendorRecruiterName: "Vendor recruiter",
+  jobDuties: "Job duties",
+  payRate: "Pay rate",
+  billRate: "Bill rate",
+  clientRate: "Client rate",
+  teamLead: "Team lead",
+  submittedById: "Submitted by",
+};

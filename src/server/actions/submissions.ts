@@ -48,11 +48,20 @@ import {
   gatesFromCreateResult,
   workAuthExpiredOn,
 } from "@/server/submission-gates";
+import { STATUS_TRANSITION_ACTIONS } from "@/lib/analytics";
+import { mergeEdit } from "@/lib/edit-merge";
+import { editConflict, lastActor } from "@/server/edit-conflict";
+import {
+  getSubmissionForEdit,
+  submissionEditValues,
+  SUBMISSION_EDIT_LABEL,
+} from "@/server/queries/submissions";
 import { missingCandidateDetails } from "@/lib/bench-readiness";
 import {
   branchActions,
   isBackwardCorrection,
   advanceBlock,
+  branchBlock,
 } from "@/lib/submission-flow";
 
 function readSubmission(formData: FormData) {
@@ -361,6 +370,16 @@ export async function updateSubmission(
   const submissionId = String(formData.get("id") ?? "").trim();
   if (!submissionId) return { error: "Missing submission reference." };
 
+  // Keep what someone else changed since this form was opened.
+  const latest = await getSubmissionForEdit(submissionId);
+  if (!latest) return { error: "This submission no longer exists." };
+  const conflicts = mergeEdit(
+    formData,
+    String(formData.get("baseline") ?? ""),
+    submissionEditValues(latest, canReattributeSubmission(user)),
+  );
+  formData.set("resumeChoice", formData.get("candidateResumeId") ? "existing" : "none");
+
   const parsed = readSubmissionEdit(formData);
   if (!parsed.success)
     return {
@@ -370,14 +389,14 @@ export async function updateSubmission(
   const d = parsed.data;
 
   // Rate-chain soft block on edit — same as create: a broken chain needs a reason.
-  const rateOverrideReason = String(
-    formData.get("rateOverrideReason") ?? "",
-  ).trim();
   const rateWarnings = rateChainWarnings({
     payRate: d.payRate,
     billRate: d.billRate,
     clientRate: d.clientRate,
   });
+  const rateOverrideReason = rateWarnings.length
+    ? String(formData.get("rateOverrideReason") ?? "").trim()
+    : "";
   if (rateWarnings.length > 0 && !rateOverrideReason) {
     return {
       needsConfirm: "rate_chain",
@@ -385,6 +404,14 @@ export async function updateSubmission(
       error: "These rates break the rate chain. Add a reason to save anyway.",
     };
   }
+  if (conflicts.length && formData.get("overwrite") !== "1")
+    return editConflict(
+      db,
+      "submission",
+      { submissionId, action: "SUBMISSION_UPDATED" },
+      conflicts,
+      SUBMISSION_EDIT_LABEL,
+    );
 
   const existing = await db.submission.findUnique({
     where: { id: submissionId },
@@ -582,6 +609,28 @@ export async function changeSubmissionStatus(
   // SB-5: a stage can't be reached without its interview/screening record, an
   // outcome, or the required join date — the owner's "be strict" rule. Branch
   // outcomes and corrections are exempt (advanceBlock only gates forward moves).
+  const from = String(formData.get("from") ?? "");
+  const changedMeanwhile = async () => {
+    revalidatePath(`/submissions/${d.id}`);
+    revalidatePath("/submissions");
+    const now = await db.submission.findUnique({
+      where: { id: d.id },
+      select: { status: true },
+    });
+    const who = await lastActor(db, {
+      submissionId: d.id,
+      action: { in: [...STATUS_TRANSITION_ACTIONS] },
+    });
+    return {
+      error: `${who} changed this to ${SUBMISSION_STATUS_LABEL[now?.status ?? prev]} since you opened it. Check it, then try again.`,
+    };
+  };
+  // The page this came from showed another status: don't act on a stale view.
+  if (from && from !== prev) return changedMeanwhile();
+
+  const notAllowed = branchBlock(prev, next);
+  if (notAllowed) return { error: notAllowed };
+
   const block = advanceBlock(prev, next, submission.interviewRounds, {
     hasExpectedJoinDate: Boolean(d.expectedJoinDate),
     hasActualJoinDate: Boolean(d.actualJoinDate),
@@ -631,7 +680,14 @@ export async function changeSubmissionStatus(
 
   // The status update + audit + placement lifecycle all run through the shared
   // transition so this manual path and the round-driven coupling stay identical.
-  await db.$transaction(async (tx) => {
+  const applied = await db.$transaction(async (tx) => {
+    // Two people at the same instant: the row must still be at `prev`. This also
+    // locks it, so a second change waits and then finds it moved.
+    const held = await tx.submission.updateMany({
+      where: { id: d.id, status: prev },
+      data: { status: prev },
+    });
+    if (held.count === 0) return false;
     ({ placementSeq, jobNow } = await applySubmissionStatus(tx, submission, next, {
       actorId: user.id,
       note: d.note ?? null,
@@ -642,7 +698,9 @@ export async function changeSubmissionStatus(
       actualJoinDate: d.actualJoinDate ?? null,
       backward,
     }));
+    return true;
   });
+  if (!applied) return changedMeanwhile();
 
   revalidatePath("/submissions");
   revalidatePath(`/submissions/${d.id}`);
@@ -783,7 +841,12 @@ export async function bulkChangeSubmissionStatus(
       // so bulk can never flip a row past its lifecycle hooks on a stale snapshot.
       const res = await tx.submission.updateMany({
         where: { id: s.id, status: s.status },
-        data: { status: next, ...backoutColumns(s.status, next, backout) },
+        data: {
+          status: next,
+          // An earlier rejection's note doesn't explain this one.
+          ...(next === "REJECTED" ? { rejectionReason: null } : {}),
+          ...backoutColumns(s.status, next, backout),
+        },
       });
       if (res.count === 0) return false;
       await logActivity(tx, {

@@ -11,6 +11,8 @@ import {
   previousStage,
   isBackwardCorrection,
   advanceBlock,
+  branchBlock,
+  statusMoves,
   stageForRoundType,
   highestInterviewStage,
   highestSupportedStage,
@@ -478,5 +480,53 @@ describe("highestInterviewStage (delete-revert helper)", () => {
   });
   it("no rounds → null", () => {
     expect(highestInterviewStage([])).toBeNull();
+  });
+});
+
+describe("moves a submission can't make", () => {
+  it("offers follow a selection only; a backed-out person may still join", () => {
+    const opts = { hasExpectedJoinDate: true, hasActualJoinDate: true };
+    for (const s of ["SUBMITTED", "ON_HOLD", "REJECTED"] as const)
+      for (const n of ["OFFER_RELEASED", "OFFER_ACCEPTED", "JOINED"] as const)
+        expect(advanceBlock(s, n, [], opts)).toContain("selected");
+    expect(advanceBlock("BACKED_OUT", "JOINED", [], opts)).toBeNull();
+    expect(advanceBlock("SELECTED", "OFFER_RELEASED", [], opts)).toBeNull();
+  });
+
+  it("joined people leave only through Backed out", () => {
+    expect(branchBlock("JOINED", "REJECTED")).toContain("already joined");
+    expect(branchBlock("JOINED", "BACKED_OUT")).toBeNull();
+    expect(branchBlock("REJECTED", "ON_HOLD")).toContain("can't be changed");
+    expect(branchBlock("SUBMITTED", "REJECTED")).toBeNull();
+    expect(branchBlock("JOINED", "OFFER_ACCEPTED")).toBeNull(); // a correction, not a branch
+  });
+});
+
+describe("statusMoves — what the list popup offers", () => {
+  const passed = [{ interviewType: "CLIENT_INTERVIEW", result: "SELECTED", roundOrder: 1 }] as const;
+
+  it("offers one step forward, the branches and one step back", () => {
+    expect(statusMoves("SUBMITTED", [])).toEqual({
+      next: { status: "RESUME_PICKED", blocked: null },
+      branches: ["ON_HOLD", "REJECTED"],
+      back: null,
+      reopen: [],
+    });
+    expect(statusMoves("OFFER_ACCEPTED", []).next).toEqual({ status: "JOINED", blocked: null });
+  });
+
+  it("says what's missing instead of offering a step the server would refuse", () => {
+    expect(statusMoves("RESUME_PICKED", []).next!.blocked).toContain("round");
+    expect(statusMoves("CLIENT_INTERVIEW", []).next!.blocked).toBeTruthy();
+    expect(statusMoves("CLIENT_INTERVIEW", [...passed]).next!.blocked).toBeNull();
+  });
+
+  it("joined people only get the correction here", () => {
+    expect(statusMoves("JOINED", [])).toMatchObject({ next: null, branches: [], back: "OFFER_ACCEPTED" });
+  });
+
+  it("held and rejected go back only to interview stages that have a round", () => {
+    expect(statusMoves("ON_HOLD", []).reopen).toEqual(["SUBMITTED", "RESUME_PICKED"]);
+    expect(statusMoves("REJECTED", [...passed]).reopen).toContain("CLIENT_INTERVIEW");
   });
 });

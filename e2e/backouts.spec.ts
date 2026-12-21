@@ -85,8 +85,8 @@ test.describe("Placement backouts", () => {
     const { token, rows } = await arrangeSubmissionMix(["SELECTED"]);
     await page.goto(`/submissions?q=${token}`);
     await page.getByRole("button", { name: /Status: Selected/ }).click();
-    await page.locator("#inline-status").click();
-    await page.getByRole("option", { name: "Backed out" }).click();
+    await page.getByRole("radio", { name: /Backed out/ }).check();
+    await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByRole("dialog", { name: "Mark as backed out" })).toBeVisible();
     expect(await statusOf(rows[0].subId)()).toBe("SELECTED");
   });

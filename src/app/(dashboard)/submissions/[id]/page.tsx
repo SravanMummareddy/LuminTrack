@@ -23,6 +23,8 @@ import {
   SUBMISSION_STATUS_LABEL,
   SUBMISSION_STATUS_TONE,
   BENCH_ENGAGEMENT_LABEL,
+  STATUS_CHANGE_REASON_LABEL,
+  type StatusChangeReason,
   jobSourceLabel,
 } from "@/lib/labels";
 import { formatDate, formatRate, formatSubmissionDisplayId } from "@/lib/format";
@@ -90,6 +92,14 @@ export default async function SubmissionDetailPage({
       ([idx, d]) => [idx, stageDateFmt.format(d)],
     ),
   );
+  // The picked category lives on the audit row; the column holds only the note.
+  const rejectedAs = timeline.find((t) => t.action === "CANDIDATE_REJECTED")?.reason;
+  const rejection = [
+    rejectedAs && (STATUS_CHANGE_REASON_LABEL[rejectedAs as StatusChangeReason] ?? rejectedAs),
+    submission.rejectionReason,
+  ]
+    .filter(Boolean)
+    .join("\n");
   // Waiving the résumé requirement is allowed for the submitter or any admin.
   const canWaiveResume = Boolean(
     user && (hasFullAccess(user) || user.id === submission.submittedById),
@@ -315,7 +325,7 @@ export default async function SubmissionDetailPage({
               Rejection reason
             </dt>
             <dd className="mt-0.5 whitespace-pre-wrap text-sm text-slate-800">
-              {submission.rejectionReason || "—"}
+              {rejection || "—"}
             </dd>
           </div>
         )}

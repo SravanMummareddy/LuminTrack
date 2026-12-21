@@ -178,6 +178,7 @@ export function SubmissionStatusForm({
     const fd = new FormData(form);
     fd.set("id", submissionId);
     fd.set("status", next);
+    fd.set("from", status);
     fd.set("eventAt", eventAt);
     fd.set("note", note);
     fd.set("reason", reason);

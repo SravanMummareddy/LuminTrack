@@ -4,10 +4,11 @@ import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { SubmissionEditForm } from "@/components/submissions/submission-edit-form";
 import { updateSubmission } from "@/server/actions/submissions";
-import { getSubmissionForEdit } from "@/server/queries/submissions";
+import { editBaseline } from "@/lib/edit-merge";
+import { getSubmissionForEdit, submissionEditValues } from "@/server/queries/submissions";
 import { listUsers, listTeamLeadOptions } from "@/server/queries/org";
 import { getCurrentUser } from "@/lib/session";
-import { hasFullAccess } from "@/lib/permissions";
+import { canReattributeSubmission } from "@/lib/permissions";
 
 export const metadata = { title: "Edit submission" };
 
@@ -25,7 +26,7 @@ export default async function EditSubmissionPage({
 
   // Admins may correct the submitting recruiter (scorecards key off it);
   // recruiters see it locked. Only fetch the picker list when it's needed.
-  const isAdmin = hasFullAccess(user);
+  const isAdmin = canReattributeSubmission(user);
   const recruiters = isAdmin
     ? (await listUsers()).map((u) => ({
         id: u.id,
@@ -55,6 +56,7 @@ export default async function EditSubmissionPage({
         <SubmissionEditForm
           action={updateSubmission}
           submissionId={submission.id}
+          baseline={editBaseline(submissionEditValues(submission, isAdmin))}
           candidateId={submission.candidateId}
           candidateName={submission.candidate.fullName}
           jobTitle={submission.job.title}

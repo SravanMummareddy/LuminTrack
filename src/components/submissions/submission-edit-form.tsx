@@ -5,6 +5,7 @@ import { Field, Input, Textarea, Select } from "@/components/ui/field";
 import { DateTimeField } from "@/components/ui/date-field";
 import { SearchSelect } from "@/components/ui/search-select";
 import { Button } from "@/components/ui/button";
+import { EditConflictNotice } from "@/components/ui/edit-conflict-notice";
 import { RateChainWarning } from "@/components/ui/rate-chain-warning";
 import {
   useUnsavedChanges,
@@ -77,6 +78,7 @@ function LockedField({ label, value }: { label: string; value: string }) {
 export function SubmissionEditForm({
   action,
   submissionId,
+  baseline: openedWith,
   candidateId,
   candidateName,
   jobTitle,
@@ -89,6 +91,8 @@ export function SubmissionEditForm({
 }: {
   action: SubmissionAction;
   submissionId: string;
+  /** Fingerprint of the values the form opened with (edit-merge). */
+  baseline: string;
   candidateId: string;
   candidateName: string;
   jobTitle: string;
@@ -119,6 +123,8 @@ export function SubmissionEditForm({
     clientRate: values.clientRate,
     teamLead: values.teamLead,
   });
+  // Frozen with the fields: a refresh must not pair new fingerprints with old text.
+  const [baseline] = useState(openedWith);
   // Free-text reason for the rate-chain soft block (see the gate below).
   const [rateReason, setRateReason] = useState("");
 
@@ -229,6 +235,9 @@ export function SubmissionEditForm({
   return (
     <form action={formAction} onInput={markDirty} className="space-y-5">
       <input type="hidden" name="id" value={submissionId} />
+      <input type="hidden" name="baseline" value={baseline} />
+      {/* Outside the prompt below, so it survives a later "someone else changed" one. */}
+      <input type="hidden" name="rateOverrideReason" value={rateReason} />
       <input type="hidden" name="resumeChoice" value={resumeChoice} />
       <input
         type="hidden"
@@ -437,7 +446,6 @@ export function SubmissionEditForm({
               ))}
             </ul>
           ) : null}
-          <input type="hidden" name="rateOverrideReason" value={rateReason} />
           <Field
             label="Reason for saving anyway"
             htmlFor="rateReason"
@@ -454,7 +462,12 @@ export function SubmissionEditForm({
         </div>
       )}
 
-      {state.error && state.needsConfirm !== "rate_chain" && (
+      <EditConflictNotice
+        state={state}
+        href={`/submissions/${submissionId}`}
+        pending={pending}
+      />
+      {state.error && !state.editConflict && state.needsConfirm !== "rate_chain" && (
         <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
           {state.error}
         </p>

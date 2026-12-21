@@ -10,6 +10,27 @@ short instead of long.
 
 ---
 
+## 2026-12-21 · One pick on the submissions list could end a placement
+
+**Situation:** The Submissions pass of the edge-case review. The list's status popup offered every status.
+Joined → Rejected, by a recruiter and with no reason, silently terminated an active placement. Submitted
+could jump to Offer released, while Joined always failed because the popup had no date field. A page left
+open could also reopen a submission a manager had just rejected.
+
+**Diagnosis:** The legal moves lived in the submission page's buttons, not in the shared server action. Any
+other caller (the popup, a stale tab) skipped them. `advanceBlock` only gated some forward moves, and the
+action never knew which status the user had been looking at.
+
+**Fix:** The rules moved to the action: `branchBlock` (Hold / Reject / Backed out), offers only after a
+selection, and a `from` status that refuses stale pages. A conditional update inside the transaction makes
+simultaneous changes resolve to one winner. The popup is now built from `statusMoves()`, so it shows only
+what the server accepts and asks for dates. A person who backed out can still join later. The edit form reuses
+the Requirements per-field merge, the rejection category is shown with its note, and search covers SUB id,
+client and vendor.
+
+**Lesson:** A rule enforced by which buttons are drawn isn't enforced. Put it in the one function every
+caller goes through, then derive the buttons from it.
+
 ## 2026-12-21 · Open, but no Submit button: two statuses and a stale form
 
 **Situation:** A section-by-section edge-case pass on Requirements. Five prod requirements showed Open or
