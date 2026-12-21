@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
-import { Forbidden, MANAGER_ONLY_FORBIDDEN } from "@/components/ui/forbidden";
+import { Forbidden } from "@/components/ui/forbidden";
 import { Table, Th, Td } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Pagination } from "@/components/ui/pagination";
@@ -28,7 +28,7 @@ export default async function AuditPage({
 }) {
   const PAGE_SIZE = await listPageSize();
   const user = await requireUser();
-  if (!isManagerTier(user)) return <Forbidden message={MANAGER_ONLY_FORBIDDEN} />;
+  if (!isManagerTier(user)) return <Forbidden />;
 
   const db = await getScopedPrisma();
 

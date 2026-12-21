@@ -1,5 +1,5 @@
 import { getCurrentUser, getScopedPrisma } from "@/lib/session";
-import { hasFullAccess } from "@/lib/permissions";
+import { canExportData } from "@/lib/permissions";
 import { logActivity } from "@/server/activity";
 import { buildBackupJson } from "@/server/exporters/build-backup-json";
 
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function POST(): Promise<Response> {
   const user = await getCurrentUser();
   if (!user) return new Response("Unauthorized", { status: 401 });
-  if (!hasFullAccess(user)) return new Response("Forbidden", { status: 403 });
+  if (!canExportData(user)) return new Response("Forbidden", { status: 403 });
 
   const db = await getScopedPrisma();
 

@@ -125,7 +125,7 @@ export function JobForm({
   submitLabel: string;
   /** Allow adding a new client/vendor/referrer inline (any signed-in user). */
   canQuickAdd?: boolean;
-  /** Show the commercial rate fields (managers/team leads only). */
+  /** Show the commercial rate fields (`job:edit_rates`). */
   canManageRatesAndAssignment?: boolean;
   /** Phase 2: render the requirement terms + rates too (merged Requirement form). */
   requirement?: RequirementTermsProps;

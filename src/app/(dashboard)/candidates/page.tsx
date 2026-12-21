@@ -15,7 +15,7 @@ import {
 } from "@/server/queries/candidates";
 import { CANDIDATE_TRASH_RETENTION_DAYS } from "@/server/candidate-erase";
 import { getCurrentUser } from "@/lib/session";
-import { hasFullAccess } from "@/lib/permissions";
+import { hasFullAccess, canTrashRecords } from "@/lib/permissions";
 import {
   parseDateRange,
   parseSort,
@@ -42,8 +42,9 @@ export default async function CandidatesPage({
   const PAGE_SIZE = await listPageSize();
   const sp = await searchParams;
   const user = await getCurrentUser();
-  const isAdmin = hasFullAccess(user);
-  const isTrashView = clean(sp.trash) === "1" && isAdmin;
+  const canTrash = canTrashRecords(user);
+  const canFull = hasFullAccess(user);
+  const isTrashView = clean(sp.trash) === "1" && canTrash;
 
   const current = {
     q: clean(sp.q),
@@ -105,7 +106,7 @@ export default async function CandidatesPage({
 
   const [{ rows: candidates, total, page, hiddenBench }, trashCount] = await Promise.all([
     listCandidates(filters),
-    isAdmin ? countTrashedCandidates() : Promise.resolve(0),
+    canTrash ? countTrashedCandidates() : Promise.resolve(0),
   ]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -136,6 +137,7 @@ export default async function CandidatesPage({
             <CandidateTrashList
               rows={candidates}
               retentionDays={CANDIDATE_TRASH_RETENTION_DAYS}
+              canArchive={canFull}
             />
             <Pagination pageSize={PAGE_SIZE} page={page} totalPages={totalPages} total={total} />
           </div>
@@ -159,7 +161,7 @@ export default async function CandidatesPage({
   return (
     <div className="space-y-5">
       <PageHeader title="Candidates" description="Every candidate profile — the full talent pool. (Bench = those actively marketed; Placements = those already working.)">
-        {isAdmin && (
+        {canTrash && (
           <LinkButton href="/candidates?trash=1" variant="secondary">
             <Trash2 className="h-4 w-4" />
             Trash{trashCount > 0 ? ` (${trashCount})` : ""}
@@ -216,7 +218,7 @@ export default async function CandidatesPage({
             rows={candidates}
             countLabel={`${total} candidate${total === 1 ? "" : "s"}`}
             pageOffset={(page - 1) * PAGE_SIZE}
-            canDelete={isAdmin}
+            canDelete={canFull}
           />
           <Pagination pageSize={PAGE_SIZE} page={page} totalPages={totalPages} total={total} />
         </div>

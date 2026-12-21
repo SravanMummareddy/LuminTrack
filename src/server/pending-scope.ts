@@ -24,7 +24,7 @@ export type ResolvedTodoScope = {
 
 /**
  * Resolve the effective dashboard/todo scope for a viewer + a requested `?scope=`.
- * Managers get me/org, team leads me/team, plain recruiters me only; a requested
+ * The manager tier gets org, anyone leading a team gets team, everyone gets me; a requested
  * scope is honoured only if the viewer is entitled to it, else it defaults
  * (managers→org, everyone else→me). Shared by the dashboard card and the full
  * `/todos` page so their "View all" links stay consistent.
@@ -35,12 +35,12 @@ export async function resolveTodoScope(
   requested: string | undefined,
 ): Promise<ResolvedTodoScope> {
   const isManager = isManagerTier(user);
-  const isLead = !isManager && user ? await leadsAnyTeam(db, user.id) : false;
-  const availableScopes: Scope[] = isManager
-    ? ["me", "org"]
-    : isLead
-      ? ["me", "team"]
-      : ["me"];
+  const isLead = user ? await leadsAnyTeam(db, user.id) : false;
+  const availableScopes: Scope[] = [
+    "me",
+    ...(isLead ? (["team"] as const) : []),
+    ...(isManager ? (["org"] as const) : []),
+  ];
   const scope: Scope =
     requested && availableScopes.includes(requested as Scope)
       ? (requested as Scope)

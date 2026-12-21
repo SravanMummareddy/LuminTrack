@@ -24,6 +24,7 @@ async function globalSetup(config: FullConfig): Promise<void> {
     for (const [role, file] of [
       ["admin", AUTH_FILES.admin],
       ["recruiter", AUTH_FILES.recruiter],
+      ["teamLead", AUTH_FILES.teamLead],
     ] as const) {
       const context = await browser.newContext({ baseURL });
       const page = await context.newPage();

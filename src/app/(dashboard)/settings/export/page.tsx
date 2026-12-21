@@ -1,5 +1,5 @@
 import { getCurrentUser, getScopedPrisma } from "@/lib/session";
-import { isManagerTier } from "@/lib/permissions";
+import { canExportData } from "@/lib/permissions";
 import { Forbidden, MANAGER_ONLY_FORBIDDEN } from "@/components/ui/forbidden";
 import { PageHeader } from "@/components/ui/page-header";
 import { getBackupPreflight } from "@/server/exporters/build-backup-json";
@@ -11,7 +11,7 @@ export const metadata = { title: "Export" };
 export default async function ExportPage() {
   const user = await getCurrentUser();
   if (!user) return <Forbidden message="Sign in required." />;
-  if (!isManagerTier(user)) return <Forbidden message={MANAGER_ONLY_FORBIDDEN} />;
+  if (!canExportData(user)) return <Forbidden message={MANAGER_ONLY_FORBIDDEN} />;
 
   const db = await getScopedPrisma();
 

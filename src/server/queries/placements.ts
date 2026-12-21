@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
-import type { PlacementStatus, UserRole } from "@/generated/prisma/enums";
+import type { PlacementStatus } from "@/generated/prisma/enums";
 import { getScopedPrisma } from "@/lib/session";
-import { canViewFinancials } from "@/lib/permissions";
+import { canViewFinancials, type Viewer } from "@/lib/permissions";
 import {
   SUB_PAGE_SIZE,
   searchTerms,
@@ -75,9 +75,9 @@ function flattenRates<
   };
 }
 
-/** Who's viewing — drives per-row rate masking. A recruiter may see rates only
- *  on their own placements; managers / team leads see all. */
-export type PlacementViewer = { id: string; role: string };
+/** Who's viewing — drives per-row rate masking. Without `financials:view` a user
+ *  sees rates only on their own placements. */
+export type PlacementViewer = Viewer & { id: string };
 
 /** Null out the rate fields on a flattened row the viewer isn't allowed to see.
  *  The masking MUST happen here (server-side, before the RSC→Client boundary):
@@ -95,7 +95,7 @@ function maskRatesForViewer<
   },
 >(row: T, viewer: PlacementViewer) {
   const canSee =
-    canViewFinancials({ role: viewer.role as UserRole }) ||
+    canViewFinancials(viewer) ||
     row.submission.submittedBy.id === viewer.id;
   return {
     ...row,

@@ -34,6 +34,7 @@ function makeTx() {
       update: vi.fn().mockResolvedValue({}),
     },
     candidate: { findUnique: vi.fn().mockResolvedValue(null) },
+    user: { findUnique: vi.fn().mockResolvedValue({ fullName: "Katherine" }) },
     activity: { create: vi.fn().mockResolvedValue({}) },
   };
 }
@@ -58,7 +59,7 @@ function baseInput(over: Partial<SubmissionRecordInput> = {}): SubmissionRecordI
       title: "Backend Engineer",
     },
     candidateFullName: "Ada Lovelace",
-    actor: { id: "actor_self", fullName: "Ada", isAdmin: false },
+    actor: { id: "actor_self", fullName: "Ada", isAdmin: false, canSubmitForOthers: false },
     ...over,
   };
 }
@@ -70,7 +71,7 @@ describe("createSubmissionRecord attribution guard (CR-01)", () => {
       tx as never,
       baseInput({
         submittedById: "victim_recruiter", // a colleague the recruiter tried to credit
-        actor: { id: "actor_self", fullName: "Ada", isAdmin: false },
+        actor: { id: "actor_self", fullName: "Ada", isAdmin: false, canSubmitForOthers: false },
       }),
     );
 
@@ -88,9 +89,28 @@ describe("createSubmissionRecord attribution guard (CR-01)", () => {
       tx as never,
       baseInput({
         submittedById: "other_recruiter",
-        actor: { id: "manager_1", fullName: "Grace", isAdmin: true },
+        actor: { id: "manager_1", fullName: "Grace", isAdmin: true, canSubmitForOthers: true },
       }),
     );
     expect(tx.submission.create.mock.calls[0][0].data.submittedById).toBe("other_recruiter");
+  });
+
+  it("lets a recruiter with submit-for-others credit a colleague, assigns the job to them, and says so in the audit row", async () => {
+    const tx = makeTx();
+    tx.jobAssignment.findFirst.mockResolvedValue(null);
+    await createSubmissionRecord(
+      tx as never,
+      baseInput({
+        submittedById: "colleague",
+        actor: { id: "actor_self", fullName: "Ada", isAdmin: false, canSubmitForOthers: true },
+      }),
+    );
+    expect(tx.submission.create.mock.calls[0][0].data.submittedById).toBe("colleague");
+    expect(tx.jobAssignment.upsert.mock.calls[0][0].create).toMatchObject({
+      recruiterId: "colleague",
+      assignedById: "actor_self",
+    });
+    const audit = tx.activity.create.mock.calls.map((c) => c[0].data.description);
+    expect(audit).toContain('Ada Lovelace submitted to "Backend Engineer" on behalf of Katherine');
   });
 });

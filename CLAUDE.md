@@ -94,8 +94,12 @@ from all code. Do not reintroduce it.
     résumé is only a to-do flag (+ "not required" waiver).
   - **On hold still accepts submissions**, with a soft "Take off hold & submit / Submit anyway"
     prompt (`submit-candidate-button.tsx`).
-  - Recruiters may create, edit, change status and Delete an empty requirement. Trash, Restore,
-    Erase and bulk status are **managers/team leads only** (`hasFullAccess`).
+  - Recruiters may create, edit, change status and Delete an empty requirement, and trash/restore
+    (`record:trash`). Erase, archive downloads and bulk actions are **managers/team leads only** (`hasFullAccess`).
+  - **Role access (2026-12-21):** Team Lead holds everything except `data:export`, `user:grant_manager`
+    and `role:manage`. Recruiters also hold `job:edit_rates`, `financials:view` and
+    `submission:submit_for_others`, but not `submission:reattribute`. Matrix test:
+    `src/lib/__tests__/permissions.test.ts`; DB grants: migration `20261221170000_role_access`.
   - **PF-5** bench quick submit (W2 / C2C / both).
   - Earlier pilot-feedback PRs: #133 Source by + JPG/PNG uploads · #134 "Both (W2 + C2C)"
     engagement · #135 Bill + Pay (W2) / Pay (C2C) rates.

@@ -15,7 +15,7 @@
 // The named predicates below are kept as one-line shims so the ~90 call sites
 // that use them don't change. Two coarse tiers remain, now expressed as
 // permission keys:
-//   - `hasFullAccess`  → `tier:full`    (archive/erase, export, edit others' work)
+//   - `hasFullAccess`  → `tier:full`    (erase, bulk actions, edit others' work)
 //   - `isManagerTier`  → `tier:manager` (analytics, reports, recruiters, settings)
 
 import type { DocumentCategory, UserRole } from "@/generated/prisma/enums";
@@ -63,8 +63,8 @@ export function can(
 }
 
 /**
- * The privileged tier: archive/erase, export, and editing work that isn't your
- * own. Historically Manager || Team Lead; now the `tier:full` permission.
+ * The privileged tier: permanent erase, bulk actions, and editing work that isn't
+ * your own. Historically Manager || Team Lead; now the `tier:full` permission.
  */
 export function hasFullAccess(viewer: Viewer | null | undefined): boolean {
   return can(viewer, "tier:full");
@@ -76,6 +76,16 @@ export function hasFullAccess(viewer: Viewer | null | undefined): boolean {
  */
 export function isManagerTier(viewer: Viewer | null | undefined): boolean {
   return can(viewer, "tier:manager");
+}
+
+/** Move a candidate/requirement to trash and restore it. Erase is `hasFullAccess`. */
+export function canTrashRecords(viewer: Viewer | null | undefined): boolean {
+  return can(viewer, "record:trash");
+}
+
+/** Download the whole database (Settings → Export). */
+export function canExportData(viewer: Viewer | null | undefined): boolean {
+  return can(viewer, "data:export");
 }
 
 /** May *create* a client/vendor inline (quick-add) while working, but not curate them. */
@@ -123,6 +133,11 @@ export function canEditJobRatesAndAssignment(
   viewer: Viewer | null | undefined,
 ): boolean {
   return can(viewer, "job:edit_rates");
+}
+
+// Crediting a NEW submission to a different recruiter.
+export function canSubmitForOthers(viewer: Viewer | null | undefined): boolean {
+  return can(viewer, "submission:submit_for_others");
 }
 
 // Re-attributing a submission to a different recruiter ("Submitted by").

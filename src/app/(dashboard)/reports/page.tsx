@@ -1,5 +1,5 @@
 import { PageHeader } from "@/components/ui/page-header";
-import { Forbidden, MANAGER_ONLY_FORBIDDEN } from "@/components/ui/forbidden";
+import { Forbidden } from "@/components/ui/forbidden";
 import { ReportsTabs, type ReportsTab } from "@/components/reports/reports-tabs";
 import { AnalyticsTab } from "@/components/reports/analytics-tab";
 import { MonthlyPerformanceTab } from "@/components/reports/monthly-performance-tab";
@@ -14,7 +14,7 @@ export default async function ReportsPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const user = await requireUser();
-  if (!isManagerTier(user)) return <Forbidden message={MANAGER_ONLY_FORBIDDEN} />;
+  if (!isManagerTier(user)) return <Forbidden />;
 
   const sp = await searchParams;
   const tabParam = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab;

@@ -8,7 +8,7 @@ import { trashCandidate } from "@/server/actions/candidates";
 import { EMPTY_FORM_STATE } from "@/lib/form-state";
 
 /**
- * Danger zone on a live candidate's detail page (admin only). Two rungs of the
+ * Danger zone on a live candidate's detail page (needs `record:trash`). Two rungs of the
  * lifecycle ladder live here: Download archive, and Move to trash. Move to trash
  * is only available once the candidate is **Inactive** (Deactivated) — the
  * ladder is Active → Inactive → Trash → Erase, and erasing happens only from the
@@ -18,6 +18,7 @@ export function CandidateDangerZone({
   candidateId,
   candidateName,
   retentionDays,
+  canArchive,
   isActive,
   hasActivePlacement = false,
   inFlightCount = 0,
@@ -25,6 +26,8 @@ export function CandidateDangerZone({
   candidateId: string;
   candidateName: string;
   retentionDays: number;
+  /** May download the full archive (résumés, documents, history). */
+  canArchive: boolean;
   /** When true the candidate is still Active — trashing is blocked until it's
    *  Deactivated (via the Deactivate button at the top of the page). */
   isActive: boolean;
@@ -47,22 +50,24 @@ export function CandidateDangerZone({
         Danger zone
       </div>
       <div className="space-y-4 bg-white p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="text-sm font-medium text-slate-800">
-              Download archive
+        {canArchive && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-sm font-medium text-slate-800">
+                Download archive
+              </div>
+              <p className="text-xs text-slate-500">
+                Zip of profile, submissions, and all document files — to your device.
+              </p>
             </div>
-            <p className="text-xs text-slate-500">
-              Zip of profile, submissions, and all document files — to your device.
-            </p>
+            <a href={archiveHref} className={buttonClass("secondary")}>
+              <Download className="h-4 w-4" aria-hidden />
+              Download archive
+            </a>
           </div>
-          <a href={archiveHref} className={buttonClass("secondary")}>
-            <Download className="h-4 w-4" aria-hidden />
-            Download archive
-          </a>
-        </div>
+        )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 first:border-t-0 first:pt-0">
           <div>
             <div className="text-sm font-medium text-slate-800">
               Move to trash
@@ -118,13 +123,15 @@ export function CandidateDangerZone({
             </div>
           ) : null}
 
-          <a
-            href={archiveHref}
-            className="flex items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 hover:bg-amber-100"
-          >
-            <Download className="h-4 w-4" aria-hidden />
-            Download the archive first if you want a copy.
-          </a>
+          {canArchive && (
+            <a
+              href={archiveHref}
+              className="flex items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 hover:bg-amber-100"
+            >
+              <Download className="h-4 w-4" aria-hidden />
+              Download the archive first if you want a copy.
+            </a>
+          )}
 
           {state.error && (
             <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">

@@ -10,6 +10,18 @@ short instead of long.
 
 ---
 
+## 2026-12-21 · "Give team leads user management" — one permission was hiding a privilege escalation
+
+**Situation.** The pilot owner wanted team leads to add users, and recruiters to get more oversight. On paper that is a few more rows in `RolePermission`.
+
+**Diagnosis.** Three things made it more than data. (1) `tier:full` meant trash, erase, bulk *and* export, so recruiters couldn't get trash without erase. The export routes also checked it while the export page checked `tier:manager`, so a team lead could already export by direct request. (2) `deriveEnumTier` read `tier:manager` as "is a Manager"; giving that key to team leads would have turned them into MANAGER on their next save and dropped them from the performance rankings. (3) The user form only guarded the Manager role. Once non-managers can edit users, resetting the password of someone on a stronger *custom* role is an account takeover.
+
+**Fix.** Split out `record:trash`, `submission:submit_for_others` and `data:export`; "Manager" now means "can hand out access" (`user:grant_manager` or `role:manage`); and `saveUser`/`quickAddUser` refuse to assign, or edit someone holding, any permission the actor lacks. The migration only inserts grants.
+
+**Lesson.** "User management" is a grant-everything permission unless you bound it by the actor's own access. Check the invariant ("nobody can hand out what they don't hold"), not the one role name you happen to be thinking of.
+
+---
+
 ## 2026-12-19 · A stale UI hint grep couldn't find — one raw NUL byte made the file "binary"
 
 **Situation.** During the pre-demo UI sweep, the new-candidate form said unchecking "Working now?" means the candidate "is treated as on bench" — wrong since PF-6. Every search for that text across `src/` came back empty, even though the browser showed it.

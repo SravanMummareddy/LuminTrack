@@ -20,9 +20,12 @@ type TrashRow = {
 export function CandidateTrashList({
   rows,
   retentionDays,
+  canArchive,
 }: {
   rows: TrashRow[];
   retentionDays: number;
+  /** May download the full archive. */
+  canArchive: boolean;
 }) {
   return (
     <Table>
@@ -65,13 +68,15 @@ export function CandidateTrashList({
               </Td>
               <Td className="text-right">
                 <div className="flex items-center justify-end gap-2">
-                  <a
-                    href={`/api/candidates/${c.id}/archive`}
-                    className={buttonClass("secondary", "sm")}
-                  >
-                    <Download className="h-4 w-4" aria-hidden />
-                    Download
-                  </a>
+                  {canArchive && (
+                    <a
+                      href={`/api/candidates/${c.id}/archive`}
+                      className={buttonClass("secondary", "sm")}
+                    >
+                      <Download className="h-4 w-4" aria-hidden />
+                      Download
+                    </a>
+                  )}
                   <form action={restoreCandidateFromTrash}>
                     <input type="hidden" name="id" value={c.id} />
                     <button type="submit" className={buttonClass("primary", "sm")}>

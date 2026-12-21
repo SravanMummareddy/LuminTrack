@@ -71,7 +71,14 @@ export type SubmissionRecordInput = {
     title: string;
   };
   candidateFullName: string;
-  actor: { id: string; fullName: string; isAdmin: boolean };
+  /** `isAdmin` skips the job self-claim; `canSubmitForOthers` lets the actor
+   *  credit the submission to someone else. */
+  actor: {
+    id: string;
+    fullName: string;
+    isAdmin: boolean;
+    canSubmitForOthers: boolean;
+  };
 };
 
 /**
@@ -101,21 +108,38 @@ export async function createSubmissionRecord(
   if (existing && !input.duplicateReason)
     return { kind: "duplicate", existingId: existing.id };
 
-  // Self-claim: a non-admin submitting to a job they don't own gets assigned to
-  // it here, in the same tx, so ownership and the submission commit together.
+  // Attribution guard (the real fix — the "Submitted by" picker is UI-only).
+  // Without `submission:submit_for_others` the actor is always credited, so the
+  // scorecard can't be forged via a crafted request. Enforced here in the shared
+  // record helper so BOTH entry points — direct create and VPR convert — are
+  // covered.
+  const submittedById = input.actor.canSubmitForOthers
+    ? input.submittedById
+    : input.actor.id;
+  const creditedTo =
+    submittedById === input.actor.id
+      ? null
+      : await tx.user.findUnique({
+          where: { id: submittedById },
+          select: { fullName: true },
+        });
+
+  // Self-claim: a non-admin submitting to a job the credited recruiter doesn't
+  // own gets that recruiter assigned here, in the same tx, so ownership and the
+  // submission commit together.
   if (!input.actor.isAdmin) {
     const owned = await tx.jobAssignment.findFirst({
-      where: { jobId: input.jobId, recruiterId: input.actor.id },
+      where: { jobId: input.jobId, recruiterId: submittedById },
       select: { id: true },
     });
     if (!owned) {
       await tx.jobAssignment.upsert({
         where: {
-          jobId_recruiterId: { jobId: input.jobId, recruiterId: input.actor.id },
+          jobId_recruiterId: { jobId: input.jobId, recruiterId: submittedById },
         },
         create: {
           jobId: input.jobId,
-          recruiterId: input.actor.id,
+          recruiterId: submittedById,
           assignedById: input.actor.id,
         },
         update: {},
@@ -123,22 +147,14 @@ export async function createSubmissionRecord(
       await logActivity(tx, {
         entityType: "JOB",
         action: "RECRUITER_ASSIGNED",
-        description: `${input.actor.fullName} claimed this job`,
+        description: creditedTo
+          ? `${input.actor.fullName} assigned this job to ${creditedTo.fullName}`
+          : `${input.actor.fullName} claimed this job`,
         performedById: input.actor.id,
         jobId: input.jobId,
       });
     }
   }
-
-  // Attribution guard (the real fix — the "Submitted by" picker is UI-only).
-  // Only privileged users (managers / team leads, i.e. actor.isAdmin ===
-  // canReattributeSubmission) may credit a submission to someone else; everyone
-  // else is forced to themselves. Enforced here in the shared record helper so
-  // BOTH entry points — direct create and VPR convert — are covered, and a
-  // recruiter can't forge scorecard attribution via a crafted request.
-  const submittedById = input.actor.isAdmin
-    ? input.submittedById
-    : input.actor.id;
 
   // Settle the résumé: an existing library entry or none. Snapshot its blob URL
   // so the submission's record survives the library row being edited/archived.
@@ -187,9 +203,10 @@ export async function createSubmissionRecord(
     notes.push(`incomplete-profile-override:${input.incompleteProfileOverrideReason}`);
   if (input.convertOverrideReason)
     notes.push(`convert-override:${input.convertOverrideReason}`);
+  const onBehalf = creditedTo ? ` on behalf of ${creditedTo.fullName}` : "";
   const description = existing
-    ? `${input.candidateFullName} re-submitted to "${input.job.title}" (duplicate override: ${input.duplicateReason})`
-    : `${input.candidateFullName} submitted to "${input.job.title}"`;
+    ? `${input.candidateFullName} re-submitted to "${input.job.title}"${onBehalf} (duplicate override: ${input.duplicateReason})`
+    : `${input.candidateFullName} submitted to "${input.job.title}"${onBehalf}`;
   await logActivity(tx, {
     entityType: "SUBMISSION",
     action: "CANDIDATE_SUBMITTED",

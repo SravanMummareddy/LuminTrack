@@ -18,13 +18,16 @@ export function CandidateTrashBanner({
   candidateName,
   deletedAt,
   retentionDays,
-  canManage,
+  canRestore,
+  canErase,
 }: {
   candidateId: string;
   candidateName: string;
   deletedAt: string;
   retentionDays: number;
-  canManage: boolean;
+  canRestore: boolean;
+  /** Permanent erase + the download-everything archive. */
+  canErase: boolean;
 }) {
   const purgeMs = new Date(deletedAt).getTime() + retentionDays * 86_400_000;
   // UTC-deterministic so this SSR'd client banner renders identical text on the
@@ -58,12 +61,14 @@ export function CandidateTrashBanner({
             </p>
           </div>
         </div>
-        {canManage && (
+        {canRestore && (
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <a href={archiveHref} className={buttonClass("secondary")}>
-              <Download className="h-4 w-4" aria-hidden />
-              Download archive
-            </a>
+            {canErase && (
+              <a href={archiveHref} className={buttonClass("secondary")}>
+                <Download className="h-4 w-4" aria-hidden />
+                Download archive
+              </a>
+            )}
             <form action={restoreCandidateFromTrash}>
               <input type="hidden" name="id" value={candidateId} />
               <SubmitButton pendingLabel="Restoring…">
@@ -71,10 +76,12 @@ export function CandidateTrashBanner({
                 Restore
               </SubmitButton>
             </form>
-            <Button variant="danger" onClick={() => setOpen(true)}>
-              <Trash2 className="h-4 w-4" aria-hidden />
-              Erase permanently
-            </Button>
+            {canErase && (
+              <Button variant="danger" onClick={() => setOpen(true)}>
+                <Trash2 className="h-4 w-4" aria-hidden />
+                Erase permanently
+              </Button>
+            )}
           </div>
         )}
       </div>

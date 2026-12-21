@@ -11,6 +11,13 @@ import {
   canManageOrgEntities,
   canManageUsers,
   canQuickAddOrgEntities,
+  canTrashRecords,
+  canSubmitForOthers,
+  canViewFinancials,
+  canReattributeSubmission,
+  canExportData,
+  canGrantManagerRole,
+  canManageRoles,
 } from "@/lib/permissions";
 import { DocumentCategory, UserRole } from "@/generated/prisma/enums";
 
@@ -61,11 +68,12 @@ describe("permissions — gates default to deny", () => {
       it("allows or denies recruiters per the owner grants", () => {
         // Recruiters now hold requirement:manage (VPRs) and both sensitive-doc
         // keys (attach/see identity + work-auth for their own candidates — owner
-        // decision 2026-07-13). The rate/full-access gates still deny them.
+        // decision 2026-07-13), plus job rates (2026-12-21). Full access is denied.
         const recruiterAllowed = new Set([
           "canManageRequirements",
           "canViewSensitiveDocs",
           "canManageSensitiveDocs",
+          "canEditJobRatesAndAssignment",
         ]);
         expect(gate(RECRUITER)).toBe(recruiterAllowed.has(name));
       });
@@ -94,36 +102,32 @@ describe("permissions — gates default to deny", () => {
   });
 });
 
-// Wave 1a (owner 2026-07-11): the nav/financial/analytics boundary is narrower
-// than hasFullAccess — team leads are RESTRICTED here alongside recruiters. The
-// Settings-only powers (org-entity curation, user admin) move to this tier too.
-describe("permissions — manager-tier gates DENY team leads", () => {
-  const managerOnly = { isManagerTier, canManageOrgEntities, canManageUsers };
-  for (const [name, gate] of Object.entries(managerOnly)) {
-    describe(name, () => {
-      it("allows managers", () => {
-        expect(gate(MANAGER)).toBe(true);
-      });
-      it("DENIES team leads (the key Wave 1a shift)", () => {
-        expect(gate(TEAM_LEAD)).toBe(false);
-      });
-      it("denies recruiters", () => {
-        expect(gate(RECRUITER)).toBe(false);
-      });
-      it("denies null / undefined / role-less viewers", () => {
-        expect(gate(null)).toBe(false);
-        expect(gate(undefined)).toBe(false);
-        expect(gate({})).toBe(false);
-      });
+// Owner decision 2026-12-21: who holds what beyond the shared day-to-day work.
+describe("permissions — role matrix", () => {
+  const matrix = [
+    // gate, manager, team lead, recruiter
+    ["canTrashRecords", canTrashRecords, true, true, true],
+    ["canSubmitForOthers", canSubmitForOthers, true, true, true],
+    ["canViewFinancials", canViewFinancials, true, true, true],
+    ["hasFullAccess (erase, bulk)", hasFullAccess, true, true, false],
+    ["canReattributeSubmission", canReattributeSubmission, true, true, false],
+    ["isManagerTier", isManagerTier, true, true, false],
+    ["canManageOrgEntities", canManageOrgEntities, true, true, false],
+    ["canManageUsers", canManageUsers, true, true, false],
+    ["canExportData", canExportData, true, false, false],
+    ["canGrantManagerRole", canGrantManagerRole, true, false, false],
+    ["canManageRoles", canManageRoles, true, false, false],
+  ] as const;
+  for (const [name, gate, manager, lead, recruiter] of matrix) {
+    it(name, () => {
+      expect(gate(MANAGER)).toBe(manager);
+      expect(gate(TEAM_LEAD)).toBe(lead);
+      expect(gate(RECRUITER)).toBe(recruiter);
+      expect(gate(null)).toBe(false);
+      expect(gate(undefined)).toBe(false);
+      expect(gate({})).toBe(false);
     });
   }
-
-  // A team lead stays in the restricted nav tier but KEEPS its operational
-  // powers — chiefly VPR management (Vendor Portal is in their nav).
-  it("team leads keep canManageRequirements despite losing the manager tier", () => {
-    expect(isManagerTier(TEAM_LEAD)).toBe(false);
-    expect(canManageRequirements(TEAM_LEAD)).toBe(true);
-  });
 });
 
 // Quick-add is the escape hatch: recruiters/TL can CREATE a client/vendor inline

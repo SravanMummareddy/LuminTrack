@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { del } from "@vercel/blob";
 import { getScopedPrisma, requireUser } from "@/lib/session";
-import { hasFullAccess, canManageRequirements } from "@/lib/permissions";
+import { canTrashRecords, hasFullAccess, canManageRequirements } from "@/lib/permissions";
 import { logActivity } from "@/server/activity";
 import { isTerminalJobStatus } from "@/lib/job-flow";
 import {
@@ -221,8 +221,8 @@ export async function trashJob(
 ): Promise<FormState> {
   const db = await getScopedPrisma();
   const user = await requireUser();
-  if (!hasFullAccess(user))
-    return { error: "Only managers and team leads can trash a job." };
+  if (!canTrashRecords(user))
+    return { error: "You don't have permission to trash a job." };
 
   const jobId = String(formData.get("id") ?? "").trim();
   const job = await db.job.findUnique({
@@ -274,7 +274,7 @@ export async function trashJob(
 export async function restoreJobFromTrash(formData: FormData): Promise<void> {
   const db = await getScopedPrisma();
   const user = await requireUser();
-  if (!hasFullAccess(user)) return;
+  if (!canTrashRecords(user)) return;
   const jobId = String(formData.get("id") ?? "").trim();
   if (!jobId) return;
   await db.$transaction(async (tx) => {

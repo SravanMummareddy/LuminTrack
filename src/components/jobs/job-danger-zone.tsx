@@ -10,7 +10,7 @@ import { EMPTY_FORM_STATE } from "@/lib/form-state";
 import type { JobStatus } from "@/generated/prisma/enums";
 
 /**
- * Danger zone on a live job's detail page (admin only). Download archive + Move
+ * Danger zone on a live job's detail page (needs `record:trash`). Download archive + Move
  * to trash. Trashing is only available once the job is retired (Closed / Filled
  * / Cancelled) — the ladder is Open → Close → Trash → Erase, and erasing happens
  * only from the trash banner, never here.
@@ -19,6 +19,7 @@ export function JobDangerZone({
   jobId,
   jobTitle,
   retentionDays,
+  canArchive,
   status,
   openVprCount = 0,
   inFlightCount = 0,
@@ -27,6 +28,8 @@ export function JobDangerZone({
   jobId: string;
   jobTitle: string;
   retentionDays: number;
+  /** May download the full archive (résumés, documents, history). */
+  canArchive: boolean;
   status: JobStatus;
   /** Open VPRs — auto-cancelled on trash. */
   openVprCount?: number;
@@ -52,23 +55,25 @@ export function JobDangerZone({
         Danger zone
       </div>
       <div className="space-y-4 bg-white p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="text-sm font-medium text-slate-800">
-              Download archive
+        {canArchive && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-sm font-medium text-slate-800">
+                Download archive
+              </div>
+              <p className="text-xs text-slate-500">
+                Zip of the requisition + its submissions and requirements — to
+                your device.
+              </p>
             </div>
-            <p className="text-xs text-slate-500">
-              Zip of the requisition + its submissions and requirements — to
-              your device.
-            </p>
+            <a href={archiveHref} className={buttonClass("secondary")}>
+              <Download className="h-4 w-4" aria-hidden />
+              Download archive
+            </a>
           </div>
-          <a href={archiveHref} className={buttonClass("secondary")}>
-            <Download className="h-4 w-4" aria-hidden />
-            Download archive
-          </a>
-        </div>
+        )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 first:border-t-0 first:pt-0">
           <div>
             <div className="text-sm font-medium text-slate-800">
               Move to trash
@@ -142,13 +147,15 @@ export function JobDangerZone({
             </div>
           ) : null}
 
-          <a
-            href={archiveHref}
-            className="flex items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 hover:bg-amber-100"
-          >
-            <Download className="h-4 w-4" aria-hidden />
-            Download the archive first if you want a copy.
-          </a>
+          {canArchive && (
+            <a
+              href={archiveHref}
+              className="flex items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 hover:bg-amber-100"
+            >
+              <Download className="h-4 w-4" aria-hidden />
+              Download the archive first if you want a copy.
+            </a>
+          )}
 
           {state.error && (
             <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
