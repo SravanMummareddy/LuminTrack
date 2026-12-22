@@ -100,7 +100,7 @@ export async function loginAction(
   // the budget for the next 15 minutes.
   resetRateLimit(ipKey);
   resetRateLimit(acctKey);
-  await createSession(user.id);
+  await createSession(user);
   redirect(safeNext(formData.get("next")));
 }
 

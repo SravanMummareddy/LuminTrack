@@ -6,11 +6,19 @@ import {
   SESSION_COOKIE,
   SESSION_MAX_AGE,
   signSessionToken,
-  verifySessionToken,
+  readSessionToken,
 } from "@/lib/auth-token";
+import { createHash } from "node:crypto";
 
-export async function createSession(userId: string): Promise<void> {
-  const token = await signSessionToken(userId);
+/** A short, non-reversible stamp of the password hash. Stored in the login
+ *  token; when the password changes the stamp no longer matches, so every
+ *  other login is signed out on its next request. */
+export function passwordStamp(passwordHash: string): string {
+  return createHash("sha256").update(passwordHash).digest("hex").slice(0, 16);
+}
+
+export async function createSession(user: { id: string; passwordHash: string }): Promise<void> {
+  const token = await signSessionToken(user.id, passwordStamp(user.passwordHash));
   const store = await cookies();
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,
@@ -35,8 +43,9 @@ export const getCurrentUser = cache(async () => {
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
-  const userId = await verifySessionToken(token);
-  if (!userId) return null;
+  const session = await readSessionToken(token);
+  if (!session) return null;
+  const { userId } = session;
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -47,6 +56,9 @@ export const getCurrentUser = cache(async () => {
     },
   });
   if (!user || !user.isActive) return null;
+  // ponytail: tokens from before the stamp existed (no `pv`) are still
+  // accepted until they expire (7 days max), so the release logs nobody out.
+  if (session.pv && session.pv !== passwordStamp(user.passwordHash)) return null;
   // Hydrate the RBAC permission set from the assigned role so `can()` reads it
   // directly. When no role is assigned yet (pre-backfill), we drop `permissions`
   // and `can()` falls back to the enum→template map — identical behavior.

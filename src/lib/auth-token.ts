@@ -11,8 +11,10 @@ function getSecret(): Uint8Array {
   return new TextEncoder().encode(secret);
 }
 
-export async function signSessionToken(userId: string): Promise<string> {
-  return new SignJWT({})
+/** `pv` = a short stamp of the password hash at sign-in (see `passwordStamp`
+ *  in session.ts): changing the password makes every older login stop working. */
+export async function signSessionToken(userId: string, pv?: string): Promise<string> {
+  return new SignJWT(pv ? { pv } : {})
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(userId)
     .setIssuedAt()
@@ -22,6 +24,14 @@ export async function signSessionToken(userId: string): Promise<string> {
 
 /** Returns the user id if the token is valid and unexpired, otherwise null. */
 export async function verifySessionToken(token: string): Promise<string | null> {
+  return (await readSessionToken(token))?.userId ?? null;
+}
+
+/** The token's user id plus its password stamp (absent on tokens issued before
+ *  the stamp existed). */
+export async function readSessionToken(
+  token: string,
+): Promise<{ userId: string; pv: string | null } | null> {
   try {
     // Pin the algorithm — without an allowlist jwtVerify accepts any alg the
     // header claims. Not currently exploitable (symmetric key rejects alg:none),
@@ -29,7 +39,8 @@ export async function verifySessionToken(token: string): Promise<string | null> 
     const { payload } = await jwtVerify(token, getSecret(), {
       algorithms: ["HS256"],
     });
-    return typeof payload.sub === "string" ? payload.sub : null;
+    if (typeof payload.sub !== "string") return null;
+    return { userId: payload.sub, pv: typeof payload.pv === "string" ? payload.pv : null };
   } catch {
     return null;
   }

@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { isUniqueConstraintError } from "@/server/db";
+import { isUniqueConstraintError, type Tx } from "@/server/db";
+import { logActivity } from "@/server/activity";
 import { getScopedPrisma, requireUser } from "@/lib/session";
 import { canManageOrgEntities } from "@/lib/permissions";
 import {
@@ -48,12 +49,7 @@ async function resolveRecruitedBy(
  *  every job references — letting any recruiter rename or deactivate them
  *  would silently invalidate other people's work. Admin-only for writes.
  *
- *  NOTE: these mutations intentionally write no `Activity` audit row — the
- *  `Activity` model has no relation for org entities, and adding one would take
- *  a schema migration (new `ActivityAction` values + a nullable FK). Renames/
- *  deactivations of shared records therefore leave no trail; acceptable for a
- *  <10-person team where writes are already manager-gated, but flagged here so
- *  the gap is a known trade-off rather than an oversight (review IN-03). */
+ *  Each save writes an audit row (`logOrgChange`) naming what changed. */
 async function requireOrgManager(): Promise<
   FormState | { ok: true; actorId: string }
 > {
@@ -96,15 +92,21 @@ export async function saveSisterCompany(
   };
 
   try {
-    if (id)
-      await db.sisterCompanySource.update({
-        where: { id },
-        data: { ...data, ...auditStamp(gate.actorId, false) },
-      });
-    else
-      await db.sisterCompanySource.create({
-        data: { ...data, ...auditStamp(gate.actorId, true) },
-      });
+    await db.$transaction(async (tx) => {
+      const before = id
+        ? await tx.sisterCompanySource.findUnique({ where: { id }, select: { name: true, isActive: true } })
+        : null;
+      if (id)
+        await tx.sisterCompanySource.update({
+          where: { id },
+          data: { ...data, ...auditStamp(gate.actorId, false) },
+        });
+      else
+        await tx.sisterCompanySource.create({
+          data: { ...data, ...auditStamp(gate.actorId, true) },
+        });
+      await logOrgChange(tx, gate.actorId, "source", before, data);
+    });
   } catch (error) {
     if (isUniqueConstraintError(error))
       return { fieldErrors: { name: "A source with this name already exists." } };
@@ -140,15 +142,21 @@ export async function saveVendor(
   };
 
   try {
-    if (id)
-      await db.vendor.update({
-        where: { id },
-        data: { ...data, ...auditStamp(gate.actorId, false) },
-      });
-    else
-      await db.vendor.create({
-        data: { ...data, ...auditStamp(gate.actorId, true) },
-      });
+    await db.$transaction(async (tx) => {
+      const before = id
+        ? await tx.vendor.findUnique({ where: { id }, select: { name: true, isActive: true } })
+        : null;
+      if (id)
+        await tx.vendor.update({
+          where: { id },
+          data: { ...data, ...auditStamp(gate.actorId, false) },
+        });
+      else
+        await tx.vendor.create({
+          data: { ...data, ...auditStamp(gate.actorId, true) },
+        });
+      await logOrgChange(tx, gate.actorId, "vendor", before, data);
+    });
   } catch (error) {
     if (isUniqueConstraintError(error))
       return { fieldErrors: { name: "A vendor with this name already exists." } };
@@ -189,15 +197,21 @@ export async function saveClient(
   };
 
   try {
-    if (id)
-      await db.client.update({
-        where: { id },
-        data: { ...data, ...auditStamp(gate.actorId, false) },
-      });
-    else
-      await db.client.create({
-        data: { ...data, ...auditStamp(gate.actorId, true) },
-      });
+    await db.$transaction(async (tx) => {
+      const before = id
+        ? await tx.client.findUnique({ where: { id }, select: { name: true, isActive: true } })
+        : null;
+      if (id)
+        await tx.client.update({
+          where: { id },
+          data: { ...data, ...auditStamp(gate.actorId, false) },
+        });
+      else
+        await tx.client.create({
+          data: { ...data, ...auditStamp(gate.actorId, true) },
+        });
+      await logOrgChange(tx, gate.actorId, "client", before, data);
+    });
   } catch (error) {
     if (isUniqueConstraintError(error))
       return { fieldErrors: { name: "A client with this name already exists." } };
@@ -239,15 +253,21 @@ export async function saveReferrer(
   };
 
   try {
-    if (id)
-      await db.referrer.update({
-        where: { id },
-        data: { ...data, ...auditStamp(gate.actorId, false) },
-      });
-    else
-      await db.referrer.create({
-        data: { ...data, ...auditStamp(gate.actorId, true) },
-      });
+    await db.$transaction(async (tx) => {
+      const before = id
+        ? await tx.referrer.findUnique({ where: { id }, select: { name: true, isActive: true } })
+        : null;
+      if (id)
+        await tx.referrer.update({
+          where: { id },
+          data: { ...data, ...auditStamp(gate.actorId, false) },
+        });
+      else
+        await tx.referrer.create({
+          data: { ...data, ...auditStamp(gate.actorId, true) },
+        });
+      await logOrgChange(tx, gate.actorId, "referrer", before, data);
+    });
   } catch (error) {
     if (isUniqueConstraintError(error))
       return { fieldErrors: { name: "A referrer with this name already exists." } };
@@ -276,8 +296,20 @@ export async function saveTeam(
 
   const data = { name: parsed.data.name, leadId: parsed.data.leadId ?? null };
   try {
-    if (id) await db.team.update({ where: { id }, data });
-    else await db.team.create({ data });
+    await db.$transaction(async (tx) => {
+      const before = id
+        ? await tx.team.findUnique({ where: { id }, select: { name: true, leadId: true } })
+        : null;
+      if (id) await tx.team.update({ where: { id }, data });
+      else await tx.team.create({ data });
+      const lead = data.leadId
+        ? await tx.user.findUnique({ where: { id: data.leadId }, select: { fullName: true } })
+        : null;
+      await logOrgChange(tx, gate.actorId, "team", before, {
+        name: data.name,
+        lead: before && before.leadId !== data.leadId ? (lead?.fullName ?? "no one") : undefined,
+      });
+    });
   } catch (error) {
     if (isUniqueConstraintError(error))
       return { fieldErrors: { name: "A team with this name already exists." } };
@@ -287,4 +319,33 @@ export async function saveTeam(
   revalidatePath("/settings");
   revalidatePath("/org-chart");
   return { ok: true };
+}
+
+/** One readable audit row for a settings record: added / renamed /
+ *  deactivated / reactivated / lead changed, or just "updated".
+ *  ponytail: logged as entityType USER + USER_CREATED/UPDATED, like role edits —
+ *  the Activity enums have no settings type; add one if the audit log needs to
+ *  filter these apart. */
+async function logOrgChange(
+  tx: Tx,
+  actorId: string,
+  kind: string,
+  before: { name: string; isActive?: boolean } | null,
+  after: { name: string; isActive?: boolean; lead?: string },
+) {
+  const parts: string[] = [];
+  if (!before) parts.push(`Added ${kind} ${after.name}`);
+  else {
+    if (before.name !== after.name) parts.push(`Renamed ${kind} ${before.name} → ${after.name}`);
+    if (before.isActive !== undefined && before.isActive !== after.isActive)
+      parts.push(`${after.isActive ? "Reactivated" : "Deactivated"} ${kind} ${after.name}`);
+    if (after.lead) parts.push(`Set ${after.name}'s lead to ${after.lead}`);
+    if (!parts.length) parts.push(`Updated ${kind} ${after.name}`);
+  }
+  await logActivity(tx, {
+    entityType: "USER",
+    action: before ? "USER_UPDATED" : "USER_CREATED",
+    description: parts.join(" · "),
+    performedById: actorId,
+  });
 }
