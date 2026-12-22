@@ -8,6 +8,7 @@ import { MobileSort } from "@/components/ui/mobile-sort";
 import { Badge } from "@/components/ui/badge";
 import { DisciplineBadge } from "@/components/ui/discipline-badge";
 import { CANDIDATE_STATUS_LABEL, CANDIDATE_STATUS_TONE } from "@/lib/labels";
+import { ListColumns } from "@/components/ui/list-layout";
 import { ColumnsMenu } from "@/components/ui/columns-menu";
 import {
   formatDate,
@@ -272,13 +273,11 @@ const DEFAULTS: ColumnPrefs = {
 export function CandidatesTable({
   rows,
   pageOffset = 0,
-  countLabel,
   canDelete = false,
 }: {
   rows: CandidateListRow[];
   pageOffset?: number;
   /** e.g. "30 candidates" — shown before the column count. */
-  countLabel?: string;
   /** Whether the viewer can bulk archive and trash. Tagging is open to all. */
   canDelete?: boolean;
 }) {
@@ -312,19 +311,14 @@ export function CandidatesTable({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-slate-500" suppressHydrationWarning>
-          {rows.length === 0
-            ? null
-            : countLabel}
-        </p>
+      <ListColumns>
         <ColumnsMenu
           columns={orderedCols.map((c) => ({ key: c.key, label: c.label }))}
           prefs={prefs}
           onChange={setPrefs}
           defaults={DEFAULTS}
         />
-      </div>
+      </ListColumns>
 
       {selected.size > 0 && (
         <CandidateBulkBar

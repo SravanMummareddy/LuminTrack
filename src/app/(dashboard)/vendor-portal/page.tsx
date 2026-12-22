@@ -1,3 +1,4 @@
+import { ListLayout, ListTools } from "@/components/ui/list-layout";
 import Link from "next/link";
 import { Plus, Send, Trash2, ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
@@ -136,7 +137,7 @@ export default async function VendorPortalPage({
     : null;
 
   return (
-    <div className="space-y-5">
+    <ListLayout total={total}>
       {isTrashView && (
         <Link
           href="/vendor-portal"
@@ -148,6 +149,7 @@ export default async function VendorPortalPage({
       )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PageHeader
+          count={isTrashView ? total : undefined}
           title={isTrashView ? "Trash" : "Requirements"}
           description={
             isTrashView
@@ -155,7 +157,8 @@ export default async function VendorPortalPage({
               : "Every requirement — the job, its terms and rates, and the candidates submitted to it."
           }
         />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {isTrashView && <ListTools basePath="/vendor-portal" />}
           {!isTrashView && canTrash && (
             <Link
               href="/vendor-portal?trash=1"
@@ -189,6 +192,7 @@ export default async function VendorPortalPage({
 
       {!isTrashView && (
         <StatusTabs
+          resultCount={total}
           basePath="/vendor-portal"
           counts={statusCounts}
           defaultStatuses={["OPEN"]}
@@ -230,7 +234,6 @@ export default async function VendorPortalPage({
         <div className="space-y-3">
           <VendorRequirementsTable
             rows={rows}
-            countLabel={`${total} requirement${total === 1 ? "" : "s"}`}
             pageOffset={(page - 1) * PAGE_SIZE}
             submitCandidateId={submitCandidate ? submitCandidateId : undefined}
             canBulk={hasFullAccess(user) && !isTrashView}
@@ -238,7 +241,7 @@ export default async function VendorPortalPage({
           <Pagination pageSize={PAGE_SIZE} page={page} totalPages={totalPages} total={total} />
         </div>
       )}
-    </div>
+    </ListLayout>
   );
 }
 

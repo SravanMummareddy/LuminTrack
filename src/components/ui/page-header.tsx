@@ -2,10 +2,14 @@ import { Info } from "lucide-react";
 
 export function PageHeader({
   title,
+  count,
+  context,
   description,
   children,
 }: {
   title: string;
+  count?: number;
+  context?: React.ReactNode;
   /** Shown as a hover tooltip on an info icon beside the title — keeps the
    *  context without spending a whole subtitle line. */
   description?: string;
@@ -13,8 +17,11 @@ export function PageHeader({
 }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-1.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <h1 className="text-xl font-semibold text-slate-900">{title}</h1>
+        {count !== undefined && (
+          <span className="text-sm tabular-nums text-slate-500">({count})</span>
+        )}
         {description && (
           <span
             tabIndex={0}
@@ -25,6 +32,7 @@ export function PageHeader({
             <Info className="h-4 w-4" />
           </span>
         )}
+        {context}
       </div>
       {children && (
         // Wraps (no shrink-0) so a long action row never pushes the page wider

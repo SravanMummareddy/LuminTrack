@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Bookmark, ChevronDown, Check, X, Plus } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useDismiss } from "./use-dismiss";
 import { useSavedViews } from "@/lib/use-saved-views";
 
 /**
@@ -28,16 +29,10 @@ export function SavedViews({
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
 
-  useEffect(() => {
-    function onDown(e: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setOpen(false);
-        setNaming(false);
-      }
-    }
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, []);
+  useDismiss(open, () => rootRef.current, () => {
+    setOpen(false);
+    setNaming(false);
+  });
 
   // The query a view captures / matches against: everything except the page
   // cursor, normalised through URLSearchParams so key order is stable.
@@ -68,27 +63,27 @@ export function SavedViews({
   if (hydrated && views.length === 0 && !hasFilters) return null;
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className="min-w-0 md:relative">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition whitespace-nowrap",
+          "inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition whitespace-nowrap",
           activeView
             ? "border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
             : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50",
         )}
       >
         <Bookmark className="h-3.5 w-3.5" />
-        {activeView ? activeView.name : "Views"}
+        <span className="max-w-40 truncate">{activeView ? activeView.name : "Views"}</span>
         <ChevronDown
           className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")}
         />
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-30 mt-1.5 min-w-56 rounded-lg border border-slate-200 bg-white p-1.5 text-sm shadow-lg">
+        <div className="absolute right-0 top-full z-40 mt-1.5 min-w-56 rounded-lg border border-slate-200 bg-white p-1.5 text-sm shadow-lg">
           {views.length === 0 ? (
             <p className="px-2.5 py-1.5 text-xs text-slate-500">
               No saved views yet.
@@ -145,7 +140,7 @@ export function SavedViews({
                       commitSave();
                     } else if (e.key === "Escape") setNaming(false);
                   }}
-                  className="w-full rounded-md border border-slate-200 px-2 py-1 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                  className="min-w-0 w-full rounded-md border border-slate-200 px-2 py-1 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
                 />
                 <button
                   type="button"

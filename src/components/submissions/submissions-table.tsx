@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Table, Th, Td, cardLink, cardLinkRaise, titleClamp } from "@/components/ui/table";
 import { SortableHeader } from "@/components/ui/sortable-header";
 import { MobileSort } from "@/components/ui/mobile-sort";
+import { ListColumns } from "@/components/ui/list-layout";
 import { ColumnsMenu } from "@/components/ui/columns-menu";
 import { BENCH_ENGAGEMENT_LABEL } from "@/lib/labels";
 import { SubmissionStatusCell } from "@/components/submissions/submission-status-cell";
@@ -331,7 +332,6 @@ const DEFAULTS: ColumnPrefs = {
 export function SubmissionsTable({
   rows,
   pageOffset = 0,
-  countLabel,
   storageKey = STORAGE_KEY,
   canBulk = false,
   isManager = false,
@@ -339,7 +339,6 @@ export function SubmissionsTable({
   rows: SubmissionListRow[];
   pageOffset?: number;
   /** e.g. "160 submissions" — shown before the column count. */
-  countLabel?: string;
   /** Override the localStorage key so a scoped view keeps its own column prefs
    *  separate from the main Submissions list. */
   storageKey?: string;
@@ -380,19 +379,14 @@ export function SubmissionsTable({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-slate-500" suppressHydrationWarning>
-          {rows.length === 0
-            ? null
-            : countLabel}
-        </p>
+      <ListColumns>
         <ColumnsMenu
           columns={orderedCols.map((c) => ({ key: c.key, label: c.label }))}
           prefs={prefs}
           onChange={setPrefs}
           defaults={DEFAULTS}
         />
-      </div>
+      </ListColumns>
 
       {canBulk && selected.size > 0 && (
         <SubmissionBulkBar

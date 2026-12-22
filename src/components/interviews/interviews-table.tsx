@@ -5,6 +5,7 @@ import { Table, Th, Td, cardLink, cardLinkRaise } from "@/components/ui/table";
 import { SortableHeader } from "@/components/ui/sortable-header";
 import { MobileSort } from "@/components/ui/mobile-sort";
 import { Badge } from "@/components/ui/badge";
+import { ListColumns } from "@/components/ui/list-layout";
 import { ColumnsMenu } from "@/components/ui/columns-menu";
 import {
   INTERVIEW_TYPE_LABEL,
@@ -277,13 +278,11 @@ const DEFAULTS: ColumnPrefs = {
 export function InterviewsTable({
   rows,
   pageOffset = 0,
-  countLabel,
   isManager,
 }: {
   rows: InterviewListRow[];
   pageOffset?: number;
   /** e.g. "30 interviews" — shown before the column count. */
-  countLabel?: string;
   isManager: boolean;
 }) {
   const [prefs, setPrefs] = useColumnPrefs(
@@ -300,19 +299,14 @@ export function InterviewsTable({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-slate-500" suppressHydrationWarning>
-          {rows.length === 0
-            ? null
-            : `${countLabel ? `${countLabel} · ` : ""}Showing ${visibleCols.length} of ${COLUMNS.length} columns`}
-        </p>
+      <ListColumns>
         <ColumnsMenu
           columns={orderedCols.map((c) => ({ key: c.key, label: c.label }))}
           prefs={prefs}
           onChange={setPrefs}
           defaults={DEFAULTS}
         />
-      </div>
+      </ListColumns>
 
       <MobileSort
         options={visibleCols

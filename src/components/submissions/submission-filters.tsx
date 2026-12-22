@@ -92,7 +92,6 @@ export function SubmissionFilters({
       basePath="/submissions"
       search={{ param: "q", placeholder: "Candidate, title, client, vendor, ID" }}
       filters={filters}
-      viewsKey="lumintrack.submissions.views"
     />
   );
 }

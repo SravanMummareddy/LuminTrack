@@ -1,3 +1,4 @@
+import { ListLayout } from "@/components/ui/list-layout";
 import Link from "next/link";
 import { Plus, Trash2, ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
@@ -159,8 +160,25 @@ export default async function CandidatesPage({
   );
 
   return (
-    <div className="space-y-5">
-      <PageHeader title="Candidates" description="Every candidate profile — the full talent pool. (Bench = those actively marketed; Placements = those already working.)">
+    <ListLayout total={total}>
+      <PageHeader
+        count={total}
+        context={(hiddenBench > 0 || showingBench) && (
+          <span className="text-sm text-slate-500">
+            {showingBench ? "Including bench consultants" : (
+              <>
+                {hiddenBench} on{" "}
+                <Link href="/bench" className="font-medium text-indigo-600 hover:underline">Bench</Link> hidden
+              </>
+            )} ·{" "}
+            <Link href={benchToggleHref} className="font-medium text-indigo-600 hover:underline">
+              {showingBench ? "Hide them" : "Show them"}
+            </Link>
+          </span>
+        )}
+        title="Candidates"
+        description="Every candidate profile — the full talent pool. (Bench = those actively marketed; Placements = those already working.)"
+      >
         {canTrash && (
           <LinkButton href="/candidates?trash=1" variant="secondary">
             <Trash2 className="h-4 w-4" />
@@ -174,27 +192,6 @@ export default async function CandidatesPage({
       </PageHeader>
 
       <CandidateFilters />
-
-      {(hiddenBench > 0 || showingBench) && (
-        <p className="text-sm text-slate-500">
-          {showingBench ? (
-            <>
-              Including bench consultants.{" "}
-              <Link href={benchToggleHref} className="font-medium text-indigo-600 hover:underline">
-                Hide them
-              </Link>
-            </>
-          ) : (
-            <>
-              {hiddenBench} bench consultant{hiddenBench === 1 ? "" : "s"} hidden — they live
-              on <Link href="/bench" className="font-medium text-indigo-600 hover:underline">Bench</Link>.{" "}
-              <Link href={benchToggleHref} className="font-medium text-indigo-600 hover:underline">
-                Show them
-              </Link>
-            </>
-          )}
-        </p>
-      )}
 
       {total === 0 ? (
         <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center">
@@ -216,13 +213,12 @@ export default async function CandidatesPage({
         <div className="space-y-3">
           <CandidatesTable
             rows={candidates}
-            countLabel={`${total} candidate${total === 1 ? "" : "s"}`}
             pageOffset={(page - 1) * PAGE_SIZE}
             canDelete={canFull}
           />
           <Pagination pageSize={PAGE_SIZE} page={page} totalPages={totalPages} total={total} />
         </div>
       )}
-    </div>
+    </ListLayout>
   );
 }

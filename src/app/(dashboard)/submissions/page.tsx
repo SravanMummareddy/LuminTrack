@@ -1,3 +1,4 @@
+import { ListLayout } from "@/components/ui/list-layout";
 import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { LinkButton } from "@/components/ui/button";
@@ -116,7 +117,7 @@ export default async function SubmissionsPage({
   );
 
   return (
-    <div className="space-y-5">
+    <ListLayout total={total}>
       <PageHeader
         title="Submissions"
         description="Every candidate submitted against a vendor requirement. To submit someone, open a requirement and choose “Submit a candidate”."
@@ -128,6 +129,8 @@ export default async function SubmissionsPage({
       </PageHeader>
 
       <StatusTabs
+        resultCount={total}
+        viewsKey="lumintrack.submissions.views"
         basePath="/submissions"
         counts={statusCounts}
         tabs={SUBMISSION_STATUS_TABS}
@@ -160,7 +163,6 @@ export default async function SubmissionsPage({
         <div className="space-y-3">
           <SubmissionsTable
             rows={submissions}
-            countLabel={`${total} submission${total === 1 ? "" : "s"}`}
             pageOffset={(page - 1) * PAGE_SIZE}
             storageKey="lumintrack.submissions.columns"
             canBulk={isManagerTier(user)}
@@ -169,6 +171,6 @@ export default async function SubmissionsPage({
           <Pagination pageSize={PAGE_SIZE} page={page} totalPages={totalPages} total={total} />
         </div>
       )}
-    </div>
+    </ListLayout>
   );
 }

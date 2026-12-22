@@ -1,3 +1,4 @@
+import { ListLayout } from "@/components/ui/list-layout";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { InterviewsTable } from "@/components/interviews/interviews-table";
@@ -94,13 +95,14 @@ export default async function InterviewsPage({
   );
 
   return (
-    <div className="space-y-5">
+    <ListLayout total={total}>
       <PageHeader
         title="Interviews"
+        count={total}
         description="Every scheduled interview round across all submissions. Read-only — manage rounds on each submission."
-      />
-
-      <InterviewViewToggle currentView={view} searchParams={sp} />
+      >
+        <InterviewViewToggle currentView={view} searchParams={sp} />
+      </PageHeader>
 
       <InterviewsFilters recruiters={recruiters} />
 
@@ -118,7 +120,6 @@ export default async function InterviewsPage({
           <InterviewsTable
             rows={list!.rows}
             pageOffset={(list!.page - 1) * PAGE_SIZE}
-            countLabel={`${total} interview${total === 1 ? "" : "s"}`}
             isManager={isManager}
           />
           <Pagination pageSize={PAGE_SIZE}
@@ -128,6 +129,6 @@ export default async function InterviewsPage({
           />
         </div>
       )}
-    </div>
+    </ListLayout>
   );
 }
