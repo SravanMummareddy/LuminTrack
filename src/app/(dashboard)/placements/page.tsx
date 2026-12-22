@@ -1,3 +1,4 @@
+import { ListLayout } from "@/components/ui/list-layout";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { StatusTabs } from "@/components/ui/status-tabs";
@@ -103,13 +104,15 @@ export default async function PlacementsPage({
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
-    <div className="space-y-5">
+    <ListLayout total={total}>
       <PageHeader
         title="Placements"
         description="Who's working, who's about to start, and deals that fell through before day one."
       />
 
       <StatusTabs
+        resultCount={total}
+        viewsKey="lumintrack.placements.views"
         basePath="/placements"
         param="view"
         counts={counts}
@@ -131,7 +134,6 @@ export default async function PlacementsPage({
           {placements ? (
             <PlacementsTable
               rows={placements.rows}
-              countLabel={`${total} placement${total === 1 ? "" : "s"}`}
               pageOffset={(page - 1) * PAGE_SIZE}
               viewer={{
                 userId: user.id,
@@ -145,6 +147,6 @@ export default async function PlacementsPage({
           <Pagination pageSize={PAGE_SIZE} page={page} totalPages={totalPages} total={total} />
         </div>
       )}
-    </div>
+    </ListLayout>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { ListTools } from "./list-layout";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { cn } from "@/lib/cn";
@@ -15,6 +16,8 @@ export type StatusTab = { label: string; statuses: string[] | null };
  */
 export function StatusTabs({
   tabs,
+  viewsKey,
+  resultCount,
   counts,
   basePath,
   param = "status",
@@ -22,6 +25,8 @@ export function StatusTabs({
   allValue,
 }: {
   tabs: StatusTab[];
+  viewsKey?: string;
+  resultCount: number;
   counts: Record<string, number>;
   basePath: string;
   param?: string;
@@ -37,6 +42,8 @@ export function StatusTabs({
   const key = (xs: string[]) => [...xs].sort().join(",");
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
 
+  const activeTab = tabs.find((tab) => key(tab.statuses ?? []) === key(current));
+
   function href(tab: StatusTab) {
     const next = new URLSearchParams(params.toString());
     next.delete("page");
@@ -51,36 +58,42 @@ export function StatusTabs({
   }
 
   return (
-    <nav aria-label="Status" className="flex gap-5 overflow-x-auto border-b border-slate-200">
-      {tabs.map((tab) => {
-        const selected = tab.statuses ? key(tab.statuses) === key(current) : current.length === 0;
-        const n = tab.statuses
-          ? tab.statuses.reduce((a, s) => a + (counts[s] ?? 0), 0)
-          : total;
-        return (
-          <Link
-            key={tab.label}
-            href={href(tab)}
-            aria-current={selected ? "page" : undefined}
-            className={cn(
-              "-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-0.5 pb-2 text-sm",
-              selected
-                ? "border-indigo-600 font-medium text-slate-900"
-                : "border-transparent text-slate-500 hover:text-slate-800",
-            )}
-          >
-            {tab.label}
-            <span
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200">
+      <nav aria-label="Status" className="flex max-w-full gap-4 overflow-x-auto">
+        {tabs.map((tab) => {
+          const selected = tab === activeTab;
+          const n = tab.statuses
+            ? tab.statuses.reduce((a, s) => a + (counts[s] ?? 0), 0)
+            : total;
+          return (
+            <Link
+              key={tab.label}
+              href={href(tab)}
+              aria-current={selected ? "page" : undefined}
               className={cn(
-                "rounded-full px-1.5 text-xs tabular-nums",
-                selected ? "bg-indigo-50 text-indigo-700" : "bg-slate-100 text-slate-500",
+                "-mb-px flex min-h-10 items-center gap-1.5 whitespace-nowrap border-b-2 px-0.5 text-sm",
+                selected
+                  ? "border-indigo-600 font-medium text-slate-900"
+                  : "border-transparent text-slate-500 hover:text-slate-800",
               )}
             >
-              {n}
-            </span>
-          </Link>
-        );
-      })}
-    </nav>
+              {tab.label}
+              <span
+                className={cn(
+                  "rounded-full px-1.5 text-xs tabular-nums",
+                  selected ? "bg-indigo-50 text-indigo-700" : "bg-slate-100 text-slate-500",
+                )}
+              >
+                {n}
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
+      {!activeTab && <span className="text-sm text-slate-600">{resultCount} results</span>}
+      <div className="ml-auto max-w-full pb-1">
+        <ListTools basePath={basePath} viewsKey={viewsKey} />
+      </div>
+    </div>
   );
 }

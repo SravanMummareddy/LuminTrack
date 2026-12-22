@@ -83,6 +83,7 @@ export function ColumnsMenu({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
         disabled={disabled}
         className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60"
       >
@@ -93,7 +94,7 @@ export function ColumnsMenu({
         </span>
       </button>
       {open ? (
-        <div className="absolute right-0 z-20 mt-1 w-72 rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
+        <div className="absolute right-0 z-40 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
           <div className="mb-1 flex items-center justify-between px-1 py-1 text-xs text-slate-500">
             <span>
               <span className="hidden sm:inline">Drag, use </span>

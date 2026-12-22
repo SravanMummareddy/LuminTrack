@@ -1,12 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, ChevronDown, X, Check, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { DATE_PRESETS } from "@/lib/filters";
 import { RangeCalendar, formatRangeLabel } from "@/components/ui/range-calendar";
-import { SavedViews } from "@/components/ui/saved-views";
+import { ListTools } from "./list-layout";
 import { useDismiss } from "@/components/ui/use-dismiss";
 
 export type FilterOption = { value: string; label: string };
@@ -88,7 +88,7 @@ const pillIdle = "border-slate-300 bg-white text-slate-600 hover:bg-slate-50";
 const pillActive =
   "border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100";
 const popoverCls =
-  "absolute left-0 top-full z-30 mt-1.5 min-w-52 rounded-lg border border-slate-200 bg-white p-1.5 text-sm shadow-lg";
+  "absolute left-0 top-full z-40 mt-1.5 min-w-52 max-w-[calc(100vw-1rem)] rounded-lg border border-slate-200 bg-white p-1.5 text-sm shadow-lg";
 
 function csv(value: string | null): string[] {
   return value ? value.split(",").filter(Boolean) : [];
@@ -145,6 +145,35 @@ export function FilterBar({
     () => rootRef.current?.querySelector<HTMLElement>(`[data-pop="${openKey}"]`),
     () => setOpenKey(null),
   );
+
+  // A wrapped pill can land at the right edge. Keep its panel on screen,
+  // including when the date picker expands from presets to a calendar.
+  useLayoutEffect(() => {
+    if (!openKey) return;
+    const bar = rootRef.current;
+    const trigger = bar?.querySelector<HTMLElement>(`[data-pop="${openKey}"]`);
+    const panel = trigger?.querySelector<HTMLElement>(":scope > div");
+    if (!bar || !trigger || !panel) return;
+    const align = () => {
+      if (getComputedStyle(panel).position === "fixed") {
+        panel.style.removeProperty("left");
+        return;
+      }
+      // Autofocus can already have scrolled the document sideways on mount.
+      const left = trigger.getBoundingClientRect().left + window.scrollX;
+      const limit = document.documentElement.clientWidth - panel.offsetWidth - 8;
+      panel.style.left = `${Math.max(8, Math.min(left, limit)) - left}px`;
+    };
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(panel);
+    observer.observe(bar);
+    window.addEventListener("resize", align);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", align);
+    };
+  }, [openKey]);
 
   function navigate(
     updates: Record<string, string | null>,
@@ -342,10 +371,11 @@ export function FilterBar({
         </span>
       )}
       {search && (
-        <div className="relative w-full sm:w-72">
+        <div className="relative w-full sm:max-w-72 sm:flex-[1_1_12rem]">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
+            aria-label={search.placeholder ?? "Search"}
             value={term}
             placeholder={search.placeholder ?? "Search…"}
             suppressHydrationWarning
@@ -399,16 +429,8 @@ export function FilterBar({
         </button>
       )}
 
-      {viewsKey && (
-        <div className="ml-auto">
-          <SavedViews storageKey={viewsKey} basePath={basePath} />
-        </div>
-      )}
-      {filters.some((d) => d.kind === "toggle") && (
-        <div className="flex basis-full flex-wrap items-center gap-x-3">
-          {order.filter((i) => filters[i].kind === "toggle").map((i) => renderPill(filters[i], i))}
-        </div>
-      )}
+      {order.filter((i) => filters[i].kind === "toggle").map((i) => renderPill(filters[i], i))}
+      {viewsKey && <ListTools viewsKey={viewsKey} basePath={basePath} />}
     </div>
   );
 }

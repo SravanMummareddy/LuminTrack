@@ -5,6 +5,7 @@ import { Table, Th, Td, cardLink, cardLinkRaise, titleClamp } from "@/components
 import { SortableHeader } from "@/components/ui/sortable-header";
 import { MobileSort } from "@/components/ui/mobile-sort";
 import { Badge } from "@/components/ui/badge";
+import { ListColumns } from "@/components/ui/list-layout";
 import { ColumnsMenu } from "@/components/ui/columns-menu";
 import {
   PLACEMENT_STATUS_LABEL,
@@ -291,13 +292,11 @@ const DEFAULTS: ColumnPrefs = {
 export function PlacementsTable({
   rows,
   pageOffset = 0,
-  countLabel,
   viewer,
 }: {
   rows: PlacementListRow[];
   pageOffset?: number;
   /** e.g. "12 placements" — shown before the column count. */
-  countLabel?: string;
   viewer: ViewerContext;
 }) {
   const [prefs, setPrefs] = useColumnPrefs(
@@ -314,19 +313,14 @@ export function PlacementsTable({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-slate-500" suppressHydrationWarning>
-          {rows.length === 0
-            ? null
-            : countLabel}
-        </p>
+      <ListColumns>
         <ColumnsMenu
           columns={orderedCols.map((c) => ({ key: c.key, label: c.label }))}
           prefs={prefs}
           onChange={setPrefs}
           defaults={DEFAULTS}
         />
-      </div>
+      </ListColumns>
 
       <MobileSort
         options={visibleCols
