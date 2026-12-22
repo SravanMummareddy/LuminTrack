@@ -149,18 +149,14 @@ export async function saveUser(
   // always set.
   const passwordChanged = Boolean(parsed.data.password);
 
-  // Hand-over: deactivating someone can pass their open requirements and bench
-  // people to an active teammate in the same save.
+  // Hand-over: saving someone as inactive (newly or already) can pass their
+  // open requirements and bench people to an active teammate in the same save.
   const handoverTo = String(formData.get("handoverTo") ?? "").trim();
-  let handover = false;
-  if (id && !parsed.data.isActive && handoverTo) {
+  const handover = Boolean(id && !parsed.data.isActive && handoverTo);
+  if (handover) {
     if (handoverTo === id) return { error: "Pick someone else to hand over to." };
-    const [target, to] = await Promise.all([
-      db.user.findUnique({ where: { id }, select: { isActive: true } }),
-      db.user.findUnique({ where: { id: handoverTo }, select: { isActive: true } }),
-    ]);
+    const to = await db.user.findUnique({ where: { id: handoverTo }, select: { isActive: true } });
     if (!to?.isActive) return { error: "Pick an active person to hand over to." };
-    handover = Boolean(target?.isActive);
   }
   const newHash = passwordChanged
     ? await hashPassword(parsed.data.password as string)

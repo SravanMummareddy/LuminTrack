@@ -157,6 +157,13 @@ export function UserSection({
                   <Badge tone={item.isActive ? "green" : "slate"}>
                     {item.isActive ? "Active" : "Inactive"}
                   </Badge>
+                  {!item.isActive &&
+                    item.openWork &&
+                    item.openWork.requirements + item.openWork.bench > 0 && (
+                      <Badge tone="amber" className="ml-1.5">
+                        Open work
+                      </Badge>
+                    )}
                 </Td>
                 <Td className="text-right">
                   {canManage &&
@@ -225,7 +232,7 @@ function UserForm({
   const [active, setActive] = useState(entity?.isActive ?? true);
   const work = entity?.openWork;
   const showHandover =
-    entity?.isActive && !active && work &&
+    entity && !active && work &&
     work.requirements + work.bench + work.submissions > 0;
   const handoverOptions = userOptions.filter((u) => u.id !== entity?.id);
 
@@ -419,7 +426,7 @@ function UserForm({
           Cancel
         </Button>
         <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : showHandover ? "Deactivate" : "Save"}
+          {pending ? "Saving…" : showHandover && entity?.isActive ? "Deactivate" : "Save"}
         </Button>
       </div>
     </form>

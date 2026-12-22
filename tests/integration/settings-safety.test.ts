@@ -98,6 +98,18 @@ describe.skipIf(!dbReachable)("settings safety", () => {
     expect(log?.description).toContain("open work handed over (1 job assignments, 1 requirements, 1 bench)");
   });
 
+  it("someone who already left can still hand their work over", async () => {
+    const { db, leaver, keeper } = ctx;
+    await db.user.update({ where: { id: leaver.id }, data: { isActive: false } });
+    const res = await saveUser(
+      EMPTY_FORM_STATE,
+      form({ id: leaver.id, fullName: "Leaver", email: leaver.email, roleId: ctx.role.id, handoverTo: keeper.id }),
+    );
+    expect(res).toEqual({ ok: true });
+    expect((await db.vendorRequirement.findUnique({ where: { id: ctx.open.vpr.id } }))?.recruiterId).toBe(keeper.id);
+    expect((await db.benchConsultant.findUnique({ where: { id: ctx.bench.id } }))?.recruiterId).toBe(keeper.id);
+  });
+
   it("refuses to hand over to someone inactive", async () => {
     await ctx.db.user.update({ where: { id: ctx.keeper.id }, data: { isActive: false } });
     const res = await saveUser(
