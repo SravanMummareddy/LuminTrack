@@ -59,7 +59,7 @@ export function StatusTabs({
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200">
-      <nav aria-label="Status" className="flex max-w-full gap-4 overflow-x-auto">
+      <nav aria-label="Status" className="flex max-w-full flex-wrap gap-x-3 sm:gap-x-4">
         {tabs.map((tab) => {
           const selected = tab === activeTab;
           const n = tab.statuses
@@ -71,7 +71,7 @@ export function StatusTabs({
               href={href(tab)}
               aria-current={selected ? "page" : undefined}
               className={cn(
-                "-mb-px flex min-h-10 items-center gap-1.5 whitespace-nowrap border-b-2 px-0.5 text-sm",
+                "flex min-h-10 items-center gap-1.5 whitespace-nowrap border-b-2 px-0.5 text-sm",
                 selected
                   ? "border-indigo-600 font-medium text-slate-900"
                   : "border-transparent text-slate-500 hover:text-slate-800",

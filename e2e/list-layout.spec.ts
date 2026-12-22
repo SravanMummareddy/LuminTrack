@@ -63,3 +63,21 @@ test("wrapped client filter stays inside the phone viewport", async ({ page }) =
   await page.keyboard.press("Escape");
   await expect(client).toBeFocused();
 });
+
+for (const route of ["vendor-portal", "submissions", "placements"]) {
+  test(`${route} status tabs fit without internal scrollbars`, async ({ page }) => {
+    await page.goto(`/${route}`);
+    const tabs = page.getByRole("navigation", { name: "Status" });
+    await expect(tabs).toBeVisible();
+    await page.addStyleTag({ content: "nav::-webkit-scrollbar { width: 17px; height: 17px; }" });
+    for (const width of [1366, 1024, 683, 390, 320]) {
+      await page.setViewportSize({ width, height: 768 });
+      const overflow = await tabs.evaluate((nav) => ({
+        x: nav.scrollWidth - nav.clientWidth,
+        y: nav.scrollHeight - nav.clientHeight,
+      }));
+      expect(overflow, `Status tabs at ${width}px`).toEqual({ x: 0, y: 0 });
+      await expect(tabs.getByRole("link").last()).toBeInViewport({ ratio: 1 });
+    }
+  });
+}
