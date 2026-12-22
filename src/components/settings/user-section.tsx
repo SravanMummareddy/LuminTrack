@@ -17,8 +17,11 @@ import {
 import { saveUser } from "@/server/actions/users";
 import { EMPTY_FORM_STATE } from "@/lib/form-state";
 import { roleLabel } from "@/lib/permissions";
+import { TERMINAL_STATUSES } from "@/lib/submission-flow";
+import { SUBMISSION_STATUSES } from "@/lib/labels";
 import type { UserRole } from "@/generated/prisma/enums";
 import type { RoleOption } from "@/server/queries/roles";
+import type { OpenWork } from "@/server/handover";
 
 export type UserRow = {
   id: string;
@@ -33,6 +36,8 @@ export type UserRow = {
   teamId: string | null;
   teamName: string | null;
   reportsToId: string | null;
+  /** Open work they'd leave behind if deactivated (Users tab only). */
+  openWork?: OpenWork | null;
 };
 
 type Option = { id: string; fullName: string };
@@ -217,6 +222,12 @@ function UserForm({
     "";
   const [state, formAction, pending] = useActionState(saveUser, EMPTY_FORM_STATE);
   const [password, setPassword] = useState("");
+  const [active, setActive] = useState(entity?.isActive ?? true);
+  const work = entity?.openWork;
+  const showHandover =
+    entity?.isActive && !active && work &&
+    work.requirements + work.bench + work.submissions > 0;
+  const handoverOptions = userOptions.filter((u) => u.id !== entity?.id);
 
   useEffect(() => {
     if (state.ok) onDone();
@@ -324,11 +335,58 @@ function UserForm({
           id="user-isActive"
           type="checkbox"
           name="isActive"
-          defaultChecked={entity?.isActive ?? true}
+          checked={active}
+          onChange={(e) => setActive(e.target.checked)}
           className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-2 focus:ring-indigo-200"
         />
         Active
       </label>
+
+      {showHandover && entity && work && (
+        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-900">
+          <p className="font-medium">{entity.fullName} still has work open</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            {work.requirements > 0 && (
+              <li>{plural(work.requirements, "open requirement")} they&apos;re on</li>
+            )}
+            {work.bench > 0 && <li>{plural(work.bench, "bench person", "bench people")} they market</li>}
+            {work.submissions > 0 && (
+              <li>
+                {plural(work.submissions, "submission")} in progress
+                {work.interviews > 0 && ` (${work.interviews} waiting on an interview result)`}
+              </li>
+            )}
+          </ul>
+          <div className="mt-3">
+          <Field label="Hand over to" htmlFor="handoverTo">
+            <Select
+              id="handoverTo"
+              name="handoverTo"
+              defaultValue={handoverOptions.find((u) => u.id === entity.reportsToId)?.id ?? ""}
+            >
+              <option value="">Don&apos;t hand over</option>
+              {handoverOptions.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.fullName}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          </div>
+          <p className="mt-2 text-xs leading-relaxed text-amber-900/80">
+            Requirements and bench people move to the person you pick. Submissions
+            stay credited to {entity.fullName} in reports.{" "}
+            {work.submissions > 0 && (
+              <Link
+                href={`/submissions?recruiterId=${entity.id}&status=${IN_PROGRESS}`}
+                className="font-medium underline"
+              >
+                View the {work.submissions}
+              </Link>
+            )}
+          </p>
+        </div>
+      )}
 
       <label
         htmlFor="user-showInOrgChart"
@@ -361,9 +419,15 @@ function UserForm({
           Cancel
         </Button>
         <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : "Save"}
+          {pending ? "Saving…" : showHandover ? "Deactivate" : "Save"}
         </Button>
       </div>
     </form>
   );
+}
+
+const IN_PROGRESS = SUBMISSION_STATUSES.filter((s) => !TERMINAL_STATUSES.includes(s)).join(",");
+
+function plural(n: number, one: string, many = `${one}s`) {
+  return `${n} ${n === 1 ? one : many}`;
 }

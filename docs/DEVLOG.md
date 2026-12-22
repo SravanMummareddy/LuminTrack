@@ -10,6 +10,31 @@ short instead of long.
 
 ---
 
+## 2026-12-21 · Someone left, and 15 requirements had nobody on them
+
+**Situation:** The Settings pass of the edge-case review. On prod, the two people who'd left still held 24 job
+assignments (15 open requirements where every assignee was inactive), 27 in-progress submissions and 2 interviews
+waiting on a result. Deactivating was a bare checkbox. Separately, resetting a password didn't sign that person out:
+old logins kept working for up to 7 days.
+
+**Diagnosis:** Deactivation only flips `isActive`; nothing looked at what the person owned. The login token (JWT)
+carried only the user id, and `getCurrentUser` checked `isActive` but never the password, so a password change had
+no effect on logins already issued. Client/vendor/source/referrer/team saves wrote no audit row at all (a comment
+called it a known gap), and the system-role descriptions on prod were still the pre-role-change seed text.
+
+**Fix:** The Users tab loads each person's open work (`openWorkByUser`, `src/server/handover.ts`). Unticking Active
+shows it with a "Hand over to" picker; `saveUser` calls `handOverWork` in the same transaction, moving open-job
+assignments, the requirement recruiter and on-bench people. Submissions stay credited to the leaver so past numbers
+don't change. The login token now carries `pv`, a short stamp of the password hash; when it no longer matches, the
+login stops working, and the device that changed the password gets a fresh token. Old tokens without `pv` are
+accepted until they expire, so the release logs nobody out. Org-entity saves log "Renamed client A → B",
+"Deactivated vendor X" and so on. A guarded migration refreshes the two role descriptions.
+
+**Lesson:** "Off" switches on people need to ask "and what do they still hold?". And a stateless login token has to
+carry something that changes when the password does, or a reset protects nothing.
+
+---
+
 ## 2026-12-21 · The dashboard said 31 requirements, the list said 40
 
 **Situation:** The Dashboard and Reports pass of the edge-case review. "Active requirements" showed 31 but opened

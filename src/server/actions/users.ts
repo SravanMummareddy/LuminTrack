@@ -3,7 +3,8 @@
 import { randomBytes } from "crypto";
 import { revalidatePath } from "next/cache";
 import { isUniqueConstraintError } from "@/server/db";
-import { getScopedPrisma, requireUser } from "@/lib/session";
+import { createSession, getScopedPrisma, requireUser } from "@/lib/session";
+import { handOverWork } from "@/server/handover";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import {
   can,
@@ -147,6 +148,20 @@ export async function saveUser(
   // open. `password` is required by userCreateSchema, so on create newHash is
   // always set.
   const passwordChanged = Boolean(parsed.data.password);
+
+  // Hand-over: deactivating someone can pass their open requirements and bench
+  // people to an active teammate in the same save.
+  const handoverTo = String(formData.get("handoverTo") ?? "").trim();
+  let handover = false;
+  if (id && !parsed.data.isActive && handoverTo) {
+    if (handoverTo === id) return { error: "Pick someone else to hand over to." };
+    const [target, to] = await Promise.all([
+      db.user.findUnique({ where: { id }, select: { isActive: true } }),
+      db.user.findUnique({ where: { id: handoverTo }, select: { isActive: true } }),
+    ]);
+    if (!to?.isActive) return { error: "Pick an active person to hand over to." };
+    handover = Boolean(target?.isActive);
+  }
   const newHash = passwordChanged
     ? await hashPassword(parsed.data.password as string)
     : null;
@@ -158,11 +173,16 @@ export async function saveUser(
           where: { id },
           data: newHash ? { ...fields, passwordHash: newHash } : fields,
         });
+        const moved = handover ? await handOverWork(tx, id, handoverTo, actor.id) : null;
         await logActivity(tx, {
           entityType: "USER",
           action: "USER_UPDATED",
           description: `Updated user ${fields.email} · ${chosenRole.name}${
             passwordChanged ? " · password reset" : ""
+          }${
+            moved
+              ? ` · open work handed over (${moved.jobs} job assignments, ${moved.requirements} requirements, ${moved.bench} bench)`
+              : ""
           }`,
           performedById: actor.id,
         });
@@ -185,6 +205,8 @@ export async function saveUser(
     throw error;
   }
 
+  // Resetting your own password here keeps this device signed in.
+  if (id === actor.id && newHash) await createSession({ id, passwordHash: newHash });
   revalidatePath("/settings");
   return { ok: true };
 }
@@ -313,6 +335,8 @@ export async function changeOwnPassword(
     });
   });
 
+  // Keep this device signed in; every other login stops working.
+  await createSession({ id: actor.id, passwordHash: newHash });
   resetRateLimit(rlKey);
   return { ok: true, toast: { title: "Password updated" } };
 }

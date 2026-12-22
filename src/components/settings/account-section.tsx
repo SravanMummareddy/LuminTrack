@@ -211,7 +211,7 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
           Change password
         </h2>
         <p className="mt-0.5 text-xs text-slate-500">
-          Update the password you use to sign in.
+          Update the password you use to sign in. Other devices are signed out.
         </p>
       </div>
 

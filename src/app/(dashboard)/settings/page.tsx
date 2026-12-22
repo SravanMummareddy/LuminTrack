@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ScrollText, FileDown } from "lucide-react";
-import { getCurrentUser } from "@/lib/session";
+import { getCurrentUser, getScopedPrisma } from "@/lib/session";
+import { openWorkByUser } from "@/server/handover";
 import {
   canExportData,
   isManagerTier,
@@ -37,6 +38,7 @@ import { AccountSection } from "@/components/settings/account-section";
 import { DeletedCandidatesSection } from "@/components/settings/deleted-candidates-section";
 import { DeletedJobsSection } from "@/components/settings/deleted-jobs-section";
 import { GlossarySection } from "@/components/settings/glossary-section";
+import { ActiveTabScroller } from "@/components/settings/active-tab-scroller";
 import { AdminToolsDisclosure } from "@/components/settings/admin-tools-disclosure";
 import { Forbidden } from "@/components/ui/forbidden";
 import { listCandidateArchives } from "@/server/queries/candidate-archives";
@@ -145,11 +147,12 @@ export default async function SettingsPage({
     );
   } else if (tab === "users") {
     // All teams (incl. empty ones) so a new team is immediately assignable.
-    const [users, allTeams, userOptions, roleOptions] = await Promise.all([
+    const [users, allTeams, userOptions, roleOptions, openWork] = await Promise.all([
       listUsers(),
       listTeamsAdmin(),
       listActiveUserOptions(),
       listRoleOptions(),
+      getScopedPrisma().then(openWorkByUser),
     ]);
     content = (
       <UserSection
@@ -166,6 +169,7 @@ export default async function SettingsPage({
           teamId: u.teamId,
           teamName: u.team?.name ?? null,
           reportsToId: u.reportsToId,
+          openWork: openWork[u.id] ?? null,
         }))}
         canManage={isAdmin}
         canGrantManager={canGrantManager}
@@ -292,6 +296,7 @@ export default async function SettingsPage({
           );
         })}
       </div>
+      <ActiveTabScroller tab={tab} />
 
       {content}
     </div>
